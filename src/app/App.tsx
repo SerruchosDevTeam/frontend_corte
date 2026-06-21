@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Sidebar } from './components/Sidebar';
+import { TemperaturaIndicator } from './components/TemperaturaIndicator';
 import { KPICard } from './components/KPICard';
 import { CamaraGrid, Pallet } from './components/CamaraGrid';
 import { AlertasList } from './components/AlertasList';
@@ -8,7 +9,7 @@ import { NuevoIngresoModal } from './components/NuevoIngresoModal';
 import { AlertasView } from './components/AlertasView';
 import { InventarioTable } from './components/InventarioTable';
 import { RegistroActividad, ActivityEntry } from './components/RegistroActividad';
-import { Package, AlertTriangle, Truck, Thermometer, Settings, ChevronRight, Plus } from 'lucide-react';
+import { Package, AlertTriangle, Truck, Settings, ChevronRight, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Toaster } from 'sonner';
 
@@ -55,6 +56,19 @@ export default function App() {
   const [showNuevoIngreso, setShowNuevoIngreso] = useState(false);
   const [pallets, setPallets] = useState<Pallet[]>(initialPallets);
   const [actividad, setActividad] = useState<ActivityEntry[]>(initialActividad);
+  // Temperatura simulada en vivo (reemplaza el valor hardcodeado) — deriva suave para poder
+  // observar el cambio de estado del indicador H1 durante el testing.
+  const [temperatura, setTemperatura] = useState(2.1);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setTemperatura(t => {
+        const next = t + (Math.random() - 0.5) * 0.4;
+        return Math.round(Math.max(0.5, Math.min(6, next)) * 10) / 10;
+      });
+    }, 4000);
+    return () => clearInterval(id);
+  }, []);
 
   const capacidadPct = Math.round((pallets.filter(p => p.estado === 'En Cámara').length / 25) * 100);
   const alertasCriticas = pallets.filter(p => {
@@ -131,11 +145,7 @@ export default function App() {
                 <p className="text-gray-400 text-sm">Gestión FIFO — Cervecería Cuello Negro</p>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
-                <div className="flex items-center gap-2 px-3 py-2 bg-emerald-500/10 border border-emerald-500/30 rounded-lg">
-                  <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <Thermometer size={14} className="text-emerald-400" />
-                  <span className="text-emerald-300 text-sm font-medium">2.1°C — Normal</span>
-                </div>
+                <TemperaturaIndicator temp={temperatura} />
                 <button
                   onClick={() => setShowNuevoIngreso(true)}
                   className="flex-1 sm:flex-none px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2"
@@ -176,6 +186,7 @@ export default function App() {
               <div>
                 <CamaraGrid
                   pallets={pallets}
+                  temperatura={temperatura}
                   onPalletClick={setSelectedPallet}
                   selectedPallet={selectedPallet}
                 />
@@ -201,11 +212,7 @@ export default function App() {
                 <p className="text-gray-400 text-sm">Distribución en tiempo real · Toca un pallet para ver detalles</p>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
-                <div className="flex items-center gap-2 px-3 py-2 bg-emerald-500/10 border border-emerald-500/30 rounded-lg">
-                  <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <Thermometer size={14} className="text-emerald-400" />
-                  <span className="text-emerald-300 text-sm font-medium">2.1°C — Normal</span>
-                </div>
+                <TemperaturaIndicator temp={temperatura} />
                 <button
                   onClick={() => setShowNuevoIngreso(true)}
                   className="flex-1 sm:flex-none px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2"
@@ -217,6 +224,7 @@ export default function App() {
             </div>
             <CamaraGrid
               pallets={pallets}
+              temperatura={temperatura}
               onPalletClick={setSelectedPallet}
               selectedPallet={selectedPallet}
               showLabels
@@ -309,6 +317,7 @@ export default function App() {
       {selectedPallet && (
         <PalletDetailPanel
           pallet={selectedPallet}
+          pallets={pallets}
           onClose={() => setSelectedPallet(null)}
           onUpdate={handleUpdate}
           onDespacho={handleDespacho}

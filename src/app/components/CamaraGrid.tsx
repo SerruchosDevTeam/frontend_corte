@@ -1,4 +1,5 @@
 import { Beer, AlertTriangle, Clock } from 'lucide-react';
+import { TemperaturaIndicator } from './TemperaturaIndicator';
 
 export interface Pallet {
   id: string;
@@ -48,6 +49,7 @@ interface CamaraGridProps {
   showFIFOIndicator?: boolean;
   showLabels?: boolean;
   suggestedPosition?: { row: number; col: number } | null;
+  temperatura?: number;
 }
 
 export function CamaraGrid({
@@ -57,6 +59,7 @@ export function CamaraGrid({
   showFIFOIndicator = true,
   showLabels = false,
   suggestedPosition,
+  temperatura = 2.1,
 }: CamaraGridProps) {
   const getPalletAt = (row: number, col: number) =>
     pallets.find(p => p.posicion.row === row && p.posicion.col === col);
@@ -74,10 +77,7 @@ export function CamaraGrid({
           <h3 className="text-white font-semibold mb-0.5">Distribución de Cámara de Frío</h3>
           <p className="text-gray-400 text-sm">Vista en tiempo real · {pallets.filter(p => p.estado === 'En Cámara').length}/25 posiciones ocupadas</p>
         </div>
-        <div className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-500/10 border border-blue-500/30 rounded-lg">
-          <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span className="text-blue-300 text-xs font-medium">2.1°C</span>
-        </div>
+        <TemperaturaIndicator temp={temperatura} size="sm" />
       </div>
 
       <div className="flex gap-2">
@@ -154,10 +154,10 @@ export function CamaraGrid({
                       )}
                     </div>
                   )}
-                  <div className="relative z-[1] flex flex-col items-center justify-center">
-                    <Beer size={16} className="text-white mb-0.5" />
-                    <span className="text-white text-[10px] font-semibold leading-tight">{pallet.lote.split('-').slice(0,2).join('-')}</span>
-                    <span className="text-gray-300 text-[9px]">{pallet.estilo}</span>
+                  {/* Celda minimalista (H8): solo color de estilo + estado FIFO.
+                      Lote, estilo y detalle se muestran en el panel al tocar. */}
+                  <div className="relative z-[1] flex items-center justify-center">
+                    <Beer size={20} className="text-white/90" />
                   </div>
                 </button>
               );

@@ -4,14 +4,21 @@ import { useState } from 'react';
 
 interface PalletDetailPanelProps {
   pallet: Pallet | null;
+  pallets: Pallet[];
   onClose: () => void;
   onUpdate: (pallet: Pallet, nota: string) => void;
   onDespacho: (pallet: Pallet) => void;
 }
 
 const ROW_LABELS = ['A', 'B', 'C', 'D', 'E'];
+const GRID_ROWS = 5;
+const GRID_COLS = 5;
+const miniEstiloColor: Record<string, string> = {
+  Lager: 'bg-blue-500/50', IPA: 'bg-green-500/50',
+  Ámbar: 'bg-amber-500/50', Stout: 'bg-purple-500/50',
+};
 
-export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: PalletDetailPanelProps) {
+export function PalletDetailPanel({ pallet, pallets, onClose, onUpdate, onDespacho }: PalletDetailPanelProps) {
   const [nota, setNota] = useState('');
   const [nuevaPosRow, setNuevaPosRow] = useState(pallet?.posicion.row ?? 0);
   const [nuevaPosCol, setNuevaPosCol] = useState(pallet?.posicion.col ?? 0);
@@ -149,27 +156,86 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: Pal
                 <span className="text-gray-400 text-sm font-medium">Mover a otra posición</span>
               </div>
               <div className="bg-[#0f0f0f] rounded-xl p-4 space-y-3">
-                <p className="text-gray-500 text-xs">
-                  Actual: <span className="text-white">{ROW_LABELS[pallet.posicion.row]}{pallet.posicion.col + 1}</span>
-                </p>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-gray-500">Actual: <span className="text-white font-semibold">{ROW_LABELS[pallet.posicion.row]}{pallet.posicion.col + 1}</span></span>
+                  <span className="text-gray-500">Destino: <span className="text-amber-400 font-semibold">{ROW_LABELS[nuevaPosRow]}{nuevaPosCol + 1}</span></span>
+                </div>
+
+                {/* H7 — mini-mapa tocable: el operario toca la celda destino con guantes,
+                    sin tipear coordenadas numéricas. */}
+                <p className="text-amber-300/80 text-[11px]">Toca la celda destino en el mapa</p>
+                <div className="flex justify-center">
+                  <div>
+                    <div className="flex gap-0.5 mb-0.5 pl-4">
+                      {Array.from({ length: GRID_COLS }, (_, c) => (
+                        <div key={c} className="w-8 text-center text-[9px] text-gray-600">{c + 1}</div>
+                      ))}
+                    </div>
+                    {Array.from({ length: GRID_ROWS }, (_, row) => (
+                      <div key={row} className="flex gap-0.5 mb-0.5">
+                        <div className="w-4 flex items-center justify-center text-[9px] text-gray-600">{ROW_LABELS[row]}</div>
+                        {Array.from({ length: GRID_COLS }, (_, col) => {
+                          const ocupante = pallets.find(p => p.posicion.row === row && p.posicion.col === col);
+                          const ocupadaOtro = !!ocupante && ocupante.id !== pallet.id;
+                          const isDestino = nuevaPosRow === row && nuevaPosCol === col;
+                          const isActual = pallet.posicion.row === row && pallet.posicion.col === col;
+                          const cellClass = `w-8 h-8 rounded flex items-center justify-center transition-colors ${
+                            isDestino
+                              ? 'bg-amber-500/30 border-2 border-amber-400'
+                              : ocupadaOtro
+                              ? `${miniEstiloColor[ocupante.estilo]} border border-white/10`
+                              : isActual
+                              ? 'bg-[#1a1a1a] border border-white/40'
+                              : 'bg-[#1a1a1a] border border-dashed border-amber-500/40 hover:bg-amber-500/15 cursor-pointer'
+                          }`;
+                          return ocupadaOtro ? (
+                            <div key={col} className={cellClass} title={`Ocupada · ${ocupante.lote}`} />
+                          ) : (
+                            <button
+                              key={col}
+                              type="button"
+                              onClick={() => { setNuevaPosRow(row); setNuevaPosCol(col); }}
+                              className={cellClass}
+                            >
+                              {isDestino && <MapPin size={10} className="text-amber-300" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ))}
+                    <div className="mt-2 flex gap-3 text-[9px] text-gray-600 pl-4">
+                      <div className="flex items-center gap-1"><div className="w-3 h-3 bg-amber-500/30 border border-amber-400 rounded-sm" />Destino</div>
+                      <div className="flex items-center gap-1"><div className="w-3 h-3 bg-[#1a1a1a] border border-white/40 rounded-sm" />Actual</div>
+                      <div className="flex items-center gap-1"><div className="w-3 h-3 bg-blue-500/50 border border-white/10 rounded-sm" />Ocupada</div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Alternativa por selección (A–E / 1–5), consistente con el resto de la app (H4) */}
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-gray-500 text-xs mb-1 block">Nueva Fila (0–4)</label>
-                    <input
-                      type="number" min="0" max="4"
+                    <label className="text-gray-500 text-xs mb-1 block">Fila</label>
+                    <select
                       value={nuevaPosRow}
                       onChange={(e) => setNuevaPosRow(Number(e.target.value))}
                       className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-3 py-3 text-white focus:border-amber-500 focus:outline-none text-sm"
-                    />
+                    >
+                      {ROW_LABELS.map((label, i) => (
+                        <option key={label} value={i}>Fila {label}</option>
+                      ))}
+                    </select>
                   </div>
                   <div>
-                    <label className="text-gray-500 text-xs mb-1 block">Nueva Col (0–4)</label>
-                    <input
-                      type="number" min="0" max="4"
+                    <label className="text-gray-500 text-xs mb-1 block">Columna</label>
+                    <select
                       value={nuevaPosCol}
                       onChange={(e) => setNuevaPosCol(Number(e.target.value))}
                       className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-3 py-3 text-white focus:border-amber-500 focus:outline-none text-sm"
-                    />
+                    >
+                      {Array.from({ length: GRID_COLS }, (_, i) => (
+                        <option key={i} value={i}>Columna {i + 1}</option>
+                      ))}
+                    </select>
                   </div>
                 </div>
               </div>

@@ -88,20 +88,22 @@ Elementos del prototipo que faltan o impiden una prueba de usabilidad realista:
 ## 3. Checklist de tareas pendientes (wireframe)
 
 ### A. Cerrar brechas de implementación
-- [ ] **#1 H1:** subir temperatura a ≥16 px/bold, contraste ≥4.5:1 y tinte dinámico ámbar/rojo; conectar a dato real.
-- [ ] **#2 H6:** añadir microcopy *"Máx. 24h fuera de cámara desde el envasado"* en las tarjetas de estilo.
-- [ ] **#3 H3:** agregar botón **"Elegir otra ubicación"** junto a "Confirmar Ingreso" en el modal.
-- [ ] **#3 H8:** simplificar celdas del grid (Estado + Color) y mover metadata a bottom-sheet al tocar.
-- [ ] **#5 H5:** poner **tope superior** a cantidad, subtexto de error y deshabilitar CTA si es inválida.
-- [ ] **#6 H7:** añadir mini-mapa tocable en "Mover a otra posición" para auto-rellenar coordenadas.
-- [ ] **#6/H4:** unificar el indexado de posición (usar A–E / 1–5 en todo, eliminar el "0–4").
-- [ ] **#7 H4:** cambiar el ícono de "Vista de Cámara" por uno de Grid/Mapa/Bodega.
+- [x] **#1 H1:** temperatura ≥16 px/bold, alto contraste y tinte dinámico normal/ámbar/rojo; conectada a dato simulado en vivo. → `TemperaturaIndicator.tsx`, [App.tsx](src/app/App.tsx), [CamaraGrid.tsx](src/app/components/CamaraGrid.tsx)
+- [x] **#2 H6:** microcopy *"Máx. 24h fuera de cámara desde el envasado"* en las tarjetas de estilo. → [NuevoIngresoModal.tsx:18-23](src/app/components/NuevoIngresoModal.tsx#L18-L23)
+- [x] **#3 H3:** botón **"Elegir otra ubicación"** + selección tocable de celda en el mini-mapa del modal. → [NuevoIngresoModal.tsx](src/app/components/NuevoIngresoModal.tsx)
+- [x] **#3 H8:** celdas del grid simplificadas (color de estilo + estado FIFO); metadata al panel al tocar. → [CamaraGrid.tsx](src/app/components/CamaraGrid.tsx)
+- [x] **#5 H5:** tope superior de cantidad (máx. 60), subtexto de error y CTA deshabilitada si es inválida. → [NuevoIngresoModal.tsx](src/app/components/NuevoIngresoModal.tsx)
+- [x] **#6 H7:** mini-mapa tocable en "Mover a otra posición" para fijar el destino sin tipear. → [PalletDetailPanel.tsx](src/app/components/PalletDetailPanel.tsx)
+- [x] **#6/H4:** indexado unificado a A–E / 1–5 (selects + mapa); eliminado el "0–4". → [PalletDetailPanel.tsx](src/app/components/PalletDetailPanel.tsx)
+- [x] **#7 H4:** ícono de "Vista de Cámara" cambiado a `LayoutGrid`. → [Sidebar.tsx:13](src/app/components/Sidebar.tsx#L13)
 
 ### B. Preparación para la fase de testing
-- [ ] Reemplazar valores hardcodeados (temperatura) por datos simulados variables.
+- [x] Reemplazar valores hardcodeados (temperatura) por dato simulado variable (deriva cada 4 s). → [App.tsx](src/app/App.tsx)
 - [ ] Revisar cobertura de H9 (confirmación/undo de despacho) y H10 (ayuda contextual) en la UI.
 - [ ] Definir tareas de prueba derivadas de cada hallazgo crítico (#3 y #6 prioritarios por contexto con guantes).
 - [ ] Priorizar correcciones por severidad antes de testear con operarios reales.
+
+> **Estado de build:** `vite build` compila sin errores tras los cambios (1611 módulos, ✓).
 
 ---
 

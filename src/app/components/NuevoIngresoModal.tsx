@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, CheckCircle, Minus, Plus, ArrowRight, Package } from 'lucide-react';
+import { X, CheckCircle, Minus, Plus, ArrowRight, Package, MapPin } from 'lucide-react';
 import { Pallet, estiloColors } from './CamaraGrid';
 
 interface NuevoIngresoModalProps {
@@ -11,11 +11,15 @@ interface NuevoIngresoModalProps {
 const GRID_ROWS = 5;
 const GRID_COLS = 5;
 
+// Límites de cantidad por pallet (H5 — prevención de error).
+const CANTIDAD_MIN = 1;
+const CANTIDAD_MAX = 60;
+
 const estiloConfig = {
-  Lager:  { label: 'Delicada · Máx 24h fuera', prefix: 'L', defaultCantidad: 48, mini: 'bg-blue-500/50' },
-  IPA:    { label: 'Delicada · Máx 24h fuera', prefix: 'I', defaultCantidad: 36, mini: 'bg-green-500/50' },
-  Ámbar:  { label: 'Robusta · Máx 72h fuera',  prefix: 'A', defaultCantidad: 40, mini: 'bg-amber-500/50' },
-  Stout:  { label: 'Robusta · Máx 72h fuera',  prefix: 'S', defaultCantidad: 32, mini: 'bg-purple-500/50' },
+  Lager:  { label: 'Delicada · Máx 24h fuera de cámara desde el envasado', prefix: 'L', defaultCantidad: 48, mini: 'bg-blue-500/50' },
+  IPA:    { label: 'Delicada · Máx 24h fuera de cámara desde el envasado', prefix: 'I', defaultCantidad: 36, mini: 'bg-green-500/50' },
+  Ámbar:  { label: 'Robusta · Máx 72h fuera de cámara desde el envasado',  prefix: 'A', defaultCantidad: 40, mini: 'bg-amber-500/50' },
+  Stout:  { label: 'Robusta · Máx 72h fuera de cámara desde el envasado',  prefix: 'S', defaultCantidad: 32, mini: 'bg-purple-500/50' },
 } as const;
 
 const sugerirUbicacion = (estilo: string, pallets: Pallet[]): { row: number; col: number } | null => {
@@ -54,21 +58,38 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
   const [lote, setLote] = useState('');
   const [cantidad, setCantidad] = useState(48);
   const [nota, setNota] = useState('');
+  // H3 — control y libertad: el operario puede rechazar la sugerencia y elegir otra celda.
+  const [posicionManual, setPosicionManual] = useState<{ row: number; col: number } | null>(null);
+  const [eligiendoUbicacion, setEligiendoUbicacion] = useState(false);
 
   const sugerencia = estilo ? sugerirUbicacion(estilo, pallets) : null;
+  // Posición efectiva: la elegida manualmente tiene prioridad sobre la sugerida.
+  const posicionFinal = posicionManual ?? sugerencia;
+
+  // H5 — prevención de error: cantidad fuera de rango bloquea el ingreso.
+  const cantidadInvalida = cantidad < CANTIDAD_MIN || cantidad > CANTIDAD_MAX;
 
   const handleSelectEstilo = (e: keyof typeof estiloConfig) => {
     setEstilo(e);
     setLote(generarLote(estiloConfig[e].prefix));
     setCantidad(estiloConfig[e].defaultCantidad);
+    setPosicionManual(null);
+    setEligiendoUbicacion(false);
+  };
+
+  const handleSelectCelda = (row: number, col: number) => {
+    const ocupada = pallets.some(p => p.posicion.row === row && p.posicion.col === col);
+    if (ocupada) return;
+    setPosicionManual({ row, col });
+    setEligiendoUbicacion(false);
   };
 
   const handleConfirm = () => {
-    if (!estilo || !sugerencia) return;
+    if (!estilo || !posicionFinal || cantidadInvalida) return;
     onConfirm({
       lote, estilo,
       fechaEnvasado: new Date().toISOString(),
-      posicion: sugerencia,
+      posicion: posicionFinal,
       estado: 'En Cámara',
       cantidad,
       notasCalidad: nota.trim() ? [nota.trim()] : [],
@@ -164,29 +185,40 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
                     <label className="text-gray-400 text-xs mb-1.5 block">Cantidad (cajas)</label>
                     <div className="flex items-center gap-3">
                       <button
-                        onClick={() => setCantidad(q => Math.max(1, q - 1))}
-                        className="w-14 h-14 bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl flex items-center justify-center text-white hover:bg-[#252525] active:bg-[#303030] transition-colors"
+                        onClick={() => setCantidad(q => Math.max(CANTIDAD_MIN, q - 1))}
+                        disabled={cantidad <= CANTIDAD_MIN}
+                        className="w-14 h-14 bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl flex items-center justify-center text-white hover:bg-[#252525] active:bg-[#303030] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         <Minus size={18} />
                       </button>
-                      <span className="flex-1 text-center text-white text-2xl font-bold bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl py-3">{cantidad}</span>
+                      <span className={`flex-1 text-center text-2xl font-bold bg-[#0f0f0f] border rounded-xl py-3 ${
+                        cantidadInvalida ? 'text-red-400 border-red-500/50' : 'text-white border-[#2a2a2a]'
+                      }`}>{cantidad}</span>
                       <button
-                        onClick={() => setCantidad(q => q + 1)}
-                        className="w-14 h-14 bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl flex items-center justify-center text-white hover:bg-[#252525] active:bg-[#303030] transition-colors"
+                        onClick={() => setCantidad(q => Math.min(CANTIDAD_MAX, q + 1))}
+                        disabled={cantidad >= CANTIDAD_MAX}
+                        className="w-14 h-14 bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl flex items-center justify-center text-white hover:bg-[#252525] active:bg-[#303030] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         <Plus size={18} />
                       </button>
                     </div>
+                    {cantidadInvalida ? (
+                      <p className="text-red-400 text-xs mt-1.5">
+                        La cantidad debe estar entre {CANTIDAD_MIN} y {CANTIDAD_MAX} cajas por pallet.
+                      </p>
+                    ) : (
+                      <p className="text-gray-600 text-xs mt-1.5">Máx. {CANTIDAD_MAX} cajas por pallet.</p>
+                    )}
                   </div>
                 </div>
               </div>
 
-              {/* PASO 3: Sugerencia */}
+              {/* PASO 3: Ubicación (sugerida o elegida por el operario — H3) */}
               <div>
                 <div className="flex items-center gap-2 mb-3">
                   <span className="w-6 h-6 rounded-full bg-amber-600 text-white text-xs flex items-center justify-center font-bold">3</span>
-                  <span className="text-white font-medium text-sm">Ubicación sugerida</span>
-                  {sugerencia && (
+                  <span className="text-white font-medium text-sm">{posicionManual ? 'Ubicación elegida' : 'Ubicación sugerida'}</span>
+                  {posicionFinal && (
                     <span className="ml-auto flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 text-xs rounded-full">
                       <CheckCircle size={10} />
                       0 a mover
@@ -194,8 +226,11 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
                   )}
                 </div>
 
-                {sugerencia ? (
+                {posicionFinal ? (
                   <div className="bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl p-4">
+                    {eligiendoUbicacion && (
+                      <p className="text-amber-300 text-xs mb-3 text-center">Toca una celda libre para elegir la ubicación</p>
+                    )}
                     {/* Mini grid */}
                     <div className="flex justify-center mb-4">
                       <div>
@@ -209,42 +244,70 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
                             <div className="w-4 flex items-center justify-center text-[9px] text-gray-600">{ROW_LABELS[row]}</div>
                             {Array.from({ length: GRID_COLS }, (_, col) => {
                               const p = pallets.find(p => p.posicion.row === row && p.posicion.col === col);
-                              const isSugg = sugerencia.row === row && sugerencia.col === col;
+                              const isFinal = posicionFinal.row === row && posicionFinal.col === col;
+                              const isSugg = !!sugerencia && sugerencia.row === row && sugerencia.col === col;
                               const isSameEstilo = p?.estilo === estilo;
-                              return (
-                                <div
-                                  key={col}
-                                  className={`w-8 h-8 rounded flex items-center justify-center ${
-                                    isSugg
-                                      ? 'bg-amber-500/30 border-2 border-amber-400 animate-pulse'
-                                      : p
-                                      ? `${miniEstiloColor[p.estilo]} border border-white/10 ${isSameEstilo ? 'ring-1 ring-amber-400/50' : ''}`
-                                      : 'bg-[#1a1a1a] border border-dashed border-[#2a2a2a]'
-                                  }`}
-                                >
-                                  {isSugg && <ArrowRight size={10} className="text-amber-300" />}
+                              const seleccionable = eligiendoUbicacion && !p;
+                              const cellClass = `w-8 h-8 rounded flex items-center justify-center ${
+                                isFinal
+                                  ? 'bg-amber-500/30 border-2 border-amber-400 animate-pulse'
+                                  : p
+                                  ? `${miniEstiloColor[p.estilo]} border border-white/10 ${isSameEstilo ? 'ring-1 ring-amber-400/50' : ''}`
+                                  : seleccionable
+                                  ? 'bg-[#1a1a1a] border border-dashed border-amber-500/40 hover:bg-amber-500/15 cursor-pointer'
+                                  : `bg-[#1a1a1a] border border-dashed border-[#2a2a2a] ${isSugg ? 'border-amber-500/30' : ''}`
+                              }`;
+                              return seleccionable ? (
+                                <button key={col} type="button" onClick={() => handleSelectCelda(row, col)} className={cellClass} />
+                              ) : (
+                                <div key={col} className={cellClass}>
+                                  {isFinal && <ArrowRight size={10} className="text-amber-300" />}
                                 </div>
                               );
                             })}
                           </div>
                         ))}
                         <div className="mt-2 flex gap-3 text-[9px] text-gray-600 pl-4">
-                          <div className="flex items-center gap-1"><div className="w-3 h-3 bg-amber-500/30 border border-amber-400 rounded-sm" />Sugerido</div>
+                          <div className="flex items-center gap-1"><div className="w-3 h-3 bg-amber-500/30 border border-amber-400 rounded-sm" />{posicionManual ? 'Elegido' : 'Sugerido'}</div>
                           <div className="flex items-center gap-1"><div className="w-3 h-3 bg-blue-500/50 border border-white/10 rounded-sm" />Ocupado</div>
                         </div>
                       </div>
                     </div>
 
-                    {/* Detalle de sugerencia */}
+                    {/* Detalle de la posición */}
                     <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg px-4 py-3 mb-3">
-                      <p className="text-amber-400 font-semibold">Fila {ROW_LABELS[sugerencia.row]} · Posición {sugerencia.col + 1}</p>
-                      <p className="text-gray-400 text-xs mt-0.5">Mejor posición disponible para {estilo}</p>
+                      <p className="text-amber-400 font-semibold">Fila {ROW_LABELS[posicionFinal.row]} · Posición {posicionFinal.col + 1}</p>
+                      <p className="text-gray-400 text-xs mt-0.5">
+                        {posicionManual ? `Ubicación elegida manualmente para ${estilo}` : `Mejor posición disponible para ${estilo}`}
+                      </p>
                     </div>
-                    <ul className="space-y-1.5 text-xs text-gray-400">
-                      <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />Sin necesidad de mover otros pallets</li>
-                      <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />Agrupa con otros pallets {estilo}</li>
-                      <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />Compatible con flujo FIFO</li>
-                    </ul>
+
+                    {/* H3 — control: rechazar la sugerencia o volver a ella */}
+                    <button
+                      type="button"
+                      onClick={() => setEligiendoUbicacion(v => !v)}
+                      className="w-full mb-3 py-2.5 border border-amber-600/50 text-amber-400 rounded-lg text-sm font-medium hover:bg-amber-600/10 transition-colors flex items-center justify-center gap-2"
+                    >
+                      <MapPin size={14} />
+                      {eligiendoUbicacion ? 'Cancelar selección' : 'Elegir otra ubicación'}
+                    </button>
+                    {posicionManual && !eligiendoUbicacion && (
+                      <button
+                        type="button"
+                        onClick={() => setPosicionManual(null)}
+                        className="w-full mb-3 py-2 text-gray-400 text-xs hover:text-white transition-colors"
+                      >
+                        Volver a la sugerencia del sistema
+                      </button>
+                    )}
+
+                    {!posicionManual && (
+                      <ul className="space-y-1.5 text-xs text-gray-400">
+                        <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />Sin necesidad de mover otros pallets</li>
+                        <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />Agrupa con otros pallets {estilo}</li>
+                        <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />Compatible con flujo FIFO</li>
+                      </ul>
+                    )}
                   </div>
                 ) : (
                   <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 text-center">
@@ -278,7 +341,7 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
           </button>
           <button
             onClick={handleConfirm}
-            disabled={!estilo || !sugerencia}
+            disabled={!estilo || !posicionFinal || cantidadInvalida}
             className="flex-[2] py-3.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Confirmar Ingreso

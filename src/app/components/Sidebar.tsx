@@ -1,4 +1,4 @@
-import { Home, Thermometer, AlertTriangle, ClipboardList, FileText, Settings, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Home, LayoutGrid, AlertTriangle, ClipboardList, FileText, Settings, ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface SidebarProps {
   activeView: string;
@@ -10,7 +10,7 @@ interface SidebarProps {
 export function Sidebar({ activeView, onViewChange, collapsed, onToggle }: SidebarProps) {
   const menuItems = [
     { id: 'dashboard', icon: Home, label: 'Dashboard General' },
-    { id: 'camara', icon: Thermometer, label: 'Vista de Cámara' },
+    { id: 'camara', icon: LayoutGrid, label: 'Vista de Cámara' },
     { id: 'alertas', icon: AlertTriangle, label: 'Alertas FIFO' },
     { id: 'inventario', icon: ClipboardList, label: 'Inventario' },
     { id: 'registro', icon: FileText, label: 'Ingresos y Despachos' },
