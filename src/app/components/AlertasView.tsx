@@ -1,0 +1,223 @@
+import { AlertTriangle, Clock, CheckCircle, MapPin, Truck } from 'lucide-react';
+import { Pallet, calcularHorasRestantes, calcularEstadoFIFO, FIFOStatus } from './CamaraGrid';
+import { useState } from 'react';
+
+interface AlertasViewProps {
+  pallets: Pallet[];
+  onVerEnCamara: (pallet: Pallet) => void;
+  onDespacho: (pallet: Pallet) => void;
+  onNuevoIngreso: () => void;
+}
+
+const ROW_LABELS = ['A', 'B', 'C', 'D', 'E'];
+
+type FilterTab = 'todos' | FIFOStatus;
+
+export function AlertasView({ pallets, onVerEnCamara, onDespacho, onNuevoIngreso }: AlertasViewProps) {
+  const [filter, setFilter] = useState<FilterTab>('todos');
+
+  const palletsActivos = pallets.filter(p => p.estado !== 'Entregado');
+  const enriched = palletsActivos
+    .map(p => ({ ...p, fifo: calcularEstadoFIFO(p), horas: calcularHorasRestantes(p.fechaEnvasado, p.estilo) }))
+    .sort((a, b) => a.horas - b.horas);
+
+  const criticos    = enriched.filter(p => p.fifo === 'critico');
+  const preventivos = enriched.filter(p => p.fifo === 'preventivo');
+  const optimos     = enriched.filter(p => p.fifo === 'activo');
+
+  const filtered = filter === 'todos' ? enriched
+    : filter === 'critico' ? criticos
+    : filter === 'preventivo' ? preventivos
+    : optimos;
+
+  const tabs: { id: FilterTab; label: string; count: number; color: string }[] = [
+    { id: 'todos',       label: 'Todos',      count: enriched.length,    color: 'text-gray-300' },
+    { id: 'critico',     label: 'Crítico',    count: criticos.length,    color: 'text-red-400' },
+    { id: 'preventivo',  label: 'Preventivo', count: preventivos.length, color: 'text-amber-400' },
+    { id: 'activo',      label: 'Óptimo',     count: optimos.length,     color: 'text-emerald-400' },
+  ];
+
+  const renderCard = (p: (typeof enriched)[0]) => {
+    const limiteHoras = { 'Lager': 24, 'IPA': 24, 'Ámbar': 72, 'Stout': 72 }[p.estilo] ?? 72;
+    const progressPct = Math.min(100, ((limiteHoras - p.horas) / limiteHoras) * 100);
+
+    const config = {
+      critico:    { bg: 'bg-red-500/10',    border: 'border-red-500/30',    text: 'text-red-400',    badge: 'bg-red-500 text-white',    Icon: AlertTriangle },
+      preventivo: { bg: 'bg-amber-500/10',  border: 'border-amber-500/30',  text: 'text-amber-400',  badge: 'bg-amber-500 text-black',  Icon: Clock },
+      activo:     { bg: 'bg-[#1a1a1a]',     border: 'border-[#2a2a2a]',     text: 'text-emerald-400', badge: 'bg-emerald-600 text-white', Icon: CheckCircle },
+    }[p.fifo];
+
+    const progressColor = p.fifo === 'critico' ? 'bg-red-500' : p.fifo === 'preventivo' ? 'bg-amber-500' : 'bg-emerald-500';
+
+    return (
+      <div key={p.id} className={`${config.bg} border ${config.border} rounded-xl p-4`}>
+        {/* Fila top: lote + badge */}
+        <div className="flex items-start justify-between gap-2 mb-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <config.Icon size={15} className={`${config.text} shrink-0`} />
+            <span className="text-white font-semibold truncate">{p.lote}</span>
+            <span className="text-gray-400 text-sm shrink-0">· {p.estilo}</span>
+          </div>
+          <span className={`px-2 py-0.5 rounded text-xs font-bold shrink-0 ${config.badge}`}>
+            {p.fifo === 'critico' ? 'CRÍTICO' : p.fifo === 'preventivo' ? 'PREVENTIVO' : 'ÓPTIMO'}
+          </span>
+        </div>
+
+        {/* Timer bar */}
+        <div className="mb-3">
+          <div className="flex justify-between text-xs text-gray-500 mb-1">
+            <span>Tiempo consumido</span>
+            <span className={`font-semibold ${config.text}`}>{Math.round(p.horas)}h / {limiteHoras}h</span>
+          </div>
+          <div className="w-full bg-black/30 rounded-full h-2">
+            <div className={`h-2 rounded-full ${progressColor}`} style={{ width: `${progressPct}%` }} />
+          </div>
+        </div>
+
+        {/* Info row */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-400 mb-3">
+          <div className="flex items-center gap-1">
+            <MapPin size={11} />
+            <span>Fila {ROW_LABELS[p.posicion.row]}{p.posicion.col + 1}</span>
+          </div>
+          <span>Envasado: <span className="text-gray-300">{new Date(p.fechaEnvasado).toLocaleDateString('es-ES')}</span></span>
+          <span className={`px-1.5 py-0.5 rounded text-[10px] ${
+            p.estado === 'En Cámara' ? 'bg-blue-500/20 text-blue-400' :
+            p.estado === 'En Camión' ? 'bg-amber-500/20 text-amber-400' : 'bg-gray-500/20 text-gray-400'
+          }`}>{p.estado}</span>
+        </div>
+
+        {/* Acciones */}
+        <div className="flex gap-2">
+          <button
+            onClick={() => onVerEnCamara(p)}
+            className="flex-1 py-2.5 text-xs text-gray-300 border border-[#3a3a3a] rounded-lg hover:bg-[#252525] hover:text-white transition-colors"
+          >
+            Ver en Cámara
+          </button>
+          <button
+            onClick={() => onDespacho(p)}
+            className={`flex-1 py-2.5 text-xs rounded-lg font-semibold transition-colors flex items-center justify-center gap-1.5 ${
+              p.fifo === 'critico'
+                ? 'bg-red-600 hover:bg-red-700 text-white'
+                : 'border border-[#3a3a3a] text-gray-400 hover:border-amber-600/50 hover:text-amber-400'
+            }`}
+          >
+            <Truck size={12} />
+            Despachar
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="h-full flex flex-col">
+      {/* Header */}
+      <div className="px-4 sm:px-8 pt-5 sm:pt-8 pb-4 border-b border-[#2a2a2a] flex-shrink-0">
+        <div className="flex flex-col gap-3 mb-4 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1">Alertas FIFO</h2>
+            <p className="text-gray-400 text-sm">Prioridad de salida por criticidad y tolerancia</p>
+          </div>
+          <button
+            onClick={onNuevoIngreso}
+            className="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold text-sm transition-colors self-start"
+          >
+            + Nuevo Ingreso
+          </button>
+        </div>
+
+        {/* Summary pills — wrappable */}
+        <div className="flex flex-wrap gap-2 mb-4">
+          {criticos.length > 0 && (
+            <div className="flex items-center gap-1.5 px-3 py-1.5 bg-red-500/15 border border-red-500/30 rounded-lg">
+              <AlertTriangle size={13} className="text-red-400" />
+              <span className="text-red-400 font-semibold text-sm">{criticos.length} críticos</span>
+            </div>
+          )}
+          {preventivos.length > 0 && (
+            <div className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/15 border border-amber-500/30 rounded-lg">
+              <Clock size={13} className="text-amber-400" />
+              <span className="text-amber-400 font-semibold text-sm">{preventivos.length} preventivos</span>
+            </div>
+          )}
+          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500/15 border border-emerald-500/30 rounded-lg">
+            <CheckCircle size={13} className="text-emerald-400" />
+            <span className="text-emerald-400 font-semibold text-sm">{optimos.length} óptimos</span>
+          </div>
+        </div>
+
+        {/* Filter tabs — scroll horizontal en móvil */}
+        <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
+          <div className="flex gap-1 bg-[#0f0f0f] p-1 rounded-xl w-fit min-w-full sm:min-w-0">
+            {tabs.map(t => (
+              <button
+                key={t.id}
+                onClick={() => setFilter(t.id)}
+                className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap ${
+                  filter === t.id ? 'bg-[#2a2a2a] text-white' : 'text-gray-500 hover:text-gray-300'
+                }`}
+              >
+                {t.label}
+                <span className={`text-xs ${t.color}`}>{t.count}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* List */}
+      <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-4">
+        {filter === 'todos' ? (
+          <div className="space-y-5">
+            {criticos.length > 0 && (
+              <div>
+                <div className="flex items-center gap-2 mb-3">
+                  <div className="h-px flex-1 bg-red-500/30" />
+                  <span className="text-red-400 text-xs font-bold uppercase tracking-wider flex items-center gap-1">
+                    <AlertTriangle size={11} /> Crítico
+                  </span>
+                  <div className="h-px flex-1 bg-red-500/30" />
+                </div>
+                <div className="space-y-3">{criticos.map(renderCard)}</div>
+              </div>
+            )}
+            {preventivos.length > 0 && (
+              <div>
+                <div className="flex items-center gap-2 mb-3">
+                  <div className="h-px flex-1 bg-amber-500/30" />
+                  <span className="text-amber-400 text-xs font-bold uppercase tracking-wider flex items-center gap-1">
+                    <Clock size={11} /> Preventivo
+                  </span>
+                  <div className="h-px flex-1 bg-amber-500/30" />
+                </div>
+                <div className="space-y-3">{preventivos.map(renderCard)}</div>
+              </div>
+            )}
+            {optimos.length > 0 && (
+              <div>
+                <div className="flex items-center gap-2 mb-3">
+                  <div className="h-px flex-1 bg-emerald-500/20" />
+                  <span className="text-emerald-400 text-xs font-bold uppercase tracking-wider flex items-center gap-1">
+                    <CheckCircle size={11} /> Óptimo
+                  </span>
+                  <div className="h-px flex-1 bg-emerald-500/20" />
+                </div>
+                <div className="space-y-3">{optimos.map(renderCard)}</div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-3">{filtered.map(renderCard)}</div>
+        )}
+        {filtered.length === 0 && (
+          <div className="text-center py-12 text-gray-500">
+            <CheckCircle size={36} className="mx-auto mb-3 text-gray-600" />
+            <p className="text-sm">No hay pallets en este estado</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
