@@ -1,0 +1,50 @@
+// Tipos TypeScript compartidos con el backend Express.
+// Estos contratos deben coincidir con los modelos del API REST.
+
+export type EstiloCerveza = 'Lager' | 'IPA' | 'Ámbar' | 'Stout';
+
+// Nota: el wireframe usa 'En Camión' para pallets despachados en tránsito.
+// 'Despachado' queda reservado para el cierre del ciclo en el backend.
+export type EstadoPallet = 'En Cámara' | 'En Camión' | 'Despachado' | 'Entregado' | 'Reservado';
+
+export interface Posicion {
+  row: number;
+  col: number;
+}
+
+export interface Pallet {
+  id: string;
+  lote: string;
+  estilo: EstiloCerveza;
+  fechaEnvasado: string; // ISO 8601
+  posicion: Posicion;
+  estado: EstadoPallet;
+  cantidad: number;
+  notasCalidad?: string[];
+}
+
+export type CreatePalletDTO = Omit<Pallet, 'id'>;
+
+export interface ActivityEntry {
+  id: string;
+  tipo: 'Ingreso' | 'Despacho' | 'Movimiento' | 'Nota';
+  lote: string;
+  estilo: string;
+  fechaHora: string; // ISO 8601
+  descripcion: string;
+  usuario: string;
+  cantidad?: number;
+}
+
+export interface ConfigFIFO {
+  temperatura: { min: number; max: number; alerta: number };
+  limitesPorEstilo: Record<string, number>; // horas máx fuera de cámara
+  alertas: { critico: number; preventivo: number }; // horas restantes
+}
+
+export type FIFOStatus = 'critico' | 'preventivo' | 'activo';
+
+export interface UpdatePalletDTO {
+  posicion?: Posicion;
+  nota?: string;
+}

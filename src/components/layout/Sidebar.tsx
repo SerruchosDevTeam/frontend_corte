@@ -1,21 +1,27 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { Home, LayoutGrid, AlertTriangle, ClipboardList, FileText, Settings, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useApp } from './AppProvider';
 
 interface SidebarProps {
-  activeView: string;
-  onViewChange: (view: string) => void;
   collapsed: boolean;
   onToggle: () => void;
 }
 
-export function Sidebar({ activeView, onViewChange, collapsed, onToggle }: SidebarProps) {
-  const menuItems = [
-    { id: 'dashboard', icon: Home, label: 'Dashboard General' },
-    { id: 'camara', icon: LayoutGrid, label: 'Vista de Cámara' },
-    { id: 'alertas', icon: AlertTriangle, label: 'Alertas FIFO' },
-    { id: 'inventario', icon: ClipboardList, label: 'Inventario' },
-    { id: 'registro', icon: FileText, label: 'Ingresos y Despachos' },
-    { id: 'config', icon: Settings, label: 'Configuración' },
-  ];
+const menuItems = [
+  { href: '/dashboard', icon: Home, label: 'Dashboard General' },
+  { href: '/camara', icon: LayoutGrid, label: 'Vista de Cámara' },
+  { href: '/alertas', icon: AlertTriangle, label: 'Alertas FIFO' },
+  { href: '/inventario', icon: ClipboardList, label: 'Inventario' },
+  { href: '/registro', icon: FileText, label: 'Ingresos y Despachos' },
+  { href: '/config', icon: Settings, label: 'Configuración' },
+];
+
+export function Sidebar({ collapsed, onToggle }: SidebarProps) {
+  const pathname = usePathname();
+  const { selectPallet } = useApp();
 
   return (
     <aside
@@ -39,11 +45,12 @@ export function Sidebar({ activeView, onViewChange, collapsed, onToggle }: Sideb
       <nav className="flex-1 p-2 space-y-1 overflow-hidden">
         {menuItems.map((item) => {
           const Icon = item.icon;
-          const isActive = activeView === item.id;
+          const isActive = pathname === item.href || pathname?.startsWith(item.href + '/');
           return (
-            <button
-              key={item.id}
-              onClick={() => onViewChange(item.id)}
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={() => selectPallet(null)}
               title={collapsed ? item.label : undefined}
               className={`w-full flex items-center gap-3 rounded-lg py-3 transition-all whitespace-nowrap ${
                 collapsed ? 'justify-center px-2' : 'px-3'
@@ -51,7 +58,7 @@ export function Sidebar({ activeView, onViewChange, collapsed, onToggle }: Sideb
             >
               <Icon size={20} className="flex-shrink-0" />
               {!collapsed && <span className="text-sm">{item.label}</span>}
-            </button>
+            </Link>
           );
         })}
       </nav>

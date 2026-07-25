@@ -1,46 +1,10 @@
+'use client';
+
 import { Beer, AlertTriangle, Clock } from 'lucide-react';
-import { TemperaturaIndicator } from './TemperaturaIndicator';
-
-export interface Pallet {
-  id: string;
-  lote: string;
-  estilo: 'Lager' | 'IPA' | 'Ámbar' | 'Stout';
-  fechaEnvasado: string;
-  posicion: { row: number; col: number };
-  estado: 'En Cámara' | 'En Camión' | 'Entregado' | 'Reservado';
-  cantidad: number;
-  notasCalidad?: string[];
-}
-
-export type FIFOStatus = 'critico' | 'preventivo' | 'activo';
-
-export const calcularHorasRestantes = (fechaEnvasado: string, estilo: string): number => {
-  const limites: Record<string, number> = { 'Lager': 24, 'IPA': 24, 'Ámbar': 72, 'Stout': 72 };
-  const horasTranscurridas = (Date.now() - new Date(fechaEnvasado).getTime()) / 3600000;
-  return Math.max(0, (limites[estilo] ?? 72) - horasTranscurridas);
-};
-
-export const calcularEstadoFIFO = (pallet: Pallet): FIFOStatus => {
-  const horas = calcularHorasRestantes(pallet.fechaEnvasado, pallet.estilo);
-  if (horas < 6) return 'critico';
-  if (horas < 12) return 'preventivo';
-  return 'activo';
-};
-
-export const fifoLabel = (status: FIFOStatus): string =>
-  ({ critico: 'CRÍTICO', preventivo: 'PREVENTIVO', activo: 'ÓPTIMO' })[status];
-
-const GRID_ROWS = 5;
-const GRID_COLS = 5;
-
-const ROW_LABELS = ['A', 'B', 'C', 'D', 'E'];
-
-export const estiloColors: Record<string, string> = {
-  'Lager': 'border-blue-400 bg-blue-500/10',
-  'IPA': 'border-green-400 bg-green-500/10',
-  'Ámbar': 'border-amber-400 bg-amber-500/10',
-  'Stout': 'border-purple-400 bg-purple-500/10',
-};
+import { TemperaturaIndicator } from '@/components/dashboard/TemperaturaIndicator';
+import { FIFOStatus, Pallet } from '@/lib/types';
+import { calcularEstadoFIFO, estiloColors } from '@/lib/fifo';
+import { GRID_COLS, GRID_ROWS, ROW_LABELS } from '@/lib/constants';
 
 interface CamaraGridProps {
   pallets: Pallet[];
