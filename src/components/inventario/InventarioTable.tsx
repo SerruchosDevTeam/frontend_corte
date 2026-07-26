@@ -1,20 +1,16 @@
+'use client';
+
 import { useState } from 'react';
 import { Search, MapPin, Truck, Eye, Filter } from 'lucide-react';
-import { Pallet, calcularHorasRestantes, calcularEstadoFIFO, fifoLabel } from './CamaraGrid';
-
-interface InventarioTableProps {
-  pallets: Pallet[];
-  onVerEnCamara: (pallet: Pallet) => void;
-  onDespacho: (pallet: Pallet) => void;
-  onNuevoIngreso: () => void;
-}
-
-const ROW_LABELS = ['A', 'B', 'C', 'D', 'E'];
+import { calcularHorasRestantes, calcularEstadoFIFO, fifoLabel } from '@/lib/fifo';
+import { ROW_LABELS } from '@/lib/constants';
+import { useApp } from '@/components/layout/AppProvider';
 
 type FilterEstilo = 'todos' | 'Lager' | 'IPA' | 'Ámbar' | 'Stout';
 type FilterEstado = 'todos' | 'En Cámara' | 'En Camión' | 'Reservado' | 'Entregado';
 
-export function InventarioTable({ pallets, onVerEnCamara, onDespacho, onNuevoIngreso }: InventarioTableProps) {
+export function InventarioTable() {
+  const { pallets, verEnCamara, despacharPallet, openNuevoIngreso } = useApp();
   const [search, setSearch] = useState('');
   const [filterEstilo, setFilterEstilo] = useState<FilterEstilo>('todos');
   const [filterEstado, setFilterEstado] = useState<FilterEstado>('todos');
@@ -87,7 +83,7 @@ export function InventarioTable({ pallets, onVerEnCamara, onDespacho, onNuevoIng
             <p className="text-gray-400 text-sm">Visibilidad en tiempo real de todos los pallets</p>
           </div>
           <button
-            onClick={onNuevoIngreso}
+            onClick={openNuevoIngreso}
             className="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold text-sm transition-colors self-start"
           >
             + Nuevo Ingreso
@@ -190,13 +186,13 @@ export function InventarioTable({ pallets, onVerEnCamara, onDespacho, onNuevoIng
               </div>
               <div className="flex gap-2">
                 <button
-                  onClick={() => onVerEnCamara(p)}
+                  onClick={() => verEnCamara(p)}
                   className="flex-1 py-2.5 text-xs text-gray-300 border border-[#3a3a3a] rounded-lg hover:bg-[#252525] transition-colors flex items-center justify-center gap-1.5"
                 >
                   <Eye size={13} /> Ver en Cámara
                 </button>
                 <button
-                  onClick={() => onDespacho(p)}
+                  onClick={() => despacharPallet(p)}
                   className="flex-1 py-2.5 text-xs text-amber-400 border border-amber-600/30 rounded-lg hover:bg-amber-500/10 transition-colors flex items-center justify-center gap-1.5"
                 >
                   <Truck size={13} /> Despachar
@@ -246,10 +242,10 @@ export function InventarioTable({ pallets, onVerEnCamara, onDespacho, onNuevoIng
                   <td className="px-4 py-3.5">{estadoBadge(p.estado)}</td>
                   <td className="px-4 py-3.5 pr-8">
                     <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <button onClick={() => onVerEnCamara(p)} className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-[#2a2a2a] transition-colors" title="Ver en Cámara">
+                      <button onClick={() => verEnCamara(p)} className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-[#2a2a2a] transition-colors" title="Ver en Cámara">
                         <Eye size={15} />
                       </button>
-                      <button onClick={() => onDespacho(p)} className="p-1.5 rounded-lg text-gray-400 hover:text-amber-400 hover:bg-amber-500/10 transition-colors" title="Despachar">
+                      <button onClick={() => despacharPallet(p)} className="p-1.5 rounded-lg text-gray-400 hover:text-amber-400 hover:bg-amber-500/10 transition-colors" title="Despachar">
                         <Truck size={15} />
                       </button>
                     </div>

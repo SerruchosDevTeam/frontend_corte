@@ -1,6 +1,10 @@
+'use client';
+
 import { X, MapPin, FileText, Calendar, Package, Truck, AlertTriangle, Clock, CheckCircle } from 'lucide-react';
-import { Pallet, calcularHorasRestantes, calcularEstadoFIFO } from './CamaraGrid';
 import { useState } from 'react';
+import { Pallet } from '@/lib/types';
+import { calcularHorasRestantes, calcularEstadoFIFO } from '@/lib/fifo';
+import { GRID_COLS, GRID_ROWS, ROW_LABELS } from '@/lib/constants';
 
 interface PalletDetailPanelProps {
   pallet: Pallet | null;
@@ -10,9 +14,6 @@ interface PalletDetailPanelProps {
   onDespacho: (pallet: Pallet) => void;
 }
 
-const ROW_LABELS = ['A', 'B', 'C', 'D', 'E'];
-const GRID_ROWS = 5;
-const GRID_COLS = 5;
 const miniEstiloColor: Record<string, string> = {
   Lager: 'bg-blue-500/50', IPA: 'bg-green-500/50',
   Ámbar: 'bg-amber-500/50', Stout: 'bg-purple-500/50',
@@ -40,6 +41,7 @@ export function PalletDetailPanel({ pallet, pallets, onClose, onUpdate, onDespac
   const estadoColor = {
     'En Cámara': 'bg-blue-500/20 text-blue-400',
     'En Camión': 'bg-amber-500/20 text-amber-400',
+    'Despachado': 'bg-gray-500/20 text-gray-400',
     'Entregado': 'bg-emerald-500/20 text-emerald-400',
     'Reservado': 'bg-purple-500/20 text-purple-400',
   }[pallet.estado] ?? '';

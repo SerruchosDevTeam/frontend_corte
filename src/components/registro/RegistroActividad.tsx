@@ -1,24 +1,11 @@
+'use client';
+
 import { useState } from 'react';
 import { Package, Truck, ArrowRightLeft, FileText, Clock, CheckCircle, AlertTriangle, ChevronDown } from 'lucide-react';
-import { Pallet, calcularEstadoFIFO, calcularHorasRestantes } from './CamaraGrid';
-
-export interface ActivityEntry {
-  id: string;
-  tipo: 'Ingreso' | 'Despacho' | 'Movimiento' | 'Nota';
-  lote: string;
-  estilo: string;
-  fechaHora: string;
-  descripcion: string;
-  usuario: string;
-  cantidad?: number;
-}
-
-interface RegistroActividadProps {
-  pallets: Pallet[];
-  actividad: ActivityEntry[];
-  onNuevoIngreso: () => void;
-  onDespacho: (pallet: Pallet) => void;
-}
+import { ActivityEntry, Pallet } from '@/lib/types';
+import { calcularEstadoFIFO, calcularHorasRestantes } from '@/lib/fifo';
+import { ROW_LABELS } from '@/lib/constants';
+import { useApp } from '@/components/layout/AppProvider';
 
 type FilterTipo = 'todos' | ActivityEntry['tipo'];
 
@@ -38,9 +25,8 @@ const formatRelative = (iso: string): string => {
   return new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' });
 };
 
-const ROW_LABELS = ['A', 'B', 'C', 'D', 'E'];
-
-export function RegistroActividad({ pallets, actividad, onNuevoIngreso, onDespacho }: RegistroActividadProps) {
+export function RegistroActividad() {
+  const { pallets, actividad, openNuevoIngreso, despacharPallet } = useApp();
   const [filter, setFilter] = useState<FilterTipo>('todos');
   const [despachoMode, setDespachoMode] = useState(false);
   const [palletDespacho, setPalletDespacho] = useState<Pallet | null>(null);
@@ -54,7 +40,7 @@ export function RegistroActividad({ pallets, actividad, onNuevoIngreso, onDespac
 
   const handleConfirmDespacho = () => {
     if (!palletDespacho) return;
-    onDespacho(palletDespacho);
+    despacharPallet(palletDespacho);
     setPalletDespacho(null);
     setDespachoMode(false);
   };
@@ -85,7 +71,7 @@ export function RegistroActividad({ pallets, actividad, onNuevoIngreso, onDespac
         {/* Action CTAs — apilados en móvil */}
         <div className="flex flex-col sm:flex-row gap-3 mb-4">
           <button
-            onClick={onNuevoIngreso}
+            onClick={openNuevoIngreso}
             className="flex-1 py-4 bg-amber-600/15 border-2 border-amber-600/40 hover:bg-amber-600/25 hover:border-amber-500 rounded-xl transition-all flex items-center justify-center gap-3"
           >
             <div className="w-10 h-10 bg-amber-600 rounded-lg flex items-center justify-center shrink-0">

@@ -1,15 +1,16 @@
+'use client';
+
 import { useState } from 'react';
 import { X, CheckCircle, Minus, Plus, ArrowRight, Package, MapPin } from 'lucide-react';
-import { Pallet, estiloColors } from './CamaraGrid';
+import { Pallet } from '@/lib/types';
+import { estiloColors } from '@/lib/fifo';
+import { GRID_COLS, GRID_ROWS, ROW_LABELS } from '@/lib/constants';
 
 interface NuevoIngresoModalProps {
   pallets: Pallet[];
   onClose: () => void;
   onConfirm: (pallet: Omit<Pallet, 'id'>) => void;
 }
-
-const GRID_ROWS = 5;
-const GRID_COLS = 5;
 
 // Límites de cantidad por pallet (H5 — prevención de error).
 const CANTIDAD_MIN = 1;
@@ -50,8 +51,6 @@ const generarLote = (prefix: string): string => {
   const seq = String(Math.floor(Math.random() * 900 + 100));
   return `${prefix}-${String(now.getFullYear()).slice(2)}${String(now.getMonth() + 1).padStart(2, '0')}-${seq}`;
 };
-
-const ROW_LABELS = ['A', 'B', 'C', 'D', 'E'];
 
 export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoModalProps) {
   const [estilo, setEstilo] = useState<keyof typeof estiloConfig | null>(null);

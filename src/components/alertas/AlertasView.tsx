@@ -1,19 +1,16 @@
+'use client';
+
 import { AlertTriangle, Clock, CheckCircle, MapPin, Truck } from 'lucide-react';
-import { Pallet, calcularHorasRestantes, calcularEstadoFIFO, FIFOStatus } from './CamaraGrid';
 import { useState } from 'react';
-
-interface AlertasViewProps {
-  pallets: Pallet[];
-  onVerEnCamara: (pallet: Pallet) => void;
-  onDespacho: (pallet: Pallet) => void;
-  onNuevoIngreso: () => void;
-}
-
-const ROW_LABELS = ['A', 'B', 'C', 'D', 'E'];
+import { FIFOStatus } from '@/lib/types';
+import { calcularHorasRestantes, calcularEstadoFIFO } from '@/lib/fifo';
+import { ROW_LABELS } from '@/lib/constants';
+import { useApp } from '@/components/layout/AppProvider';
 
 type FilterTab = 'todos' | FIFOStatus;
 
-export function AlertasView({ pallets, onVerEnCamara, onDespacho, onNuevoIngreso }: AlertasViewProps) {
+export function AlertasView() {
+  const { pallets, verEnCamara, despacharPallet, openNuevoIngreso } = useApp();
   const [filter, setFilter] = useState<FilterTab>('todos');
 
   const palletsActivos = pallets.filter(p => p.estado !== 'Entregado');
@@ -90,13 +87,13 @@ export function AlertasView({ pallets, onVerEnCamara, onDespacho, onNuevoIngreso
         {/* Acciones */}
         <div className="flex gap-2">
           <button
-            onClick={() => onVerEnCamara(p)}
+            onClick={() => verEnCamara(p)}
             className="flex-1 py-2.5 text-xs text-gray-300 border border-[#3a3a3a] rounded-lg hover:bg-[#252525] hover:text-white transition-colors"
           >
             Ver en Cámara
           </button>
           <button
-            onClick={() => onDespacho(p)}
+            onClick={() => despacharPallet(p)}
             className={`flex-1 py-2.5 text-xs rounded-lg font-semibold transition-colors flex items-center justify-center gap-1.5 ${
               p.fifo === 'critico'
                 ? 'bg-red-600 hover:bg-red-700 text-white'
@@ -121,7 +118,7 @@ export function AlertasView({ pallets, onVerEnCamara, onDespacho, onNuevoIngreso
             <p className="text-gray-400 text-sm">Prioridad de salida por criticidad y tolerancia</p>
           </div>
           <button
-            onClick={onNuevoIngreso}
+            onClick={openNuevoIngreso}
             className="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold text-sm transition-colors self-start"
           >
             + Nuevo Ingreso

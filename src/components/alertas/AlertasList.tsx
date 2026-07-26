@@ -1,5 +1,7 @@
+'use client';
+
 import { AlertTriangle, Clock, CheckCircle } from 'lucide-react';
-import { Pallet } from './CamaraGrid';
+import { Pallet } from '@/lib/types';
 
 interface AlertasListProps {
   pallets: Pallet[];
