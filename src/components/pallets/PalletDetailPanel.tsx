@@ -23,7 +23,6 @@ export function PalletDetailPanel({ pallet, pallets, onClose, onUpdate, onDespac
   const [nota, setNota] = useState('');
   const [nuevaPosRow, setNuevaPosRow] = useState(pallet?.posicion.row ?? 0);
   const [nuevaPosCol, setNuevaPosCol] = useState(pallet?.posicion.col ?? 0);
-  const [confirmDespacho, setConfirmDespacho] = useState(false);
 
   if (!pallet) return null;
 
@@ -52,11 +51,6 @@ export function PalletDetailPanel({ pallet, pallets, onClose, onUpdate, onDespac
   const handleSave = () => {
     onUpdate({ ...pallet, posicion: { row: nuevaPosRow, col: nuevaPosCol } }, nota);
     setNota('');
-  };
-
-  const handleConfirmDespacho = () => {
-    onDespacho(pallet);
-    setConfirmDespacho(false);
   };
 
   return (
@@ -272,31 +266,18 @@ export function PalletDetailPanel({ pallet, pallets, onClose, onUpdate, onDespac
               />
             </div>
 
-            {/* Confirm despacho */}
-            {confirmDespacho && (
-              <div className="bg-amber-500/10 border border-amber-500/40 rounded-xl p-4">
-                <p className="text-amber-300 font-medium mb-1">¿Confirmar despacho?</p>
-                <p className="text-gray-400 text-xs mb-3">El lote {pallet.lote} será marcado como <strong className="text-white">En Camión</strong>.</p>
-                <div className="flex gap-2">
-                  <button onClick={() => setConfirmDespacho(false)} className="flex-1 py-2.5 text-gray-400 border border-[#2a2a2a] rounded-lg text-sm hover:bg-[#252525] transition-colors">Cancelar</button>
-                  <button onClick={handleConfirmDespacho} className="flex-1 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-sm font-semibold transition-colors">Confirmar</button>
-                </div>
-              </div>
-            )}
           </div>
         </div>
 
         {/* Footer */}
         <div className="px-5 py-4 border-t border-[#2a2a2a] space-y-2 flex-shrink-0">
-          {!confirmDespacho && (
-            <button
-              onClick={() => setConfirmDespacho(true)}
-              className="w-full py-3 border border-amber-600/50 text-amber-400 rounded-xl hover:bg-amber-600/10 transition-colors font-medium flex items-center justify-center gap-2"
-            >
-              <Truck size={16} />
-              Registrar Despacho
-            </button>
-          )}
+          <button
+            onClick={() => onDespacho(pallet)}
+            className="w-full py-3 border border-amber-600/50 text-amber-400 rounded-xl hover:bg-amber-600/10 transition-colors font-medium flex items-center justify-center gap-2"
+          >
+            <Truck size={16} />
+            Registrar Despacho
+          </button>
           <button
             onClick={handleSave}
             className="w-full bg-amber-600 hover:bg-amber-700 text-white py-3 rounded-xl transition-colors font-semibold"

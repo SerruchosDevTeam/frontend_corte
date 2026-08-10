@@ -26,8 +26,8 @@ export const api = {
       request<Pallet>('/pallets', { method: 'POST', body: JSON.stringify(data) }),
     update: (id: string, data: UpdatePalletDTO) =>
       request<Pallet>(`/pallets/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
-    despachar: (id: string) =>
-      request<Pallet>(`/pallets/${id}/despacho`, { method: 'POST' }),
+    despachar: (id: string, destino?: string) =>
+      request<Pallet>(`/pallets/${id}/despacho`, { method: 'POST', body: JSON.stringify({ destino }) }),
   },
   actividad: {
     list: () => request<ActivityEntry[]>('/actividad'),

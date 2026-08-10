@@ -1,8 +1,14 @@
-import { Settings } from 'lucide-react';
+'use client';
 
-// Vista estática (Server Component) — parámetros del sistema en solo lectura.
+import { Settings } from 'lucide-react';
+import { useRequireRole } from '@/hooks/useRequireRole';
+
+// Vista estática — parámetros del sistema en solo lectura.
 // Cuando el backend Express esté disponible, se puede hidratar desde GET /api/config.
 export default function ConfigPage() {
+  const { isAllowed } = useRequireRole(['JEFE_PLANTA']);
+  if (!isAllowed) return null;
+
   return (
     <div className="p-4 sm:p-8 max-w-2xl">
       <div className="mb-6">

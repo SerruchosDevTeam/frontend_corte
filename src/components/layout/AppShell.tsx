@@ -6,6 +6,7 @@ import { Sidebar } from './Sidebar';
 import { AppProvider, useApp } from './AppProvider';
 import { PalletDetailPanel } from '@/components/pallets/PalletDetailPanel';
 import { NuevoIngresoModal } from '@/components/pallets/NuevoIngresoModal';
+import { RegistroDespachoForm } from '@/components/pallets/RegistroDespachoForm';
 
 // Paneles/modales globales: disponibles en cualquier página, igual que en el wireframe.
 function GlobalOverlays() {
@@ -15,6 +16,9 @@ function GlobalOverlays() {
     selectPallet,
     actualizarPallet,
     despacharPallet,
+    palletDespacho,
+    confirmarDespacho,
+    cancelarDespacho,
     showNuevoIngreso,
     closeNuevoIngreso,
     registrarIngreso,
@@ -36,6 +40,14 @@ function GlobalOverlays() {
           pallets={pallets}
           onClose={closeNuevoIngreso}
           onConfirm={registrarIngreso}
+        />
+      )}
+      {palletDespacho && (
+        <RegistroDespachoForm
+          pallet={palletDespacho}
+          pallets={pallets}
+          onClose={cancelarDespacho}
+          onConfirm={confirmarDespacho}
         />
       )}
     </>

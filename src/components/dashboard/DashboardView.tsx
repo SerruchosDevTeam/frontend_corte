@@ -7,15 +7,19 @@ import { TemperaturaIndicator } from './TemperaturaIndicator';
 import { CamaraGrid } from '@/components/camara/CamaraGrid';
 import { AlertasList } from '@/components/alertas/AlertasList';
 import { useApp } from '@/components/layout/AppProvider';
+import { useRequireRole } from '@/hooks/useRequireRole';
 import { calcularHorasRestantes } from '@/lib/fifo';
 import { ALERTA_CRITICA_HORAS, CAMARA_CAPACIDAD } from '@/lib/constants';
 
 export function DashboardView() {
+  const { isAllowed, currentRole } = useRequireRole(['JEFE_PLANTA']);
   const { pallets, temperatura, selectedPallet, selectPallet, openNuevoIngreso } = useApp();
 
   const capacidadPct = Math.round((pallets.filter(p => p.estado === 'En Cámara').length / CAMARA_CAPACIDAD) * 100);
   const alertasCriticas = pallets.filter(p => calcularHorasRestantes(p.fechaEnvasado, p.estilo) < ALERTA_CRITICA_HORAS).length;
   const stockTransito = pallets.filter(p => p.estado === 'En Camión').length;
+
+  if (!isAllowed) return null;
 
   return (
     <div className="p-4 sm:p-8">
@@ -27,13 +31,15 @@ export function DashboardView() {
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <TemperaturaIndicator temp={temperatura} />
-          <button
-            onClick={openNuevoIngreso}
-            className="flex-1 sm:flex-none px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2"
-          >
-            <Plus size={16} />
-            Nuevo Ingreso
-          </button>
+          {currentRole === 'JEFE_PLANTA' && (
+            <button
+              onClick={openNuevoIngreso}
+              className="flex-1 sm:flex-none px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2"
+            >
+              <Plus size={16} />
+              Nuevo Ingreso
+            </button>
+          )}
         </div>
       </div>
 

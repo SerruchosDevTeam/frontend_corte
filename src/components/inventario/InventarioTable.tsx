@@ -1,20 +1,30 @@
 'use client';
 
 import { useState } from 'react';
-import { Search, MapPin, Truck, Eye, Filter } from 'lucide-react';
+import { Search, MapPin, Truck, Eye, Filter, SlidersHorizontal, ChevronDown, X } from 'lucide-react';
 import { calcularHorasRestantes, calcularEstadoFIFO, fifoLabel } from '@/lib/fifo';
 import { ROW_LABELS } from '@/lib/constants';
+import { FIFOStatus } from '@/lib/types';
 import { useApp } from '@/components/layout/AppProvider';
 
 type FilterEstilo = 'todos' | 'Lager' | 'IPA' | 'Ámbar' | 'Stout';
 type FilterEstado = 'todos' | 'En Cámara' | 'En Camión' | 'Reservado' | 'Entregado';
 
 export function InventarioTable() {
-  const { pallets, verEnCamara, despacharPallet, openNuevoIngreso } = useApp();
+  const { pallets, verEnCamara, despacharPallet, openNuevoIngreso, currentRole } = useApp();
   const [search, setSearch] = useState('');
   const [filterEstilo, setFilterEstilo] = useState<FilterEstilo>('todos');
   const [filterEstado, setFilterEstado] = useState<FilterEstado>('todos');
   const [sortBy, setSortBy] = useState<'fifo' | 'fecha' | 'lote'>('fifo');
+
+  // US-R2 — filtros avanzados colapsables.
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [filterFifo, setFilterFifo] = useState<'todos' | FIFOStatus>('todos');
+  const [fechaDesde, setFechaDesde] = useState('');
+  const [fechaHasta, setFechaHasta] = useState('');
+
+  const advancedActive = filterFifo !== 'todos' || fechaDesde !== '' || fechaHasta !== '';
+  const limpiarAvanzados = () => { setFilterFifo('todos'); setFechaDesde(''); setFechaHasta(''); };
 
   const enriched = pallets.map(p => ({
     ...p,
@@ -27,7 +37,11 @@ export function InventarioTable() {
       const matchSearch = search === '' || p.lote.toLowerCase().includes(search.toLowerCase());
       const matchEstilo = filterEstilo === 'todos' || p.estilo === filterEstilo;
       const matchEstado = filterEstado === 'todos' || p.estado === filterEstado;
-      return matchSearch && matchEstilo && matchEstado;
+      const matchFifo = filterFifo === 'todos' || p.fifo === filterFifo;
+      const time = new Date(p.fechaEnvasado).getTime();
+      const matchDesde = fechaDesde === '' || time >= new Date(fechaDesde).getTime();
+      const matchHasta = fechaHasta === '' || time <= new Date(fechaHasta).getTime() + 86400000 - 1;
+      return matchSearch && matchEstilo && matchEstado && matchFifo && matchDesde && matchHasta;
     })
     .sort((a, b) => {
       if (sortBy === 'fifo') return a.horas - b.horas;
@@ -148,7 +162,7 @@ export function InventarioTable() {
                 onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
                 className="bg-transparent text-white text-sm focus:outline-none w-full"
               >
-                <option value="fifo">Por FIFO</option>
+                <option value="fifo">Por Vencimiento</option>
                 <option value="fecha">Por Fecha</option>
                 <option value="lote">Por Lote</option>
               </select>
@@ -156,6 +170,68 @@ export function InventarioTable() {
           </div>
 
           <span className="text-gray-500 text-sm shrink-0 sm:ml-auto">{filtered.length} pallets</span>
+        </div>
+
+        {/* US-R2 — toggle filtros avanzados */}
+        <div className="mt-2">
+          <button
+            onClick={() => setShowAdvanced(v => !v)}
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm transition-colors ${
+              showAdvanced || advancedActive
+                ? 'text-amber-400 bg-amber-500/10 border border-amber-600/40'
+                : 'text-gray-400 border border-[#2a2a2a] hover:text-white hover:bg-[#1a1a1a]'
+            }`}
+          >
+            <SlidersHorizontal size={13} />
+            Filtros avanzados
+            {advancedActive && <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />}
+            <ChevronDown size={13} className={`transition-transform ${showAdvanced ? 'rotate-180' : ''}`} />
+          </button>
+
+          {showAdvanced && (
+            <div className="mt-2 bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl p-3 sm:p-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-4">
+              <div className="flex-1 min-w-[140px]">
+                <label className="text-gray-500 text-xs mb-1 block">Vencimiento</label>
+                <select
+                  value={filterFifo}
+                  onChange={(e) => setFilterFifo(e.target.value as 'todos' | FIFOStatus)}
+                  className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl px-3 py-2.5 text-white text-sm focus:border-amber-500 focus:outline-none"
+                >
+                  <option value="todos">Todos</option>
+                  <option value="critico">Crítico</option>
+                  <option value="preventivo">Preventivo</option>
+                  <option value="activo">Óptimo</option>
+                </select>
+              </div>
+              <div className="flex-1 min-w-[140px]">
+                <label className="text-gray-500 text-xs mb-1 block">Envasado desde</label>
+                <input
+                  type="date"
+                  value={fechaDesde}
+                  onChange={(e) => setFechaDesde(e.target.value)}
+                  className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl px-3 py-2.5 text-white text-sm focus:border-amber-500 focus:outline-none [color-scheme:dark]"
+                />
+              </div>
+              <div className="flex-1 min-w-[140px]">
+                <label className="text-gray-500 text-xs mb-1 block">Envasado hasta</label>
+                <input
+                  type="date"
+                  value={fechaHasta}
+                  onChange={(e) => setFechaHasta(e.target.value)}
+                  className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl px-3 py-2.5 text-white text-sm focus:border-amber-500 focus:outline-none [color-scheme:dark]"
+                />
+              </div>
+              {advancedActive && (
+                <button
+                  onClick={limpiarAvanzados}
+                  className="flex items-center justify-center gap-1.5 px-3 py-2.5 text-gray-400 border border-[#2a2a2a] rounded-xl text-sm hover:text-white hover:bg-[#252525] transition-colors shrink-0"
+                >
+                  <X size={13} />
+                  Limpiar
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -213,7 +289,7 @@ export function InventarioTable() {
           <table className="w-full">
             <thead className="sticky top-0 bg-[#141414] border-b border-[#2a2a2a] z-10">
               <tr>
-                {['Lote', 'Estilo', 'Posición', 'Envasado', 'Cajas', 'FIFO', 'Estado', ''].map(h => (
+                {['Lote', 'Estilo', 'Posición', 'Envasado', 'Cajas', 'Vencimiento', 'Estado', ''].map(h => (
                   <th key={h} className="px-4 py-3 text-left text-xs text-gray-500 font-medium uppercase tracking-wider first:pl-8 last:pr-8">{h}</th>
                 ))}
               </tr>

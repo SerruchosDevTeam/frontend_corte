@@ -83,7 +83,7 @@ export const mockStore = {
     return updated;
   },
 
-  despacharPallet: (id: string): Pallet | null => {
+  despacharPallet: (id: string, destino?: string): Pallet | null => {
     const index = store.pallets.findIndex(p => p.id === id);
     if (index === -1) return null;
     const pallet = store.pallets[index];
@@ -92,7 +92,7 @@ export const mockStore = {
       tipo: 'Despacho',
       lote: pallet.lote,
       estilo: pallet.estilo,
-      descripcion: `Despacho desde Fila ${pallet.posicion.row + 1}, Col ${pallet.posicion.col + 1}. ${pallet.cantidad} cajas.`,
+      descripcion: `Despacho desde Fila ${pallet.posicion.row + 1}, Col ${pallet.posicion.col + 1}. ${pallet.cantidad} cajas.${destino ? ` Destino: ${destino}.` : ''}`,
       cantidad: pallet.cantidad,
     });
     return store.pallets[index];

@@ -3,15 +3,19 @@
 import { createContext, useContext, useState, ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSWRConfig } from 'swr';
-import { toast } from 'sonner';
 import { ActivityEntry, CreatePalletDTO, Pallet } from '@/lib/types';
+import { notify } from '@/lib/notifications';
 import { usePallets, PALLETS_KEY } from '@/hooks/usePallets';
 import { useActividad, ACTIVIDAD_KEY } from '@/hooks/useActividad';
 import { useTemperatura } from '@/hooks/useTemperatura';
 
+export type AppRole = 'JEFE_PLANTA' | 'PERSONAL_REPARTO';
+
 // Estado global mínimo compartido entre páginas (React Context liviano):
-// pallet seleccionado, modal de nuevo ingreso, y los datos del API vía SWR.
+// pallet seleccionado, modal de nuevo ingreso, form de despacho, y los datos del API vía SWR.
 interface AppContextValue {
+  currentRole: AppRole;
+  setRole: (role: AppRole) => void;
   pallets: Pallet[];
   actividad: ActivityEntry[];
   temperatura: number;
@@ -23,7 +27,11 @@ interface AppContextValue {
   closeNuevoIngreso: () => void;
   registrarIngreso: (data: CreatePalletDTO) => Promise<void>;
   actualizarPallet: (pallet: Pallet, nota: string) => Promise<void>;
-  despacharPallet: (pallet: Pallet) => Promise<void>;
+  /** US-R5/R7: no despacha directo — abre el RegistroDespachoForm global. */
+  despacharPallet: (pallet: Pallet) => void;
+  palletDespacho: Pallet | null;
+  confirmarDespacho: (destino: string) => Promise<void>;
+  cancelarDespacho: () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -41,11 +49,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const { actividad } = useActividad();
   const temperatura = useTemperatura();
 
+  const [currentRole, setRole] = useState<AppRole>('JEFE_PLANTA');
+
   const [selectedPalletId, setSelectedPalletId] = useState<string | null>(null);
   const [showNuevoIngreso, setShowNuevoIngreso] = useState(false);
+  const [palletDespachoId, setPalletDespachoId] = useState<string | null>(null);
 
   // Derivar de la lista para que el panel refleje los datos frescos tras mutaciones.
   const selectedPallet = pallets.find(p => p.id === selectedPalletId) ?? null;
+  const palletDespacho = pallets.find(p => p.id === palletDespachoId) ?? null;
 
   const revalidate = () => {
     globalMutate(PALLETS_KEY);
@@ -63,9 +75,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       await crear(data);
       revalidate();
-      toast.success('Ingreso registrado', { description: `Lote ${data.lote} ingresado a la cámara` });
+      notify.ingreso(data.lote);
     } catch {
-      toast.error('No se pudo registrar el ingreso');
+      notify.error('No se pudo registrar el ingreso');
     }
   };
 
@@ -75,31 +87,42 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await actualizar(palletActualizado.id, { posicion: palletActualizado.posicion, nota });
       revalidate();
       if (nota.trim()) {
-        toast.success('Nota registrada', { description: `Lote ${palletActualizado.lote}` });
+        notify.nota(palletActualizado.lote);
       }
       if (oldPallet && (oldPallet.posicion.row !== palletActualizado.posicion.row || oldPallet.posicion.col !== palletActualizado.posicion.col)) {
-        toast.success('Ubicación actualizada', { description: `Lote ${palletActualizado.lote} movido` });
+        notify.movimiento(palletActualizado.lote);
       }
     } catch {
-      toast.error('No se pudo actualizar el pallet');
+      notify.error('No se pudo actualizar el pallet');
     }
     setSelectedPalletId(null);
   };
 
-  const despacharPallet = async (pallet: Pallet) => {
-    try {
-      await despachar(pallet.id);
-      revalidate();
-      toast.success('Despacho registrado', { description: `Lote ${pallet.lote} marcado como En Camión` });
-    } catch {
-      toast.error('No se pudo registrar el despacho');
-    }
-    setSelectedPalletId(null);
+  // US-R5: toda salida pasa por el RegistroDespachoForm (destino + guarda FIFO).
+  const despacharPallet = (pallet: Pallet) => {
+    setSelectedPalletId(null); // el form queda como único overlay
+    setPalletDespachoId(pallet.id);
   };
+
+  const confirmarDespacho = async (destino: string) => {
+    if (!palletDespacho) return;
+    try {
+      await despachar(palletDespacho.id, destino);
+      revalidate();
+      notify.despacho(palletDespacho.lote, destino);
+    } catch {
+      notify.error('No se pudo registrar el despacho');
+    }
+    setPalletDespachoId(null);
+  };
+
+  const cancelarDespacho = () => setPalletDespachoId(null);
 
   return (
     <AppContext.Provider
       value={{
+        currentRole,
+        setRole,
         pallets,
         actividad,
         temperatura,
@@ -112,6 +135,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         registrarIngreso,
         actualizarPallet,
         despacharPallet,
+        palletDespacho,
+        confirmarDespacho,
+        cancelarDespacho,
       }}
     >
       {children}

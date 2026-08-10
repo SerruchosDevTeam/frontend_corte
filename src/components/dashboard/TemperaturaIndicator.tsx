@@ -1,9 +1,9 @@
 import { Thermometer } from 'lucide-react';
 
-export type TempStatus = 'normal' | 'warning' | 'critical';
+type TempStatus = 'normal' | 'warning' | 'critical';
 
 // Umbrales tomados de Configuración: rango operativo 1.0–4.0°C, alerta sobre 5.0°C.
-export const getTempStatus = (temp: number): TempStatus => {
+const getTempStatus = (temp: number): TempStatus => {
   if (temp > 5.0 || temp < 1.0) return 'critical';
   if (temp > 4.0) return 'warning';
   return 'normal';

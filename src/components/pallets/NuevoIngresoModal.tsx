@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
-import { X, CheckCircle, Minus, Plus, ArrowRight, Package, MapPin } from 'lucide-react';
+import { useState, useRef, useCallback } from 'react';
+import { X, CheckCircle, Minus, Plus, ArrowRight, Package, MapPin, Camera, ImagePlus, Trash2 } from 'lucide-react';
 import { Pallet } from '@/lib/types';
 import { estiloColors } from '@/lib/fifo';
 import { GRID_COLS, GRID_ROWS, ROW_LABELS } from '@/lib/constants';
+import { useApp } from '@/components/layout/AppProvider';
 
 interface NuevoIngresoModalProps {
   pallets: Pallet[];
@@ -52,11 +53,19 @@ const generarLote = (prefix: string): string => {
   return `${prefix}-${String(now.getFullYear()).slice(2)}${String(now.getMonth() + 1).padStart(2, '0')}-${seq}`;
 };
 
+// Límite de fotos por pallet (prototipo).
+const FOTOS_MAX = 5;
+
 export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoModalProps) {
+  const { currentRole } = useApp();
   const [estilo, setEstilo] = useState<keyof typeof estiloConfig | null>(null);
   const [lote, setLote] = useState('');
   const [cantidad, setCantidad] = useState(48);
   const [nota, setNota] = useState('');
+  // Fotos adjuntas al pallet (solo frontend, sin backend).
+  const [fotos, setFotos] = useState<File[]>([]);
+  const [isDragging, setIsDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   // H3 — control y libertad: el operario puede rechazar la sugerencia y elegir otra celda.
   const [posicionManual, setPosicionManual] = useState<{ row: number; col: number } | null>(null);
   const [eligiendoUbicacion, setEligiendoUbicacion] = useState(false);
@@ -75,6 +84,35 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
     setPosicionManual(null);
     setEligiendoUbicacion(false);
   };
+
+  // ── Foto handlers (prototipo: solo local, sin subida a servidor) ──
+  const agregarFotos = useCallback((archivos: FileList | File[]) => {
+    const nuevas = Array.from(archivos).filter(f => f.type.startsWith('image/'));
+    setFotos(prev => {
+      const disponible = FOTOS_MAX - prev.length;
+      return [...prev, ...nuevas.slice(0, disponible)];
+    });
+  }, []);
+
+  const eliminarFoto = useCallback((index: number) => {
+    setFotos(prev => prev.filter((_, i) => i !== index));
+  }, []);
+
+  const handleDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (e.dataTransfer.files.length) agregarFotos(e.dataTransfer.files);
+  }, [agregarFotos]);
+
+  const handleDragOver = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(true);
+  }, []);
+
+  const handleDragLeave = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+  }, []);
 
   const handleSelectCelda = (row: number, col: number) => {
     const ocupada = pallets.some(p => p.posicion.row === row && p.posicion.col === col);
@@ -212,10 +250,93 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
                 </div>
               </div>
 
-              {/* PASO 3: Ubicación (sugerida o elegida por el operario — H3) */}
+              {/* PASO 3: Fotos (prototipo — solo frontend) */}
               <div>
                 <div className="flex items-center gap-2 mb-3">
                   <span className="w-6 h-6 rounded-full bg-amber-600 text-white text-xs flex items-center justify-center font-bold">3</span>
+                  <span className="text-white font-medium text-sm">Fotos del pallet</span>
+                  <span className="text-gray-600 text-xs">(opcional)</span>
+                  {fotos.length > 0 && (
+                    <span className="ml-auto text-gray-400 text-xs">{fotos.length}/{FOTOS_MAX}</span>
+                  )}
+                </div>
+
+                {/* Previews de fotos adjuntas */}
+                {fotos.length > 0 && (
+                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mb-3">
+                    {fotos.map((foto, i) => (
+                      <div key={`${foto.name}-${i}`} className="relative group aspect-square rounded-xl overflow-hidden border border-[#2a2a2a]">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={URL.createObjectURL(foto)}
+                          alt={`Foto ${i + 1}`}
+                          className="w-full h-full object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => eliminarFoto(i)}
+                          className="absolute top-1 right-1 w-6 h-6 bg-black/70 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-red-400 hover:text-red-300"
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                        <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/60 to-transparent p-1">
+                          <p className="text-white text-[8px] truncate text-center">{foto.name}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Drop zone / botón de subida */}
+                {fotos.length < FOTOS_MAX && (
+                  <div
+                    onDrop={handleDrop}
+                    onDragOver={handleDragOver}
+                    onDragLeave={handleDragLeave}
+                    onClick={() => fileInputRef.current?.click()}
+                    className={`border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-all ${
+                      isDragging
+                        ? 'border-amber-400 bg-amber-500/10'
+                        : 'border-[#2a2a2a] hover:border-amber-600/50 hover:bg-[#0f0f0f]'
+                    }`}
+                  >
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="hidden"
+                      onChange={(e) => {
+                        if (e.target.files) agregarFotos(e.target.files);
+                        e.target.value = '';
+                      }}
+                    />
+                    <div className="flex flex-col items-center gap-2">
+                      <div className={`w-12 h-12 rounded-xl flex items-center justify-center transition-colors ${
+                        isDragging ? 'bg-amber-600/20' : 'bg-[#252525]'
+                      }`}>
+                        {isDragging
+                          ? <ImagePlus size={22} className="text-amber-400" />
+                          : <Camera size={22} className="text-gray-400" />
+                        }
+                      </div>
+                      <div>
+                        <p className={`text-sm font-medium ${isDragging ? 'text-amber-400' : 'text-gray-300'}`}>
+                          {isDragging ? 'Soltar fotos aquí' : 'Adjuntar fotos'}
+                        </p>
+                        <p className="text-gray-600 text-xs mt-0.5">
+                          Arrastrá o tocá para sacar foto · Máx. {FOTOS_MAX} imágenes
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* PASO 4: Ubicación (sugerida o elegida por el operario — H3) */}
+              <div>
+                <div className="flex items-center gap-2 mb-3">
+                  <span className="w-6 h-6 rounded-full bg-amber-600 text-white text-xs flex items-center justify-center font-bold">4</span>
                   <span className="text-white font-medium text-sm">{posicionManual ? 'Ubicación elegida' : 'Ubicación sugerida'}</span>
                   {posicionFinal && (
                     <span className="ml-auto flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 text-xs rounded-full">
@@ -281,15 +402,17 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
                       </p>
                     </div>
 
-                    {/* H3 — control: rechazar la sugerencia o volver a ella */}
-                    <button
-                      type="button"
-                      onClick={() => setEligiendoUbicacion(v => !v)}
-                      className="w-full mb-3 py-2.5 border border-amber-600/50 text-amber-400 rounded-lg text-sm font-medium hover:bg-amber-600/10 transition-colors flex items-center justify-center gap-2"
-                    >
-                      <MapPin size={14} />
-                      {eligiendoUbicacion ? 'Cancelar selección' : 'Elegir otra ubicación'}
-                    </button>
+                    {/* H3 — control: rechazar la sugerencia o volver a ella (solo JEFE_PLANTA) */}
+                    {currentRole === 'JEFE_PLANTA' && (
+                      <button
+                        type="button"
+                        onClick={() => setEligiendoUbicacion(v => !v)}
+                        className="w-full mb-3 py-2.5 border border-amber-600/50 text-amber-400 rounded-lg text-sm font-medium hover:bg-amber-600/10 transition-colors flex items-center justify-center gap-2"
+                      >
+                        <MapPin size={14} />
+                        {eligiendoUbicacion ? 'Cancelar selección' : 'Elegir otra ubicación'}
+                      </button>
+                    )}
                     {posicionManual && !eligiendoUbicacion && (
                       <button
                         type="button"

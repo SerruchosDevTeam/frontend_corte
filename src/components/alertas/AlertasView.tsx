@@ -10,7 +10,7 @@ import { useApp } from '@/components/layout/AppProvider';
 type FilterTab = 'todos' | FIFOStatus;
 
 export function AlertasView() {
-  const { pallets, verEnCamara, despacharPallet, openNuevoIngreso } = useApp();
+  const { pallets, verEnCamara, despacharPallet, openNuevoIngreso, currentRole } = useApp();
   const [filter, setFilter] = useState<FilterTab>('todos');
 
   const palletsActivos = pallets.filter(p => p.estado !== 'Entregado');
@@ -119,7 +119,7 @@ export function AlertasView() {
           </div>
           <button
             onClick={openNuevoIngreso}
-            className="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold text-sm transition-colors self-start"
+            className="px-4 py-2 bg-[#2a2a2a] hover:bg-[#333] text-white rounded-lg text-sm transition-colors font-medium"
           >
             + Nuevo Ingreso
           </button>

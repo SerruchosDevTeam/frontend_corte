@@ -14,6 +14,9 @@ interface CamaraGridProps {
   showLabels?: boolean;
   suggestedPosition?: { row: number; col: number } | null;
   temperatura?: number;
+  /** US-R9: modo reorganizar — las celdas vacías se vuelven destinos tocables. */
+  modoReorganizar?: boolean;
+  onEmptyCellClick?: (row: number, col: number) => void;
 }
 
 export function CamaraGrid({
@@ -24,6 +27,8 @@ export function CamaraGrid({
   showLabels = false,
   suggestedPosition,
   temperatura = 2.1,
+  modoReorganizar = false,
+  onEmptyCellClick,
 }: CamaraGridProps) {
   const getPalletAt = (row: number, col: number) =>
     pallets.find(p => p.posicion.row === row && p.posicion.col === col);
@@ -73,20 +78,25 @@ export function CamaraGrid({
               const isSuggested = suggestedPosition?.row === row && suggestedPosition?.col === col;
 
               if (!pallet) {
-                return (
-                  <div
-                    key={`empty-${row}-${col}`}
-                    className={`aspect-square rounded-lg flex items-center justify-center transition-all ${
-                      isSuggested
-                        ? 'bg-amber-500/20 border-2 border-amber-400 animate-pulse'
-                        : 'bg-[#0f0f0f] border border-dashed border-[#2a2a2a]'
-                    }`}
-                  >
-                    {isSuggested ? (
-                      <span className="text-amber-400 text-[9px] font-bold">AQUÍ</span>
-                    ) : (
-                      <span className="text-gray-700 text-[10px]">{ROW_LABELS[row]}{col + 1}</span>
-                    )}
+                const cellClass = `aspect-square rounded-lg flex items-center justify-center transition-all ${
+                  isSuggested
+                    ? 'bg-amber-500/20 border-2 border-amber-400 animate-pulse'
+                    : modoReorganizar
+                    ? 'bg-[#0f0f0f] border border-dashed border-amber-500/50 hover:bg-amber-500/15 cursor-pointer'
+                    : 'bg-[#0f0f0f] border border-dashed border-[#2a2a2a]'
+                }`;
+                const content = isSuggested ? (
+                  <span className="text-amber-400 text-[9px] font-bold">AQUÍ</span>
+                ) : (
+                  <span className={`text-[10px] ${modoReorganizar ? 'text-amber-500/70' : 'text-gray-700'}`}>{ROW_LABELS[row]}{col + 1}</span>
+                );
+                return modoReorganizar && onEmptyCellClick ? (
+                  <button key={`empty-${row}-${col}`} onClick={() => onEmptyCellClick(row, col)} className={cellClass}>
+                    {content}
+                  </button>
+                ) : (
+                  <div key={`empty-${row}-${col}`} className={cellClass}>
+                    {content}
                   </div>
                 );
               }

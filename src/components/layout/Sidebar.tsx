@@ -2,26 +2,36 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, LayoutGrid, AlertTriangle, ClipboardList, FileText, Settings, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useApp } from './AppProvider';
+import { Home, LayoutGrid, AlertTriangle, ClipboardList, Boxes, FileText, Settings, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useApp, AppRole } from './AppProvider';
 
 interface SidebarProps {
   collapsed: boolean;
   onToggle: () => void;
 }
 
-const menuItems = [
-  { href: '/dashboard', icon: Home, label: 'Dashboard General' },
-  { href: '/camara', icon: LayoutGrid, label: 'Vista de Cámara' },
-  { href: '/alertas', icon: AlertTriangle, label: 'Alertas FIFO' },
-  { href: '/inventario', icon: ClipboardList, label: 'Inventario' },
-  { href: '/registro', icon: FileText, label: 'Ingresos y Despachos' },
-  { href: '/config', icon: Settings, label: 'Configuración' },
+type MenuItem = {
+  href: string;
+  icon: any;
+  label: string;
+  roles: AppRole[];
+};
+
+const menuItems: MenuItem[] = [
+  { href: '/dashboard', icon: Home, label: 'Dashboard General', roles: ['JEFE_PLANTA'] },
+  { href: '/camara', icon: LayoutGrid, label: 'Vista de Cámara', roles: ['JEFE_PLANTA', 'PERSONAL_REPARTO'] },
+  { href: '/alertas', icon: AlertTriangle, label: 'Alertas FIFO', roles: ['JEFE_PLANTA', 'PERSONAL_REPARTO'] },
+  { href: '/ingresos', icon: ClipboardList, label: 'Lista de Ingresos', roles: ['JEFE_PLANTA'] },
+  { href: '/inventario', icon: Boxes, label: 'Inventario', roles: ['JEFE_PLANTA', 'PERSONAL_REPARTO'] },
+  { href: '/registro', icon: FileText, label: 'Ingresos y Despachos', roles: ['JEFE_PLANTA'] },
+  { href: '/config', icon: Settings, label: 'Configuración', roles: ['JEFE_PLANTA'] },
 ];
 
 export function Sidebar({ collapsed, onToggle }: SidebarProps) {
   const pathname = usePathname();
-  const { selectPallet } = useApp();
+  const { selectPallet, currentRole, setRole } = useApp();
+
+  const allowedItems = menuItems.filter(item => item.roles.includes(currentRole));
 
   return (
     <aside
@@ -43,7 +53,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
 
       {/* Navigation */}
       <nav className="flex-1 p-2 space-y-1 overflow-hidden">
-        {menuItems.map((item) => {
+        {allowedItems.map((item) => {
           const Icon = item.icon;
           const isActive = pathname === item.href || pathname?.startsWith(item.href + '/');
           return (
@@ -52,9 +62,8 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
               href={item.href}
               onClick={() => selectPallet(null)}
               title={collapsed ? item.label : undefined}
-              className={`w-full flex items-center gap-3 rounded-lg py-3 transition-all whitespace-nowrap ${
-                collapsed ? 'justify-center px-2' : 'px-3'
-              } ${isActive ? 'bg-amber-600 text-white' : 'text-gray-400 hover:bg-[#252525] hover:text-white'}`}
+              className={`w-full flex items-center gap-3 rounded-lg py-3 transition-all whitespace-nowrap ${collapsed ? 'justify-center px-2' : 'px-3'
+                } ${isActive ? 'bg-amber-600 text-white' : 'text-gray-400 hover:bg-[#252525] hover:text-white'}`}
             >
               <Icon size={20} className="flex-shrink-0" />
               {!collapsed && <span className="text-sm">{item.label}</span>}
@@ -63,20 +72,29 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
         })}
       </nav>
 
-      {/* User */}
+      {/* User / Profile Switcher */}
       <div className={`border-t border-[#2a2a2a] p-3 ${collapsed ? 'flex justify-center' : ''}`}>
         {collapsed ? (
-          <div className="w-8 h-8 bg-amber-600 rounded-full flex items-center justify-center flex-shrink-0" title="Yanet C. — Encargada de Calidad">
-            <span className="text-white text-xs font-bold">YC</span>
+          <div className="w-8 h-8 bg-amber-600 rounded-full flex items-center justify-center flex-shrink-0" title={currentRole === 'JEFE_PLANTA' ? 'Jefe de Planta' : 'Personal Reparto'}>
+            <span className="text-white text-xs font-bold">{currentRole === 'JEFE_PLANTA' ? 'JP' : 'PR'}</span>
           </div>
         ) : (
-          <div className="flex items-center gap-3 px-1">
-            <div className="w-8 h-8 bg-amber-600 rounded-full flex items-center justify-center flex-shrink-0">
-              <span className="text-white text-xs font-bold">YC</span>
-            </div>
-            <div className="overflow-hidden">
-              <p className="text-white text-sm truncate">Yanet C.</p>
-              <p className="text-gray-500 text-xs truncate">Encargada de Calidad</p>
+          <div className="flex flex-col gap-2 px-1">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 bg-amber-600 rounded-full flex items-center justify-center flex-shrink-0">
+                <span className="text-white text-xs font-bold">{currentRole === 'JEFE_PLANTA' ? 'JP' : 'PR'}</span>
+              </div>
+              <div className="overflow-hidden flex-1">
+                <select
+                  value={currentRole}
+                  onChange={(e) => setRole(e.target.value as AppRole)}
+                  className="bg-transparent text-white text-sm font-semibold focus:outline-none w-full cursor-pointer appearance-none truncate"
+                >
+                  <option value="JEFE_PLANTA" className="bg-[#1a1a1a]">Yanet C. (Jefe)</option>
+                  <option value="PERSONAL_REPARTO" className="bg-[#1a1a1a]">Repartidor (User)</option>
+                </select>
+                <p className="text-gray-500 text-[10px] uppercase font-bold tracking-wider mt-0.5">Mock Login</p>
+              </div>
             </div>
           </div>
         )}

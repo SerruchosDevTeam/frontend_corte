@@ -1,0 +1,26 @@
+import { toast } from 'sonner';
+
+// US-R14 — Notificaciones de dominio: único punto para mensajes y estilos.
+// Wrapper fino sobre sonner; los toasts se renderizan con <Toaster /> en AppShell.
+export const notify = {
+  ingreso: (lote: string) =>
+    toast.success('Ingreso registrado', { description: `Lote ${lote} ingresado a la cámara` }),
+
+  despacho: (lote: string, destino?: string) =>
+    toast.success('Despacho registrado', {
+      description: `Lote ${lote} marcado como En Camión${destino ? ` · Destino: ${destino}` : ''}`,
+    }),
+
+  movimiento: (lote: string, destino?: string) =>
+    toast.success('Ubicación actualizada', {
+      description: `Lote ${lote} movido${destino ? ` a ${destino}` : ''}`,
+    }),
+
+  nota: (lote: string) =>
+    toast.success('Nota registrada', { description: `Lote ${lote}` }),
+
+  advertencia: (titulo: string, descripcion?: string) =>
+    toast.warning(titulo, { description: descripcion }),
+
+  error: (mensaje: string) => toast.error(mensaje),
+};
