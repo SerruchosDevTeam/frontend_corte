@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertTriangle, Clock, CheckCircle } from 'lucide-react';
+import { AlertTriangle, Clock } from 'lucide-react';
 import { Pallet } from '@/lib/types';
 
 interface AlertasListProps {
@@ -32,7 +32,7 @@ export function AlertasList({ pallets, onPalletClick }: AlertasListProps) {
   };
 
   const palletsConAlertas = pallets
-    .filter(p => p.estado === 'En Cámara' || p.estado === 'En Camión')
+    .filter(p => (p.estado === 'En Cámara' || p.estado === 'En Camión') && calcularTiempoRestante(p.fechaEnvasado, p.estilo).status !== 'optimo')
     .map(p => ({
       ...p,
       tiempoRestante: calcularTiempoRestante(p.fechaEnvasado, p.estilo),
@@ -45,8 +45,6 @@ export function AlertasList({ pallets, onPalletClick }: AlertasListProps) {
         return <AlertTriangle size={16} className="text-red-400" />;
       case 'preventivo':
         return <Clock size={16} className="text-amber-400" />;
-      default:
-        return <CheckCircle size={16} className="text-emerald-400" />;
     }
   };
 
@@ -56,15 +54,13 @@ export function AlertasList({ pallets, onPalletClick }: AlertasListProps) {
         return 'bg-red-500/10 border-red-500/30';
       case 'preventivo':
         return 'bg-amber-500/10 border-amber-500/30';
-      default:
-        return 'bg-emerald-500/10 border-emerald-500/30';
     }
   };
 
   return (
     <div className="bg-[#1a1a1a] rounded-xl border border-[#2a2a2a] p-6">
       <div className="mb-4">
-        <h3 className="text-white font-semibold mb-1">Alertas de Vencimiento FIFO</h3>
+        <h3 className="text-white font-semibold mb-1">Lotes Para Despachar</h3>
         <p className="text-gray-400 text-sm">Prioridad por criticidad y tipo de cerveza</p>
       </div>
 
@@ -82,12 +78,9 @@ export function AlertasList({ pallets, onPalletClick }: AlertasListProps) {
                 <span className="text-gray-400 text-sm">• {pallet.estilo}</span>
               </div>
               <span className={`px-2 py-1 rounded text-xs ${
-                pallet.tiempoRestante.status === 'critico' ? 'bg-red-500 text-white' :
-                pallet.tiempoRestante.status === 'preventivo' ? 'bg-amber-500 text-black' :
-                'bg-emerald-500 text-white'
+                pallet.tiempoRestante.status === 'critico' ? 'bg-red-500 text-white' : 'bg-amber-500 text-black'
               }`}>
-                {pallet.tiempoRestante.status === 'critico' ? 'CRÍTICO' :
-                 pallet.tiempoRestante.status === 'preventivo' ? 'PREVENTIVO' : 'ÓPTIMO'}
+                {pallet.tiempoRestante.status === 'critico' ? 'CRÍTICO' : 'PREVENTIVO'}
               </span>
             </div>
 

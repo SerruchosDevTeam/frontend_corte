@@ -16,6 +16,9 @@ export const ALERTA_CRITICA_HORAS = 6;
 /** Alerta preventiva: menos de 12h restantes. */
 export const ALERTA_PREVENTIVA_HORAS = 12;
 
+/** Máximo de pallets apilables en una misma posición. */
+export const MAX_NIVELES = 4;
+
 /** Capacidad de la cámara: grid 5×5 = 25 posiciones. */
 export const GRID_ROWS = 5;
 export const GRID_COLS = 5;

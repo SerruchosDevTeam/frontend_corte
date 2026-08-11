@@ -40,9 +40,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
     >
       {/* Logo */}
       <div className={`p-4 border-b border-[#2a2a2a] flex items-center min-h-[64px] ${collapsed ? 'justify-center' : 'gap-3'}`}>
-        <div className="w-9 h-9 bg-gradient-to-br from-amber-500 to-amber-700 rounded-lg flex items-center justify-center flex-shrink-0">
-          <span className="text-white font-bold text-sm">CN</span>
-        </div>
+        <img src="/logo.jpeg" alt="Cervecería Cuello Negro" className="w-9 h-9 rounded-lg object-cover flex-shrink-0" />
         {!collapsed && (
           <div className="overflow-hidden">
             <p className="text-white font-semibold text-sm truncate">Cervecería</p>

@@ -39,7 +39,11 @@ export function CamaraView() {
 
   const handleConfirmMove = (nota: string) => {
     if (!movingPallet || !moveDestino) return;
-    actualizarPallet({ ...movingPallet, posicion: moveDestino }, nota);
+    const niveles = pallets
+      .filter(p => p.estado === 'En Cámara' && p.posicion.row === moveDestino.row && p.posicion.col === moveDestino.col)
+      .map(p => p.posicion.nivel ?? 1);
+    const nivel = niveles.length ? Math.max(...niveles) + 1 : 1;
+    actualizarPallet({ ...movingPallet, posicion: { ...moveDestino, nivel } }, nota);
     setMovingPallet(null);
     setMoveDestino(null);
   };
@@ -59,15 +63,15 @@ export function CamaraView() {
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <TemperaturaIndicator temp={temperatura} />
-          {currentRole === 'JEFE_PLANTA' && (
-            <button
-              onClick={toggleReorganizar}
-              className={`flex-1 sm:flex-none px-4 py-2.5 rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2 ${
-                modoReorganizar
-                  ? 'bg-[#3a3a3a] text-white border border-[#4a4a4a]'
-                  : 'bg-[#252525] text-gray-300 hover:text-white border border-[#3a3a3a]'
-              }`}
-            >
+            {currentRole === 'JEFE_PLANTA' && (
+              <button
+                onClick={toggleReorganizar}
+                className={`flex-1 sm:flex-none px-4 py-2.5 rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2 ${
+                  modoReorganizar
+                    ? 'bg-[#3a3a3a] text-white border border-[#4a4a4a]'
+                    : 'bg-blue-600 hover:bg-blue-700 text-white border border-blue-600'
+                }`}
+              >
               {modoReorganizar ? <X size={16} /> : <Move size={16} />}
               {modoReorganizar ? 'Salir de Reorganizar' : 'Reorganizar'}
             </button>
@@ -89,6 +93,7 @@ export function CamaraView() {
         showLabels
         modoReorganizar={modoReorganizar}
         onEmptyCellClick={handleEmptyCellClick}
+        alertasGrandes
       />
 
       {movingPallet && moveDestino && (

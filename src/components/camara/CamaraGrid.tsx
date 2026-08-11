@@ -1,10 +1,26 @@
 'use client';
 
-import { Beer, AlertTriangle, Clock } from 'lucide-react';
-import { TemperaturaIndicator } from '@/components/dashboard/TemperaturaIndicator';
+import { AlertTriangle, Clock } from 'lucide-react';
 import { FIFOStatus, Pallet } from '@/lib/types';
 import { calcularEstadoFIFO, estiloColors } from '@/lib/fifo';
-import { GRID_COLS, GRID_ROWS, ROW_LABELS } from '@/lib/constants';
+import { GRID_COLS, GRID_ROWS, ROW_LABELS, MAX_NIVELES } from '@/lib/constants';
+
+// Solo el fondo del estilo, sin borde — para mantener el color de fondo al seleccionar
+// y solo cambiar los bordes a blanco (US: selección al estilo NuevoIngreso).
+const estiloBgColor: Record<Pallet['estilo'], string> = {
+  Lager: 'bg-blue-500/10',
+  IPA: 'bg-green-500/10',
+  Ámbar: 'bg-amber-500/10',
+  Stout: 'bg-purple-500/10',
+};
+
+// Color sólido del estilo, para los rótulos de nivel (N1, N2…) de los pallets apilados.
+const estiloDotColor: Record<Pallet['estilo'], string> = {
+  Lager: 'bg-blue-400',
+  IPA: 'bg-green-400',
+  Ámbar: 'bg-amber-400',
+  Stout: 'bg-purple-400',
+};
 
 interface CamaraGridProps {
   pallets: Pallet[];
@@ -14,9 +30,11 @@ interface CamaraGridProps {
   showLabels?: boolean;
   suggestedPosition?: { row: number; col: number } | null;
   temperatura?: number;
-  /** US-R9: modo reorganizar — las celdas vacías se vuelven destinos tocables. */
+  /** US-R9: modo reorganizar — las celdas con espacio libre (vacías o con nivel disponible) se vuelven destinos tocables. */
   modoReorganizar?: boolean;
   onEmptyCellClick?: (row: number, col: number) => void;
+  /** Vista de cámara en pantalla completa: agranda los símbolos de alerta/preventivo por pallet. */
+  alertasGrandes?: boolean;
 }
 
 export function CamaraGrid({
@@ -29,9 +47,13 @@ export function CamaraGrid({
   temperatura = 2.1,
   modoReorganizar = false,
   onEmptyCellClick,
+  alertasGrandes = false,
 }: CamaraGridProps) {
-  const getPalletAt = (row: number, col: number) =>
-    pallets.find(p => p.posicion.row === row && p.posicion.col === col);
+  // Todos los pallets de una celda (puede haber hasta MAX_NIVELES), ordenados de nivel 1 (base) hacia arriba.
+  const getStackAt = (row: number, col: number) =>
+    pallets
+      .filter(p => p.posicion.row === row && p.posicion.col === col)
+      .sort((a, b) => (a.posicion.nivel ?? 1) - (b.posicion.nivel ?? 1));
 
   const getFIFOBorderClass = (status: FIFOStatus) => {
     if (status === 'critico') return 'ring-2 ring-[#EF4444]';
@@ -39,14 +61,29 @@ export function CamaraGrid({
     return '';
   };
 
+  // Peor estado FIFO entre todos los niveles de la celda, para resaltar el borde aunque el nivel crítico no sea el visible
+  const peorEstado = (stack: Pallet[]): FIFOStatus =>
+    stack.reduce<FIFOStatus>((peor, p) => {
+      const s = calcularEstadoFIFO(p);
+      if (peor === 'critico' || s === 'critico') return 'critico';
+      if (peor === 'preventivo' || s === 'preventivo') return 'preventivo';
+      return 'activo';
+    }, 'activo');
+
+  const enCamara = pallets.filter(p => p.estado === 'En Cámara');
+  const celdasOcupadas = new Set(enCamara.map(p => `${p.posicion.row}-${p.posicion.col}`)).size;
+  const hayApilados = enCamara.length > celdasOcupadas;
+
   return (
     <div className="bg-[#1a1a1a] rounded-xl border border-[#2a2a2a] p-5">
       <div className="mb-4 flex items-center justify-between">
         <div>
           <h3 className="text-white font-semibold mb-0.5">Distribución de Cámara de Frío</h3>
-          <p className="text-gray-400 text-sm">Vista en tiempo real · {pallets.filter(p => p.estado === 'En Cámara').length}/25 posiciones ocupadas</p>
+          <p className="text-gray-400 text-sm">
+            Vista en tiempo real · {celdasOcupadas}/25 posiciones ocupadas
+            {hayApilados && ` · ${enCamara.length} pallets en total`}
+          </p>
         </div>
-        <TemperaturaIndicator temp={temperatura} size="sm" />
       </div>
 
       <div className="flex gap-2">
@@ -60,7 +97,7 @@ export function CamaraGrid({
           </div>
         )}
 
-        <div className="flex-1">
+        <div className="flex-1 min-w-0">
           {showLabels && (
             <div className="grid mb-1" style={{ gridTemplateColumns: `repeat(${GRID_COLS}, 1fr)`, gap: '8px' }}>
               {Array.from({ length: GRID_COLS }, (_, i) => (
@@ -69,16 +106,16 @@ export function CamaraGrid({
             </div>
           )}
 
-          <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${GRID_COLS}, 1fr)` }}>
+          <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${GRID_COLS}, minmax(0, 1fr))` }}>
             {Array.from({ length: GRID_ROWS * GRID_COLS }, (_, index) => {
               const row = Math.floor(index / GRID_COLS);
               const col = index % GRID_COLS;
-              const pallet = getPalletAt(row, col);
-              const isSelected = selectedPallet?.id === pallet?.id;
+              const stack = getStackAt(row, col);
               const isSuggested = suggestedPosition?.row === row && suggestedPosition?.col === col;
+              const hayEspacio = stack.length < MAX_NIVELES;
 
-              if (!pallet) {
-                const cellClass = `aspect-square rounded-lg flex items-center justify-center transition-all ${
+              if (stack.length === 0) {
+                const cellClass = `aspect-square min-w-0 min-h-0 overflow-hidden rounded-lg flex items-center justify-center transition-all ${
                   isSuggested
                     ? 'bg-amber-500/20 border-2 border-amber-400 animate-pulse'
                     : modoReorganizar
@@ -101,37 +138,116 @@ export function CamaraGrid({
                 );
               }
 
-              const fifoStatus = calcularEstadoFIFO(pallet);
+              // Pallet visible de la celda: el del nivel más alto ocupado
+              const palletTope = stack[stack.length - 1];
+              const isSelected = !!selectedPallet && stack.some(p => p.id === selectedPallet.id);
+              const estado = peorEstado(stack);
+              const estaApilado = stack.length > 1;
 
-              return (
+              // En modo reorganizar: si ya hay un pallet en mano y la celda tiene espacio → es destino.
+              // Si no hay pallet en mano → se toma el pallet (suelto o apilado) para moverlo.
+              const palletEnMano = modoReorganizar && !!selectedPallet;
+
+              const handleClick = () => {
+                if (modoReorganizar && onEmptyCellClick && palletEnMano && hayEspacio) {
+                  onEmptyCellClick(row, col);
+                  return;
+                }
+                onPalletClick(palletTope);
+              };
+
+              // Cada pallet de la pila es independiente: apretarlo abre el detalle de ESE lote.
+              const handleNivelClick = (p: Pallet) => {
+                if (modoReorganizar && onEmptyCellClick && palletEnMano && hayEspacio) {
+                  onEmptyCellClick(row, col);
+                  return;
+                }
+                onPalletClick(p);
+              };
+
+              const cellClassName = `relative aspect-square min-w-0 min-h-0 overflow-hidden border-2 rounded-lg ${estaApilado ? 'p-[3px]' : 'p-1.5'} flex flex-col items-center justify-center transition-all hover:scale-105 active:scale-95 ${
+                !estaApilado && isSelected
+                  ? `${estiloBgColor[palletTope.estilo]} border-white ring-2 ring-white ring-offset-1 ring-offset-[#1a1a1a] scale-105`
+                  : estaApilado
+                  ? `border-[#2a2a2a]`
+                  : `${estiloColors[palletTope.estilo]} ${showFIFOIndicator ? getFIFOBorderClass(estado) : ''}`
+              } ${
+                modoReorganizar && hayEspacio ? 'outline outline-1 outline-offset-1 outline-amber-500/50' : ''
+              }`;
+
+              return estaApilado ? (
+                <div key={`cell-${row}-${col}`} className={cellClassName}>
+                  {/* Celda con pallets apilados: cada nivel es su propia "mini-celda" con el borde
+                      de su estilo y de su estado FIFO (nivel 1/base abajo, más alto arriba).
+                      Cada nivel es un botón independiente: solo el pallet seleccionado muestra
+                      borde blanco, y el rótulo del nivel va en la esquina del propio pallet. */}
+                  <div className="relative z-[1] w-full h-full min-w-0 min-h-0 flex flex-col-reverse gap-[3px]">
+                    {stack.map((p, i) => {
+                      const estadoNivel = calcularEstadoFIFO(p);
+                      const nivelSeleccionado = selectedPallet?.id === p.id;
+                      return (
+                        <button
+                          key={p.id}
+                          onClick={() => handleNivelClick(p)}
+                          className={`relative flex-1 min-h-0 min-w-0 rounded-[4px] border flex items-center justify-center overflow-hidden transition-all hover:scale-[1.03] active:scale-95 ${
+                            nivelSeleccionado
+                              ? 'border-white ring-2 ring-white ring-offset-1 ring-offset-[#1a1a1a]'
+                              : `${estiloColors[p.estilo]} ${showFIFOIndicator ? getFIFOBorderClass(estadoNivel) : ''}`
+                          }`}
+                        >
+                          <span className={`absolute top-0.5 left-0.5 z-10 px-0.5 rounded-sm text-[7px] font-bold leading-tight ${estiloDotColor[p.estilo]} text-black`}>
+                            N{p.posicion.nivel ?? i + 1}
+                          </span>
+                          <img
+                            src={p.envase === 'Lata' ? '/lata.png' : '/barril.png'}
+                            alt={p.envase === 'Lata' ? 'Lata de cerveza' : 'Barril de cerveza'}
+                            className={`object-contain ${p.envase === 'Lata' ? 'w-[55%] h-[55%]' : 'w-[75%] h-[75%]'}`}
+                          />
+                          {showFIFOIndicator && estadoNivel === 'critico' && (
+                            <AlertTriangle size={alertasGrandes ? 14 : 8} className="absolute top-0.5 right-0.5 text-[#EF4444]" />
+                          )}
+                          {showFIFOIndicator && estadoNivel === 'preventivo' && (
+                            <Clock size={alertasGrandes ? 14 : 8} className="absolute top-0.5 right-0.5 text-[#F97316]" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
                 <button
-                  key={pallet.id}
-                  onClick={() => onPalletClick(pallet)}
-                  className={`relative aspect-square border-2 rounded-lg p-1.5 flex flex-col items-center justify-center transition-all hover:scale-105 active:scale-95 ${
-                    estiloColors[pallet.estilo]
-                  } ${isSelected ? 'ring-2 ring-white ring-offset-1 ring-offset-[#1a1a1a]' : showFIFOIndicator ? getFIFOBorderClass(fifoStatus) : ''}`}
+                  key={`cell-${row}-${col}`}
+                  onClick={handleClick}
+                  className={cellClassName}
                 >
-                  {showFIFOIndicator && fifoStatus === 'critico' && (
+                  {showFIFOIndicator && estado === 'critico' && (
                     <div className="absolute inset-0 rounded-lg bg-red-500/10 pointer-events-none" />
                   )}
-                  {showFIFOIndicator && fifoStatus !== 'activo' && (
+                  {showFIFOIndicator && estado !== 'activo' && (
                     <div className="absolute top-1 right-1 z-10">
-                      {fifoStatus === 'critico' && (
-                        <div className="bg-[#2E1212] rounded-full p-0.5">
-                          <AlertTriangle size={10} className="text-[#EF4444]" />
+                      {estado === 'critico' && (
+                        <div className={`bg-[#2E1212] rounded-full ${alertasGrandes ? 'p-1' : 'p-0.5'}`}>
+                          <AlertTriangle size={alertasGrandes ? 18 : 10} className="text-[#EF4444]" />
                         </div>
                       )}
-                      {fifoStatus === 'preventivo' && (
-                        <div className="bg-[#2E1E0A] rounded-full p-0.5">
-                          <Clock size={10} className="text-[#F97316]" />
+                      {estado === 'preventivo' && (
+                        <div className={`bg-[#2E1E0A] rounded-full ${alertasGrandes ? 'p-1' : 'p-0.5'}`}>
+                          <Clock size={alertasGrandes ? 18 : 10} className="text-[#F97316]" />
                         </div>
                       )}
                     </div>
                   )}
-                  {/* Celda minimalista (H8): solo color de estilo + estado FIFO.
-                      Lote, estilo y detalle se muestran en el panel al tocar. */}
-                  <div className="relative z-[1] flex items-center justify-center">
-                    <Beer size={20} className="text-white/90" />
+
+                  {/* Celda con un solo pallet: ícono centrado, color de estilo en el borde de toda la celda. */}
+                  <div className="relative z-[1] w-full h-full min-w-0 min-h-0 flex flex-col items-center justify-center">
+                    <img
+                      src={palletTope.envase === 'Lata' ? '/lata.png' : '/barril.png'}
+                      alt={palletTope.envase === 'Lata' ? 'Lata de cerveza' : 'Barril de cerveza'}
+                      className={`w-full h-full object-contain ${alertasGrandes
+                        ? palletTope.envase === 'Lata' ? 'p-[12%]' : 'p-[4%]'
+                        : palletTope.envase === 'Lata' ? 'p-[22%]' : 'p-[12%]'
+                      }`}
+                    />
                   </div>
                 </button>
               );

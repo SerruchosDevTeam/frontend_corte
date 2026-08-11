@@ -64,7 +64,7 @@ export function DashboardView() {
           value={stockTransito}
           icon={Truck}
           trend={`${stockTransito} pallet${stockTransito !== 1 ? 's' : ''} en camión`}
-          status="normal"
+          status="blue"
         />
       </div>
 

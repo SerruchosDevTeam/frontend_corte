@@ -59,6 +59,7 @@ const FOTOS_MAX = 5;
 export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoModalProps) {
   const { currentRole } = useApp();
   const [estilo, setEstilo] = useState<keyof typeof estiloConfig | null>(null);
+  const [envase, setEnvase] = useState<'Barril' | 'Lata'>('Barril');
   const [lote, setLote] = useState('');
   const [cantidad, setCantidad] = useState(48);
   const [nota, setNota] = useState('');
@@ -124,7 +125,7 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
   const handleConfirm = () => {
     if (!estilo || !posicionFinal || cantidadInvalida) return;
     onConfirm({
-      lote, estilo,
+      lote, estilo, envase,
       fechaEnvasado: new Date().toISOString(),
       posicion: posicionFinal,
       estado: 'En Cámara',
@@ -186,13 +187,15 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
                   <button
                     key={e}
                     onClick={() => handleSelectEstilo(e)}
-                    className={`border-2 rounded-xl p-3.5 text-left transition-all ${colorClass} ${
-                      isSelected ? 'ring-2 ring-amber-400 ring-offset-2 ring-offset-[#1a1a1a]' : 'hover:brightness-110'
+                    className={`border-2 rounded-xl p-3.5 text-left transition-all duration-200 ease-out ${colorClass} ${
+                      isSelected
+                        ? 'border-white ring-2 ring-white ring-offset-2 ring-offset-[#1a1a1a] scale-[1.03] -translate-y-1 shadow-lg shadow-white/10'
+                        : 'hover:brightness-110 hover:scale-[1.01]'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
                       <span className="text-white font-semibold text-sm">{e}</span>
-                      {isSelected && <CheckCircle size={14} className="text-amber-400" />}
+                      {isSelected && <CheckCircle size={14} className="text-white" />}
                     </div>
                     <p className="text-gray-400 text-xs leading-tight">{cfg.label}</p>
                   </button>
@@ -210,6 +213,39 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
                   <span className="text-white font-medium text-sm">Datos del lote</span>
                 </div>
                 <div className="space-y-3">
+                  <div>
+                    <label className="text-gray-400 text-xs mb-1.5 block">Tipo de envase</label>
+                    <div className="grid grid-cols-2 gap-3">
+                      {(['Barril', 'Lata'] as const).map(t => (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => setEnvase(t)}
+                          className={`border-2 rounded-xl py-3 flex items-center justify-center gap-2 transition-all duration-200 ease-out ${
+                            envase === t
+                              ? 'border-amber-400 bg-amber-500/15 ring-1 ring-amber-400 scale-[1.05] -translate-y-1 shadow-lg shadow-black/30'
+                              : 'border-[#2a2a2a] bg-[#0f0f0f] hover:border-[#3a3a3a] hover:scale-[1.01]'
+                          }`}
+                        >
+                          <img
+                            src={t === 'Barril' ? '/barril.png' : '/lata.png'}
+                            alt={t}
+                            className={`object-contain transition-all duration-200 ${
+                              t === 'Barril' ? 'w-10 h-10' : 'w-7 h-7'
+                            }`}
+                          />
+
+                          <span
+                            className={`text-sm font-medium ${
+                              envase === t ? 'text-amber-300' : 'text-gray-300'
+                            }`}
+                          >
+                            {t}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <div>
                     <label className="text-gray-400 text-xs mb-1.5 block">ID de Lote</label>
                     <input

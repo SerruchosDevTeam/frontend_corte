@@ -11,7 +11,7 @@ type FilterEstilo = 'todos' | 'Lager' | 'IPA' | 'Ámbar' | 'Stout';
 type FilterEstado = 'todos' | 'En Cámara' | 'En Camión' | 'Reservado' | 'Entregado';
 
 export function InventarioTable() {
-  const { pallets, verEnCamara, despacharPallet, openNuevoIngreso, currentRole } = useApp();
+  const { pallets, verEnCamara, despacharPallet } = useApp();
   const [search, setSearch] = useState('');
   const [filterEstilo, setFilterEstilo] = useState<FilterEstilo>('todos');
   const [filterEstado, setFilterEstado] = useState<FilterEstado>('todos');
@@ -96,12 +96,6 @@ export function InventarioTable() {
             <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1">Inventario</h2>
             <p className="text-gray-400 text-sm">Visibilidad en tiempo real de todos los pallets</p>
           </div>
-          <button
-            onClick={openNuevoIngreso}
-            className="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold text-sm transition-colors self-start"
-          >
-            + Nuevo Ingreso
-          </button>
         </div>
 
         {/* Summary cards — 2 cols móvil */}
@@ -257,6 +251,10 @@ export function InventarioTable() {
                   <MapPin size={11} />
                   Fila {ROW_LABELS[p.posicion.row]}{p.posicion.col + 1}
                 </div>
+                <span className="flex items-center gap-1">
+                  <img src={p.envase === 'Lata' ? '/lata.png' : '/barril.png'} alt={p.envase} className="w-4 h-4 object-contain" />
+                  {p.envase}
+                </span>
                 <span>{new Date(p.fechaEnvasado).toLocaleDateString('es-ES')}</span>
                 <span>{p.cantidad} cajas</span>
               </div>
@@ -289,7 +287,7 @@ export function InventarioTable() {
           <table className="w-full">
             <thead className="sticky top-0 bg-[#141414] border-b border-[#2a2a2a] z-10">
               <tr>
-                {['Lote', 'Estilo', 'Posición', 'Envasado', 'Cajas', 'Vencimiento', 'Estado', ''].map(h => (
+                {['Lote', 'Estilo', 'Envase', 'Posición', 'Envasado', 'Cajas', 'Vencimiento', 'Estado', ''].map(h => (
                   <th key={h} className="px-4 py-3 text-left text-xs text-gray-500 font-medium uppercase tracking-wider first:pl-8 last:pr-8">{h}</th>
                 ))}
               </tr>
@@ -300,6 +298,12 @@ export function InventarioTable() {
                   <td className="px-4 py-3.5 pl-8"><span className="text-white font-semibold text-sm">{p.lote}</span></td>
                   <td className="px-4 py-3.5">
                     <span className={`px-2.5 py-1 rounded-lg border text-xs font-medium ${estiloTagColor[p.estilo]}`}>{p.estilo}</span>
+                  </td>
+                  <td className="px-4 py-3.5">
+                    <div className="flex items-center gap-1.5 text-gray-300 text-sm">
+                      <img src={p.envase === 'Lata' ? '/lata.png' : '/barril.png'} alt={p.envase} className="w-5 h-5 object-contain" />
+                      {p.envase}
+                    </div>
                   </td>
                   <td className="px-4 py-3.5">
                     <div className="flex items-center gap-1.5 text-gray-300 text-sm">

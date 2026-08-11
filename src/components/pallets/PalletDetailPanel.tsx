@@ -126,6 +126,17 @@ export function PalletDetailPanel({ pallet, pallets, onClose, onUpdate, onDespac
                   <div><p className="text-gray-500 text-xs mb-0.5">Cantidad</p><p className="text-white text-sm">{pallet.cantidad} cajas</p></div>
                   <div><p className="text-gray-500 text-xs mb-0.5">Estado</p><span className={`inline-block px-2 py-0.5 rounded text-xs ${estadoColor}`}>{pallet.estado}</span></div>
                 </div>
+                <div className="mt-3 flex items-center gap-2 border-t border-[#2a2a2a] pt-3">
+                  <img
+                    src={pallet.envase === 'Lata' ? '/lata.png' : '/barril.png'}
+                    alt={pallet.envase}
+                    className="w-6 h-6 object-contain"
+                  />
+                  <div>
+                    <p className="text-gray-500 text-xs mb-0.5">Envase</p>
+                    <p className="text-white text-sm">{pallet.envase}</p>
+                  </div>
+                </div>
               </div>
             </div>
 

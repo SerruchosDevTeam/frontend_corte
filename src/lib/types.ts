@@ -7,9 +7,13 @@ export type EstiloCerveza = 'Lager' | 'IPA' | 'Ámbar' | 'Stout';
 // 'Despachado' queda reservado para el cierre del ciclo en el backend.
 export type EstadoPallet = 'En Cámara' | 'En Camión' | 'Despachado' | 'Entregado' | 'Reservado';
 
+export type TipoEnvase = 'Barril' | 'Lata';
+
 export interface Posicion {
   row: number;
   col: number;
+  /** Nivel de apilado 1..MAX_NIVELES (1 = base); sin él se asume nivel 1. */
+  nivel?: number;
 }
 
 export interface Pallet {
@@ -20,6 +24,7 @@ export interface Pallet {
   posicion: Posicion;
   estado: EstadoPallet;
   cantidad: number;
+  envase: TipoEnvase;
   notasCalidad?: string[];
 }
 

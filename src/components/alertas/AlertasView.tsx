@@ -10,7 +10,7 @@ import { useApp } from '@/components/layout/AppProvider';
 type FilterTab = 'todos' | FIFOStatus;
 
 export function AlertasView() {
-  const { pallets, verEnCamara, despacharPallet, openNuevoIngreso, currentRole } = useApp();
+  const { pallets, verEnCamara, despacharPallet } = useApp();
   const [filter, setFilter] = useState<FilterTab>('todos');
 
   const palletsActivos = pallets.filter(p => p.estado !== 'Entregado');
@@ -39,9 +39,9 @@ export function AlertasView() {
     const progressPct = Math.min(100, ((limiteHoras - p.horas) / limiteHoras) * 100);
 
     const config = {
-      critico:    { bg: 'bg-red-500/10',    border: 'border-red-500/30',    text: 'text-red-400',    badge: 'bg-red-500 text-white',    Icon: AlertTriangle },
-      preventivo: { bg: 'bg-amber-500/10',  border: 'border-amber-500/30',  text: 'text-amber-400',  badge: 'bg-amber-500 text-black',  Icon: Clock },
-      activo:     { bg: 'bg-[#1a1a1a]',     border: 'border-[#2a2a2a]',     text: 'text-emerald-400', badge: 'bg-emerald-600 text-white', Icon: CheckCircle },
+      critico:    { bg: 'bg-[#1a1a1a]',    border: 'border-[#2a2a2a]',    text: 'text-red-400',    badge: 'bg-red-500 text-white',    Icon: AlertTriangle },
+      preventivo: { bg: 'bg-[#1a1a1a]',    border: 'border-[#2a2a2a]',    text: 'text-amber-400',  badge: 'bg-amber-500 text-black',  Icon: Clock },
+      activo:     { bg: 'bg-[#1a1a1a]',    border: 'border-[#2a2a2a]',    text: 'text-emerald-400', badge: 'bg-emerald-600 text-white', Icon: CheckCircle },
     }[p.fifo];
 
     const progressColor = p.fifo === 'critico' ? 'bg-red-500' : p.fifo === 'preventivo' ? 'bg-amber-500' : 'bg-emerald-500';
@@ -117,12 +117,6 @@ export function AlertasView() {
             <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1">Alertas FIFO</h2>
             <p className="text-gray-400 text-sm">Prioridad de salida por criticidad y tolerancia</p>
           </div>
-          <button
-            onClick={openNuevoIngreso}
-            className="px-4 py-2 bg-[#2a2a2a] hover:bg-[#333] text-white rounded-lg text-sm transition-colors font-medium"
-          >
-            + Nuevo Ingreso
-          </button>
         </div>
 
         {/* Summary pills — wrappable */}
