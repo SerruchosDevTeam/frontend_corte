@@ -3,7 +3,8 @@
 import { AlertTriangle, Clock } from 'lucide-react';
 import { FIFOStatus, Pallet } from '@/lib/types';
 import { calcularEstadoFIFO, estiloColors } from '@/lib/fifo';
-import { GRID_COLS, GRID_ROWS, ROW_LABELS, MAX_NIVELES } from '@/lib/constants';
+import { GRID_COLS, GRID_ROWS, ROW_LABELS, MAX_NIVELES, CAMARA_CAPACIDAD } from '@/lib/constants';
+import { puedeApilar } from '@/lib/apilado';
 
 // Solo el fondo del estilo, sin borde — para mantener el color de fondo al seleccionar
 // y solo cambiar los bordes a blanco (US: selección al estilo NuevoIngreso).
@@ -35,6 +36,14 @@ interface CamaraGridProps {
   onEmptyCellClick?: (row: number, col: number) => void;
   /** Vista de cámara en pantalla completa: agranda los símbolos de alerta/preventivo por pallet. */
   alertasGrandes?: boolean;
+  /** US: drag & drop — pallet que se arrastra y celda bajo el cursor (preview "cómo quedaría").
+      El nivel se elige con la altura del puntero dentro de la celda (arriba = tope, abajo = base). */
+  draggingPallet?: Pallet | null;
+  dragPreviewDestino?: { row: number; col: number; nivel: number } | null;
+  onPalletDragStart?: (pallet: Pallet) => void;
+  onCellDragOver?: (row: number, col: number, nivel: number) => void;
+  onCellDragLeave?: () => void;
+  onCellDrop?: (row: number, col: number, nivel: number) => void;
 }
 
 export function CamaraGrid({
@@ -48,6 +57,12 @@ export function CamaraGrid({
   modoReorganizar = false,
   onEmptyCellClick,
   alertasGrandes = false,
+  draggingPallet = null,
+  dragPreviewDestino = null,
+  onPalletDragStart,
+  onCellDragOver,
+  onCellDragLeave,
+  onCellDrop,
 }: CamaraGridProps) {
   // Todos los pallets de una celda (puede haber hasta MAX_NIVELES), ordenados de nivel 1 (base) hacia arriba.
   const getStackAt = (row: number, col: number) =>
@@ -80,8 +95,8 @@ export function CamaraGrid({
         <div>
           <h3 className="text-white font-semibold mb-0.5">Distribución de Cámara de Frío</h3>
           <p className="text-gray-400 text-sm">
-            Vista en tiempo real · {celdasOcupadas}/25 posiciones ocupadas
-            {hayApilados && ` · ${enCamara.length} pallets en total`}
+            Vista en tiempo real · {enCamara.length}/{CAMARA_CAPACIDAD} pallets
+            {hayApilados && ` · ${celdasOcupadas} posiciones ocupadas`}
           </p>
         </div>
       </div>
@@ -112,41 +127,77 @@ export function CamaraGrid({
               const col = index % GRID_COLS;
               const stack = getStackAt(row, col);
               const isSuggested = suggestedPosition?.row === row && suggestedPosition?.col === col;
-              const hayEspacio = stack.length < MAX_NIVELES;
+              // En modo reorganizar: si ya hay un pallet en mano y la celda tiene espacio → es destino.
+              // Si no hay pallet en mano → se toma el pallet (suelto o apilado) para moverlo.
+              const palletEnMano = modoReorganizar && !!selectedPallet;
+              const hayEspacio = stack.length < MAX_NIVELES && (!palletEnMano || puedeApilar(stack, selectedPallet!));
+
+              // Drag & drop: el pallet arrastrado se previsualiza (fantasma ámbar) en la celda bajo el cursor,
+              // respetando la regla de apilado (Lata arriba del todo, máx. MAX_NIVELES).
+              const esGhostTarget = modoReorganizar && !!draggingPallet && !!dragPreviewDestino &&
+                dragPreviewDestino.row === row && dragPreviewDestino.col === col &&
+                !stack.some(p => p.id === draggingPallet!.id) && puedeApilar(stack, draggingPallet!);
+              const ghostNivel = esGhostTarget
+                ? Math.min(dragPreviewDestino!.nivel, stack.length + 1)
+                : 0;
+              const displayStack = esGhostTarget
+                ? [...stack, { ...draggingPallet!, posicion: { ...draggingPallet!.posicion, row, col, nivel: ghostNivel } }]
+                    .sort((a, b) => (a.posicion.nivel ?? 1) - (b.posicion.nivel ?? 1))
+                : stack;
+
+              // Nivel según la altura del puntero dentro de la celda: arriba = tope, abajo = base.
+              // Bandas iguales (mitad/tercio/cuarto de la celda por nivel).
+              const calcNivel = (e: React.DragEvent, stackLen: number) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                const frac = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
+                const nivelMax = Math.min(stackLen + 1, MAX_NIVELES);
+                if (draggingPallet?.envase === 'Lata') return nivelMax; // la Lata siempre en el tope
+                const zona = Math.min(Math.floor(frac * nivelMax), nivelMax - 1);
+                return nivelMax - zona;
+              };
+              const dropHandlers = modoReorganizar && onCellDrop ? {
+                onDragOver: (e: React.DragEvent) => { e.preventDefault(); onCellDragOver?.(row, col, calcNivel(e, stack.length)); },
+                onDragLeave: () => onCellDragLeave?.(),
+                onDrop: (e: React.DragEvent) => { e.preventDefault(); onCellDrop(row, col, calcNivel(e, stack.length)); onCellDragLeave?.(); },
+              } : {};
 
               if (stack.length === 0) {
                 const cellClass = `aspect-square min-w-0 min-h-0 overflow-hidden rounded-lg flex items-center justify-center transition-all ${
                   isSuggested
                     ? 'bg-amber-500/20 border-2 border-amber-400 animate-pulse'
+                    : esGhostTarget
+                    ? 'bg-amber-500/20 border-2 border-amber-400'
                     : modoReorganizar
                     ? 'bg-[#0f0f0f] border border-dashed border-amber-500/50 hover:bg-amber-500/15 cursor-pointer'
                     : 'bg-[#0f0f0f] border border-dashed border-[#2a2a2a]'
                 }`;
-                const content = isSuggested ? (
+                const content = esGhostTarget ? (
+                  <img
+                    src={draggingPallet!.envase === 'Lata' ? '/lata.png' : '/barril.png'}
+                    alt=""
+                    className="w-full h-full object-contain p-[18%] opacity-40"
+                  />
+                ) : isSuggested ? (
                   <span className="text-amber-400 text-[9px] font-bold">AQUÍ</span>
                 ) : (
                   <span className={`text-[10px] ${modoReorganizar ? 'text-amber-500/70' : 'text-gray-700'}`}>{ROW_LABELS[row]}{col + 1}</span>
                 );
                 return modoReorganizar && onEmptyCellClick ? (
-                  <button key={`empty-${row}-${col}`} onClick={() => onEmptyCellClick(row, col)} className={cellClass}>
+                  <button key={`empty-${row}-${col}`} onClick={() => onEmptyCellClick(row, col)} className={cellClass} {...dropHandlers}>
                     {content}
                   </button>
                 ) : (
-                  <div key={`empty-${row}-${col}`} className={cellClass}>
+                  <div key={`empty-${row}-${col}`} className={cellClass} {...dropHandlers}>
                     {content}
                   </div>
                 );
               }
 
               // Pallet visible de la celda: el del nivel más alto ocupado
-              const palletTope = stack[stack.length - 1];
+              const palletTope = displayStack[displayStack.length - 1];
               const isSelected = !!selectedPallet && stack.some(p => p.id === selectedPallet.id);
               const estado = peorEstado(stack);
-              const estaApilado = stack.length > 1;
-
-              // En modo reorganizar: si ya hay un pallet en mano y la celda tiene espacio → es destino.
-              // Si no hay pallet en mano → se toma el pallet (suelto o apilado) para moverlo.
-              const palletEnMano = modoReorganizar && !!selectedPallet;
+              const estaApilado = displayStack.length > 1;
 
               const handleClick = () => {
                 if (modoReorganizar && onEmptyCellClick && palletEnMano && hayEspacio) {
@@ -176,26 +227,45 @@ export function CamaraGrid({
               }`;
 
               return estaApilado ? (
-                <div key={`cell-${row}-${col}`} className={cellClassName}>
+                <div key={`cell-${row}-${col}`} className={cellClassName} {...dropHandlers}>
                   {/* Celda con pallets apilados: cada nivel es su propia "mini-celda" con el borde
                       de su estilo y de su estado FIFO (nivel 1/base abajo, más alto arriba).
                       Cada nivel es un botón independiente: solo el pallet seleccionado muestra
                       borde blanco, y el rótulo del nivel va en la esquina del propio pallet. */}
                   <div className="relative z-[1] w-full h-full min-w-0 min-h-0 flex flex-col-reverse gap-[3px]">
-                    {stack.map((p, i) => {
+                    {displayStack.map((p, i) => {
+                      // Fantasma del pallet arrastrado: se muestra solo, sin clic.
+                      if (esGhostTarget && p.id === draggingPallet!.id) {
+                        return (
+                          <div key={`ghost-${p.id}`} className="relative flex-1 min-h-0 min-w-0 rounded-[4px] border-2 border-dashed border-amber-400 bg-amber-500/10 opacity-70 flex items-center justify-center overflow-hidden">
+                            <span className="absolute top-0.5 left-0.5 z-10 px-1 rounded-sm text-[10px] font-bold leading-tight bg-amber-400 text-black">
+                              N{p.posicion.nivel}
+                            </span>
+                            <img
+                              src={p.envase === 'Lata' ? '/lata.png' : '/barril.png'}
+                              alt=""
+                              className={`object-contain ${p.envase === 'Lata' ? 'w-[55%] h-[55%]' : 'w-[75%] h-[75%]'} opacity-50`}
+                            />
+                          </div>
+                        );
+                      }
                       const estadoNivel = calcularEstadoFIFO(p);
                       const nivelSeleccionado = selectedPallet?.id === p.id;
+                      const estaArrastrandose = draggingPallet?.id === p.id;
                       return (
                         <button
                           key={p.id}
                           onClick={() => handleNivelClick(p)}
+                          draggable={modoReorganizar}
+                          onDragStart={(e) => { e.dataTransfer.setData('text/plain', p.id); e.dataTransfer.effectAllowed = 'move'; onPalletDragStart?.(p); }}
+                          onDragEnd={() => onCellDragLeave?.()}
                           className={`relative flex-1 min-h-0 min-w-0 rounded-[4px] border flex items-center justify-center overflow-hidden transition-all hover:scale-[1.03] active:scale-95 ${
                             nivelSeleccionado
                               ? 'border-white ring-2 ring-white ring-offset-1 ring-offset-[#1a1a1a]'
                               : `${estiloColors[p.estilo]} ${showFIFOIndicator ? getFIFOBorderClass(estadoNivel) : ''}`
-                          }`}
+                          } ${estaArrastrandose ? 'opacity-40' : ''}`}
                         >
-                          <span className={`absolute top-0.5 left-0.5 z-10 px-0.5 rounded-sm text-[7px] font-bold leading-tight ${estiloDotColor[p.estilo]} text-black`}>
+                          <span className={`absolute top-0.5 left-0.5 z-10 px-1 rounded-sm text-[10px] font-bold leading-tight ${estiloDotColor[p.estilo]} text-black`}>
                             N{p.posicion.nivel ?? i + 1}
                           </span>
                           <img
@@ -204,10 +274,10 @@ export function CamaraGrid({
                             className={`object-contain ${p.envase === 'Lata' ? 'w-[55%] h-[55%]' : 'w-[75%] h-[75%]'}`}
                           />
                           {showFIFOIndicator && estadoNivel === 'critico' && (
-                            <AlertTriangle size={alertasGrandes ? 14 : 8} className="absolute top-0.5 right-0.5 text-[#EF4444]" />
+                            <AlertTriangle size={alertasGrandes ? 14 : 10} className="absolute top-0.5 right-0.5 text-[#EF4444]" />
                           )}
                           {showFIFOIndicator && estadoNivel === 'preventivo' && (
-                            <Clock size={alertasGrandes ? 14 : 8} className="absolute top-0.5 right-0.5 text-[#F97316]" />
+                            <Clock size={alertasGrandes ? 14 : 10} className="absolute top-0.5 right-0.5 text-[#F97316]" />
                           )}
                         </button>
                       );
@@ -218,7 +288,11 @@ export function CamaraGrid({
                 <button
                   key={`cell-${row}-${col}`}
                   onClick={handleClick}
-                  className={cellClassName}
+                  draggable={modoReorganizar}
+                  onDragStart={(e) => { e.dataTransfer.setData('text/plain', palletTope.id); e.dataTransfer.effectAllowed = 'move'; onPalletDragStart?.(palletTope); }}
+                  onDragEnd={() => onCellDragLeave?.()}
+                  className={`${cellClassName} ${draggingPallet?.id === palletTope.id ? 'opacity-40' : ''}`}
+                  {...dropHandlers}
                 >
                   {showFIFOIndicator && estado === 'critico' && (
                     <div className="absolute inset-0 rounded-lg bg-red-500/10 pointer-events-none" />
@@ -226,13 +300,13 @@ export function CamaraGrid({
                   {showFIFOIndicator && estado !== 'activo' && (
                     <div className="absolute top-1 right-1 z-10">
                       {estado === 'critico' && (
-                        <div className={`bg-[#2E1212] rounded-full ${alertasGrandes ? 'p-1' : 'p-0.5'}`}>
-                          <AlertTriangle size={alertasGrandes ? 18 : 10} className="text-[#EF4444]" />
+                        <div className={`bg-[#2E1212] rounded-full ${alertasGrandes ? 'p-1' : 'p-1'}`}>
+                          <AlertTriangle size={alertasGrandes ? 18 : 14} className="text-[#EF4444]" />
                         </div>
                       )}
                       {estado === 'preventivo' && (
-                        <div className={`bg-[#2E1E0A] rounded-full ${alertasGrandes ? 'p-1' : 'p-0.5'}`}>
-                          <Clock size={alertasGrandes ? 18 : 10} className="text-[#F97316]" />
+                        <div className={`bg-[#2E1E0A] rounded-full ${alertasGrandes ? 'p-1' : 'p-1'}`}>
+                          <Clock size={alertasGrandes ? 18 : 14} className="text-[#F97316]" />
                         </div>
                       )}
                     </div>

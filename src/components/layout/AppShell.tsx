@@ -14,6 +14,7 @@ function GlobalOverlays() {
     pallets,
     selectedPallet,
     selectPallet,
+    ocultarMoverPosicion,
     actualizarPallet,
     despacharPallet,
     palletDespacho,
@@ -33,6 +34,7 @@ function GlobalOverlays() {
           onClose={() => selectPallet(null)}
           onUpdate={actualizarPallet}
           onDespacho={despacharPallet}
+          ocultarMover={ocultarMoverPosicion}
         />
       )}
       {showNuevoIngreso && (

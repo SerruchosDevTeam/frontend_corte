@@ -1,4 +1,4 @@
-import { ConfigFIFO } from './types';
+import type { ConfigFIFO } from './types';
 
 // ─── Reglas de negocio FIFO ──────────────────────────────────────────────────
 
@@ -19,10 +19,10 @@ export const ALERTA_PREVENTIVA_HORAS = 12;
 /** Máximo de pallets apilables en una misma posición. */
 export const MAX_NIVELES = 4;
 
-/** Capacidad de la cámara: grid 5×5 = 25 posiciones. */
+/** Cámara: grid 5×5 posiciones, con hasta MAX_NIVELES pallets apilados por posición. */
 export const GRID_ROWS = 5;
 export const GRID_COLS = 5;
-export const CAMARA_CAPACIDAD = GRID_ROWS * GRID_COLS;
+export const CAMARA_CAPACIDAD = GRID_ROWS * GRID_COLS * MAX_NIVELES;
 export const ROW_LABELS = ['A', 'B', 'C', 'D', 'E'];
 
 /** Temperatura de cámara: rango normal 1.0–4.0°C, alerta sobre 5.0°C. */

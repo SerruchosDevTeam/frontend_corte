@@ -12,6 +12,8 @@ interface PalletDetailPanelProps {
   onClose: () => void;
   onUpdate: (pallet: Pallet, nota: string) => void;
   onDespacho: (pallet: Pallet) => void;
+  /** US: desde el dashboard solo se consulta — se oculta el mover de posición. */
+  ocultarMover?: boolean;
 }
 
 const miniEstiloColor: Record<string, string> = {
@@ -19,7 +21,7 @@ const miniEstiloColor: Record<string, string> = {
   Ámbar: 'bg-amber-500/50', Stout: 'bg-purple-500/50',
 };
 
-export function PalletDetailPanel({ pallet, pallets, onClose, onUpdate, onDespacho }: PalletDetailPanelProps) {
+export function PalletDetailPanel({ pallet, pallets, onClose, onUpdate, onDespacho, ocultarMover = false }: PalletDetailPanelProps) {
   const [nota, setNota] = useState('');
   const [nuevaPosRow, setNuevaPosRow] = useState(pallet?.posicion.row ?? 0);
   const [nuevaPosCol, setNuevaPosCol] = useState(pallet?.posicion.col ?? 0);
@@ -157,6 +159,7 @@ export function PalletDetailPanel({ pallet, pallets, onClose, onUpdate, onDespac
             </div>
 
             {/* Ubicación */}
+            {!ocultarMover && (
             <div>
               <div className="flex items-center gap-2 mb-2">
                 <MapPin className="text-amber-400" size={15} />
@@ -247,6 +250,7 @@ export function PalletDetailPanel({ pallet, pallets, onClose, onUpdate, onDespac
                 </div>
               </div>
             </div>
+            )}
 
             {/* Notas previas */}
             {pallet.notasCalidad && pallet.notasCalidad.length > 0 && (
@@ -289,12 +293,14 @@ export function PalletDetailPanel({ pallet, pallets, onClose, onUpdate, onDespac
             <Truck size={16} />
             Registrar Despacho
           </button>
-          <button
-            onClick={handleSave}
-            className="w-full bg-amber-600 hover:bg-amber-700 text-white py-3 rounded-xl transition-colors font-semibold"
-          >
-            Guardar Cambios
-          </button>
+          {!ocultarMover && (
+            <button
+              onClick={handleSave}
+              className="w-full bg-amber-600 hover:bg-amber-700 text-white py-3 rounded-xl transition-colors font-semibold"
+            >
+              Guardar Cambios
+            </button>
+          )}
         </div>
       </div>
     </>

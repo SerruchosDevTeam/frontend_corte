@@ -2,9 +2,10 @@
 
 import { useState, useRef, useCallback } from 'react';
 import { X, CheckCircle, Minus, Plus, ArrowRight, Package, MapPin, Camera, ImagePlus, Trash2 } from 'lucide-react';
-import { Pallet } from '@/lib/types';
+import { Pallet, TipoEnvase } from '@/lib/types';
 import { estiloColors } from '@/lib/fifo';
-import { GRID_COLS, GRID_ROWS, ROW_LABELS } from '@/lib/constants';
+import { GRID_COLS, GRID_ROWS, ROW_LABELS, MAX_NIVELES } from '@/lib/constants';
+import { puedeApilar } from '@/lib/apilado';
 import { useApp } from '@/components/layout/AppProvider';
 
 interface NuevoIngresoModalProps {
@@ -24,13 +25,16 @@ const estiloConfig = {
   Stout:  { label: 'Robusta · Máx 72h fuera de cámara desde el envasado',  prefix: 'S', defaultCantidad: 32, mini: 'bg-purple-500/50' },
 } as const;
 
-const sugerirUbicacion = (estilo: string, pallets: Pallet[]): { row: number; col: number } | null => {
-  const ocupadas = new Set(pallets.map(p => `${p.posicion.row},${p.posicion.col}`));
+// Elige la celda con más puntaje: se prefiere una posición libre (piso) y, si no,
+// apilar encima de una torre existente que acepte el envase (regla de apilado).
+const sugerirUbicacion = (estilo: string, envase: TipoEnvase, pallets: Pallet[]): { row: number; col: number } | null => {
   const candidates: Array<{ row: number; col: number; score: number }> = [];
   for (let row = 0; row < GRID_ROWS; row++) {
     for (let col = 0; col < GRID_COLS; col++) {
-      if (ocupadas.has(`${row},${col}`)) continue;
+      const stack = pallets.filter(p => p.posicion.row === row && p.posicion.col === col);
+      if (!puedeApilar(stack, { envase })) continue;
       let score = 0;
+      if (stack.length === 0) score += 20;
       for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
         const nr = row + dr, nc = col + dc;
         if (nr >= 0 && nr < GRID_ROWS && nc >= 0 && nc < GRID_COLS) {
@@ -70,10 +74,20 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
   // H3 — control y libertad: el operario puede rechazar la sugerencia y elegir otra celda.
   const [posicionManual, setPosicionManual] = useState<{ row: number; col: number } | null>(null);
   const [eligiendoUbicacion, setEligiendoUbicacion] = useState(false);
+  // Nivel de apilado elegido por el operario (por defecto el tope de la torre).
+  const [nivelElegido, setNivelElegido] = useState<number | null>(null);
 
-  const sugerencia = estilo ? sugerirUbicacion(estilo, pallets) : null;
+  const sugerencia = estilo ? sugerirUbicacion(estilo, envase, pallets) : null;
   // Posición efectiva: la elegida manualmente tiene prioridad sobre la sugerida.
   const posicionFinal = posicionManual ?? sugerencia;
+  const stackFinal = posicionFinal
+    ? pallets.filter(p => p.posicion.row === posicionFinal.row && p.posicion.col === posicionFinal.col)
+    : [];
+  // Nivel máximo disponible en la celda elegida (el tope actual + 1).
+  const nivelMax = Math.min(stackFinal.length + 1, MAX_NIVELES);
+  // La Lata siempre va en el tope; el barril puede elegir cualquier nivel 1..nivelMax.
+  const nivelEfectivo = envase === 'Lata' ? nivelMax : Math.min(nivelElegido ?? nivelMax, nivelMax);
+  const opcionesNivel = envase === 'Lata' ? [nivelMax] : Array.from({ length: nivelMax }, (_, i) => i + 1);
 
   // H5 — prevención de error: cantidad fuera de rango bloquea el ingreso.
   const cantidadInvalida = cantidad < CANTIDAD_MIN || cantidad > CANTIDAD_MAX;
@@ -84,6 +98,7 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
     setCantidad(estiloConfig[e].defaultCantidad);
     setPosicionManual(null);
     setEligiendoUbicacion(false);
+    setNivelElegido(null);
   };
 
   // ── Foto handlers (prototipo: solo local, sin subida a servidor) ──
@@ -116,10 +131,11 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
   }, []);
 
   const handleSelectCelda = (row: number, col: number) => {
-    const ocupada = pallets.some(p => p.posicion.row === row && p.posicion.col === col);
-    if (ocupada) return;
+    const stack = pallets.filter(p => p.posicion.row === row && p.posicion.col === col);
+    if (!puedeApilar(stack, { envase })) return;
     setPosicionManual({ row, col });
     setEligiendoUbicacion(false);
+    setNivelElegido(null);
   };
 
   const handleConfirm = () => {
@@ -127,7 +143,7 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
     onConfirm({
       lote, estilo, envase,
       fechaEnvasado: new Date().toISOString(),
-      posicion: posicionFinal,
+      posicion: { ...posicionFinal, nivel: nivelEfectivo },
       estado: 'En Cámara',
       cantidad,
       notasCalidad: nota.trim() ? [nota.trim()] : [],
@@ -385,9 +401,9 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
                 {posicionFinal ? (
                   <div className="bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl p-4">
                     {eligiendoUbicacion && (
-                      <p className="text-amber-300 text-xs mb-3 text-center">Toca una celda libre para elegir la ubicación</p>
+                      <p className="text-amber-300 text-xs mb-3 text-center">Toca una celda libre o con espacio para apilar</p>
                     )}
-                    {/* Mini grid */}
+                    {/* Mini grid — cada celda muestra su torre (niveles apilados), como en la vista de cámara */}
                     <div className="flex justify-center mb-4">
                       <div>
                         <div className="flex gap-0.5 mb-0.5 pl-4">
@@ -399,24 +415,44 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
                           <div key={row} className="flex gap-0.5 mb-0.5">
                             <div className="w-4 flex items-center justify-center text-[9px] text-gray-600">{ROW_LABELS[row]}</div>
                             {Array.from({ length: GRID_COLS }, (_, col) => {
-                              const p = pallets.find(p => p.posicion.row === row && p.posicion.col === col);
+                              const stack = pallets
+                                .filter(p => p.posicion.row === row && p.posicion.col === col)
+                                .sort((a, b) => (a.posicion.nivel ?? 1) - (b.posicion.nivel ?? 1));
                               const isFinal = posicionFinal.row === row && posicionFinal.col === col;
                               const isSugg = !!sugerencia && sugerencia.row === row && sugerencia.col === col;
-                              const isSameEstilo = p?.estilo === estilo;
-                              const seleccionable = eligiendoUbicacion && !p;
-                              const cellClass = `w-8 h-8 rounded flex items-center justify-center ${
+                              const seleccionable = eligiendoUbicacion && puedeApilar(stack, { envase });
+                              const cellClass = `w-8 h-8 rounded flex items-center justify-center overflow-hidden relative ${
                                 isFinal
-                                  ? 'bg-amber-500/30 border-2 border-amber-400 animate-pulse'
-                                  : p
-                                  ? `${miniEstiloColor[p.estilo]} border border-white/10 ${isSameEstilo ? 'ring-1 ring-amber-400/50' : ''}`
+                                  ? 'bg-amber-500/30 border-2 border-amber-400'
+                                  : stack.length > 0
+                                  ? 'bg-[#0f0f0f] border border-white/10'
                                   : seleccionable
                                   ? 'bg-[#1a1a1a] border border-dashed border-amber-500/40 hover:bg-amber-500/15 cursor-pointer'
                                   : `bg-[#1a1a1a] border border-dashed border-[#2a2a2a] ${isSugg ? 'border-amber-500/30' : ''}`
                               }`;
+                              // La celda elegida muestra cómo quedaría: la torre actual + el pallet nuevo
+                              // (fantasma ámbar) en el nivel elegido.
+                              const cellStackMax = Math.min(stack.length + 1, MAX_NIVELES);
+                              const cellNivelNuevo = isFinal ? nivelEfectivo : 0;
+                              const stackContent = stack.length > 0 || isFinal ? (
+                                <div className="absolute inset-0 flex flex-col-reverse gap-px p-0.5">
+                                  {Array.from({ length: cellStackMax }, (_, i) => {
+                                    const nivel = i + 1;
+                                    const ocupante = stack.find(p => (p.posicion.nivel ?? 1) === nivel);
+                                    if (ocupante) return <div key={nivel} className={`flex-1 min-h-0 rounded-[2px] ${miniEstiloColor[ocupante.estilo]}`} />;
+                                    if (nivel === cellNivelNuevo) return <div key={nivel} className="flex-1 min-h-0 rounded-[2px] border border-dashed border-amber-400 bg-amber-500/30" />;
+                                    return <div key={nivel} className="flex-1 min-h-0 rounded-[2px] bg-black/30" />;
+                                  })}
+                                </div>
+                              ) : null;
                               return seleccionable ? (
-                                <button key={col} type="button" onClick={() => handleSelectCelda(row, col)} className={cellClass} />
+                                <button key={col} type="button" onClick={() => handleSelectCelda(row, col)} className={cellClass}>
+                                  {stackContent}
+                                  {isFinal && <ArrowRight size={10} className="text-amber-300" />}
+                                </button>
                               ) : (
                                 <div key={col} className={cellClass}>
+                                  {stackContent}
                                   {isFinal && <ArrowRight size={10} className="text-amber-300" />}
                                 </div>
                               );
@@ -425,16 +461,46 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
                         ))}
                         <div className="mt-2 flex gap-3 text-[9px] text-gray-600 pl-4">
                           <div className="flex items-center gap-1"><div className="w-3 h-3 bg-amber-500/30 border border-amber-400 rounded-sm" />{posicionManual ? 'Elegido' : 'Sugerido'}</div>
-                          <div className="flex items-center gap-1"><div className="w-3 h-3 bg-blue-500/50 border border-white/10 rounded-sm" />Ocupado</div>
+                          <div className="flex items-center gap-1"><div className="w-3 h-3 bg-[#0f0f0f] border border-white/10 rounded-sm" />Ocupado</div>
+                          <div className="flex items-center gap-1"><div className="w-3 h-3 bg-[#1a1a1a] border border-dashed border-amber-500/40 rounded-sm" />Con espacio</div>
                         </div>
                       </div>
                     </div>
 
+                    {/* Nivel de apilado — el operario elige el nivel (por defecto el tope de la torre) */}
+                    <div className="mb-4">
+                      <p className="text-gray-400 text-xs mb-1.5">
+                        Nivel de apilado{stackFinal.length > 0 && (
+                          <span className="text-gray-600"> · torre con {stackFinal.length} pallet{stackFinal.length !== 1 ? 's' : ''}</span>
+                        )}
+                      </p>
+                      <div className="flex gap-2">
+                        {opcionesNivel.map(n => (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() => setNivelElegido(n)}
+                            className={`flex-1 py-2 rounded-lg border text-sm font-medium transition-colors ${
+                              nivelEfectivo === n
+                                ? 'border-amber-400 bg-amber-500/15 text-amber-300'
+                                : 'border-[#2a2a2a] text-gray-400 hover:border-[#3a3a3a]'
+                            }`}
+                          >
+                            Nivel {n}
+                          </button>
+                        ))}
+                      </div>
+                      {envase === 'Lata' && (
+                        <p className="text-gray-500 text-xs mt-1.5">La Lata siempre va en el tope de la torre.</p>
+                      )}
+                    </div>
+
                     {/* Detalle de la posición */}
                     <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg px-4 py-3 mb-3">
-                      <p className="text-amber-400 font-semibold">Fila {ROW_LABELS[posicionFinal.row]} · Posición {posicionFinal.col + 1}</p>
+                      <p className="text-amber-400 font-semibold">Fila {ROW_LABELS[posicionFinal.row]} · Posición {posicionFinal.col + 1} · Nivel {nivelEfectivo}</p>
                       <p className="text-gray-400 text-xs mt-0.5">
                         {posicionManual ? `Ubicación elegida manualmente para ${estilo}` : `Mejor posición disponible para ${estilo}`}
+                        {nivelEfectivo > 1 && ' (apilado)'}
                       </p>
                     </div>
 
@@ -452,7 +518,7 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
                     {posicionManual && !eligiendoUbicacion && (
                       <button
                         type="button"
-                        onClick={() => setPosicionManual(null)}
+                        onClick={() => { setPosicionManual(null); setNivelElegido(null); }}
                         className="w-full mb-3 py-2 text-gray-400 text-xs hover:text-white transition-colors"
                       >
                         Volver a la sugerencia del sistema
@@ -464,6 +530,12 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
                         <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />Sin necesidad de mover otros pallets</li>
                         <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />Agrupa con otros pallets {estilo}</li>
                         <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />Compatible con flujo FIFO</li>
+                        {nivelEfectivo > 1 && (
+                          <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />Apila en nivel {nivelEfectivo} de {MAX_NIVELES}</li>
+                        )}
+                        {envase === 'Lata' && (
+                          <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />La Lata solo se apila sobre barriles, nunca sobre otra Lata</li>
+                        )}
                       </ul>
                     )}
                   </div>

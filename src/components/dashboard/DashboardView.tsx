@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Package, AlertTriangle, Truck, ChevronRight, Plus } from 'lucide-react';
 import { KPICard } from './KPICard';
@@ -18,6 +19,21 @@ export function DashboardView() {
   const capacidadPct = Math.round((pallets.filter(p => p.estado === 'En Cámara').length / CAMARA_CAPACIDAD) * 100);
   const alertasCriticas = pallets.filter(p => calcularHorasRestantes(p.fechaEnvasado, p.estilo) < ALERTA_CRITICA_HORAS).length;
   const stockTransito = pallets.filter(p => p.estado === 'En Camión').length;
+
+  // "Lotes Para Despachar" debe tener la misma altura que la columna de cámara:
+  // se mide esa columna (solo en desktop, donde van lado a lado) y se pasa como tope de altura.
+  const camaraColRef = useRef<HTMLDivElement>(null);
+  const [camaraColHeight, setCamaraColHeight] = useState<number | null>(null);
+  useEffect(() => {
+    const el = camaraColRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      if (window.matchMedia('(min-width: 1024px)').matches) setCamaraColHeight(el.offsetHeight);
+      else setCamaraColHeight(null);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   if (!isAllowed) return null;
 
@@ -68,13 +84,13 @@ export function DashboardView() {
         />
       </div>
 
-      {/* Grid + Alertas — 1 col móvil, 2 col desktop */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div>
+      {/* Grid + Alertas — la cámara ocupa 2/3, los lotes a despachar 1/3 */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div className="lg:col-span-2 lg:self-start" ref={camaraColRef}>
           <CamaraGrid
             pallets={pallets}
             temperatura={temperatura}
-            onPalletClick={selectPallet}
+            onPalletClick={(p) => selectPallet(p, true)}
             selectedPallet={selectedPallet}
           />
           <Link
@@ -85,7 +101,7 @@ export function DashboardView() {
             <ChevronRight size={14} />
           </Link>
         </div>
-        <AlertasList pallets={pallets} onPalletClick={selectPallet} />
+        <AlertasList pallets={pallets} onPalletClick={(p) => selectPallet(p, true)} maxHeight={camaraColHeight ?? undefined} />
       </div>
     </div>
   );

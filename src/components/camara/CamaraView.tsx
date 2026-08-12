@@ -1,52 +1,129 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Plus, Move, X } from 'lucide-react';
 import { CamaraGrid } from './CamaraGrid';
 import { TemperaturaIndicator } from '@/components/dashboard/TemperaturaIndicator';
-import { MoverPalletForm } from '@/components/pallets/MoverPalletForm';
 import { useApp } from '@/components/layout/AppProvider';
-import { Pallet, Posicion } from '@/lib/types';
+import { Pallet } from '@/lib/types';
+import { puedeApilar } from '@/lib/apilado';
+import { MAX_NIVELES } from '@/lib/constants';
 
 export function CamaraView() {
+  const router = useRouter();
   const { pallets, temperatura, selectedPallet, selectPallet, openNuevoIngreso, actualizarPallet, currentRole } = useApp();
 
-  // US-R9 — modo Reorganizar: toca un pallet y luego la celda destino.
-  // ponytail: tap-tap en vez de drag&drop — HTML5 DnD no funciona en táctil
-  // (la app es mobile-first); añadir lib de DnD solo si se exige el gesto de arrastre.
+  // US-R9 — modo Reorganizar: arrastra (o toca-toca) el pallet a la celda destino.
+  // Los movimientos quedan pendientes hasta confirmar al salir ("¿Desea guardar los cambios?").
   const [modoReorganizar, setModoReorganizar] = useState(false);
   const [movingPallet, setMovingPallet] = useState<Pallet | null>(null);
-  const [moveDestino, setMoveDestino] = useState<Posicion | null>(null);
+  const [previewDestino, setPreviewDestino] = useState<{ row: number; col: number; nivel: number } | null>(null);
+  const [moves, setMoves] = useState<Pallet[]>([]);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  // Acción a ejecutar tras responder el diálogo (salir del modo o navegar a otra página).
+  const pendingActionRef = useRef<(() => void) | null>(null);
+
+  // Pallets con los movimientos pendientes ya aplicados → el grid previsualiza en vivo cómo quedaría.
+  const projected = useMemo(() => {
+    if (moves.length === 0) return pallets;
+    const byId = new Map(moves.map(m => [m.id, m]));
+    return pallets.map(p => byId.get(p.id) ?? p);
+  }, [pallets, moves]);
+
+  const aplicarMoves = async () => {
+    for (const m of moves) {
+      await actualizarPallet({ ...m, posicion: m.posicion }, 'Reorganización manual');
+    }
+  };
+
+  const salirReorganizar = () => {
+    if (moves.length > 0) {
+      pendingActionRef.current = () => {
+        setModoReorganizar(false);
+        setMovingPallet(null);
+        setPreviewDestino(null);
+      };
+      setConfirmOpen(true);
+    } else {
+      setModoReorganizar(false);
+      setMovingPallet(null);
+      setPreviewDestino(null);
+    }
+  };
 
   const toggleReorganizar = () => {
-    setModoReorganizar(v => !v);
+    if (modoReorganizar) {
+      salirReorganizar();
+    } else {
+      setModoReorganizar(true);
+      setMovingPallet(null);
+      setPreviewDestino(null);
+    }
+  };
+
+  const handleConfirmAceptar = async () => {
+    await aplicarMoves();
+    setMoves([]);
+    setConfirmOpen(false);
+    pendingActionRef.current?.();
+    pendingActionRef.current = null;
+  };
+
+  const handleConfirmCancelar = () => {
+    setMoves([]);
+    setConfirmOpen(false);
+    pendingActionRef.current?.();
+    pendingActionRef.current = null;
+  };
+
+  // Soltar / tocar una celda destino: apila (si aplica) respetando la regla de Lata y MAX_NIVELES.
+  // nivelSolicitado viene del arrastre (altura del puntero); sin él (toca-toca) se apila en el tope.
+  const applyDrop = (row: number, col: number, nivelSolicitado?: number) => {
+    setPreviewDestino(null);
+    if (!movingPallet) return;
+    if (movingPallet.posicion.row === row && movingPallet.posicion.col === col) {
+      setMovingPallet(null);
+      return;
+    }
+    const stack = projected.filter(p => p.posicion.row === row && p.posicion.col === col);
+    if (!puedeApilar(stack, movingPallet)) return;
+    const nivelMax = Math.min(stack.length + 1, MAX_NIVELES);
+    const nivel = movingPallet.envase === 'Lata'
+      ? nivelMax // la Lata siempre en el tope
+      : Math.max(1, Math.min(nivelSolicitado ?? nivelMax, nivelMax));
+    setMoves(prev => [...prev.filter(m => m.id !== movingPallet.id), { ...movingPallet, posicion: { row, col, nivel } }]);
     setMovingPallet(null);
-    setMoveDestino(null);
   };
 
   const handlePalletClick = (pallet: Pallet) => {
     if (modoReorganizar) {
       setMovingPallet(pallet);
     } else {
-      selectPallet(pallet);
+      // El mover de posición se hace desde Reorganizar, no desde el detalle.
+      selectPallet(pallet, true);
     }
   };
 
-  const handleEmptyCellClick = (row: number, col: number) => {
-    if (!movingPallet) return;
-    setMoveDestino({ row, col });
-  };
+  const handleCellDragOver = (row: number, col: number, nivel: number) => setPreviewDestino({ row, col, nivel });
+  const handleCellDragLeave = () => setPreviewDestino(null);
 
-  const handleConfirmMove = (nota: string) => {
-    if (!movingPallet || !moveDestino) return;
-    const niveles = pallets
-      .filter(p => p.estado === 'En Cámara' && p.posicion.row === moveDestino.row && p.posicion.col === moveDestino.col)
-      .map(p => p.posicion.nivel ?? 1);
-    const nivel = niveles.length ? Math.max(...niveles) + 1 : 1;
-    actualizarPallet({ ...movingPallet, posicion: { ...moveDestino, nivel } }, nota);
-    setMovingPallet(null);
-    setMoveDestino(null);
-  };
+  // Si hay movimientos pendientes y se intenta navegar a otra página → confirmar guardar.
+  useEffect(() => {
+    if (!modoReorganizar || moves.length === 0) return;
+    const onClickCapture = (e: MouseEvent) => {
+      const anchor = (e.target as HTMLElement | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+      if (!anchor) return;
+      const href = anchor.getAttribute('href');
+      if (!href || /^(https?:|mailto:|tel:|#)/.test(href)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      pendingActionRef.current = () => router.push(href);
+      setConfirmOpen(true);
+    };
+    document.addEventListener('click', onClickCapture, true);
+    return () => document.removeEventListener('click', onClickCapture, true);
+  }, [modoReorganizar, moves.length, router]);
 
   return (
     <div className="p-4 sm:p-8">
@@ -56,8 +133,10 @@ export function CamaraView() {
           <p className="text-gray-400 text-sm">
             {modoReorganizar
               ? movingPallet
-                ? `Moviendo ${movingPallet.lote} — toca una celda libre de destino`
-                : 'Modo reorganizar — toca el pallet que quieres mover'
+                ? `Moviendo ${movingPallet.lote} — arrastra a la celda destino · puntero arriba = nivel superior, abajo = inferior`
+                : moves.length > 0
+                ? `Reorganizando · ${moves.length} cambio${moves.length !== 1 ? 's' : ''} pendiente${moves.length !== 1 ? 's' : ''} · toca un pallet para moverlo`
+                : 'Modo reorganizar — arrastra (o toca) el pallet que quieres mover'
               : 'Distribución en tiempo real · Toca un pallet para ver detalles'}
           </p>
         </div>
@@ -85,24 +164,58 @@ export function CamaraView() {
           </button>
         </div>
       </div>
+
+      {moves.length > 0 && (
+        <div className="mb-4 flex items-center gap-2 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-2.5 text-sm text-amber-300">
+          <Move size={14} />
+          {moves.length} movimiento{moves.length !== 1 ? 's' : ''} pendiente{moves.length !== 1 ? 's' : ''} de guardar
+        </div>
+      )}
+
       <CamaraGrid
-        pallets={pallets}
+        pallets={projected}
         temperatura={temperatura}
         onPalletClick={handlePalletClick}
         selectedPallet={modoReorganizar ? movingPallet : selectedPallet}
         showLabels
         modoReorganizar={modoReorganizar}
-        onEmptyCellClick={handleEmptyCellClick}
+        onEmptyCellClick={applyDrop}
         alertasGrandes
+        draggingPallet={modoReorganizar ? movingPallet : null}
+        dragPreviewDestino={previewDestino}
+        onPalletDragStart={setMovingPallet}
+        onCellDragOver={handleCellDragOver}
+        onCellDragLeave={handleCellDragLeave}
+        onCellDrop={applyDrop}
       />
 
-      {movingPallet && moveDestino && (
-        <MoverPalletForm
-          pallet={movingPallet}
-          destino={moveDestino}
-          onClose={() => setMoveDestino(null)}
-          onConfirm={handleConfirmMove}
-        />
+      {/* Diálogo: ¿Desea guardar los cambios? */}
+      {confirmOpen && (
+        <div
+          className="fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4"
+          onClick={(e) => e.target === e.currentTarget && handleConfirmCancelar()}
+        >
+          <div className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-2xl max-w-sm w-full shadow-2xl p-5">
+            <h3 className="text-white font-semibold text-base mb-1">¿Desea guardar los cambios?</h3>
+            <p className="text-gray-400 text-sm mb-5">
+              Hay {moves.length} movimiento{moves.length !== 1 ? 's' : ''} de reorganización sin guardar.
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={handleConfirmCancelar}
+                className="flex-1 py-3 border border-[#2a2a2a] text-gray-400 rounded-xl hover:bg-[#252525] hover:text-white transition-colors font-medium"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={handleConfirmAceptar}
+                className="flex-[2] py-3 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold transition-colors"
+              >
+                Aceptar
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
