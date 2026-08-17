@@ -1,4 +1,4 @@
-import type { ConfigFIFO } from './types';
+import type { ConfigFIFO, Posicion } from './types';
 
 // ─── Reglas de negocio FIFO ──────────────────────────────────────────────────
 
@@ -20,10 +20,23 @@ export const ALERTA_PREVENTIVA_HORAS = 12;
 export const MAX_NIVELES = 4;
 
 /** Cámara: grid 5×5 posiciones, con hasta MAX_NIVELES pallets apilados por posición. */
-export const GRID_ROWS = 5;
-export const GRID_COLS = 5;
+export const GRID_ROWS = 4;
+export const GRID_COLS = 6;
 export const CAMARA_CAPACIDAD = GRID_ROWS * GRID_COLS * MAX_NIVELES;
-export const ROW_LABELS = ['A', 'B', 'C', 'D', 'E'];
+export const ROW_LABELS = ['A', 'B', 'C', 'D'];
+
+// ─── Zonas por tipo de envase ────────────────────────────────────────────────
+/** Lata solo en columnas 1-3 (índices 0-2). */
+export const LATAS_COL_MIN = 0;
+export const LATAS_COL_MAX = 2;
+/** Barril solo en columnas 4-6 (índices 3-5). */
+export const BARRILES_COL_MIN = 3;
+export const BARRILES_COL_MAX = 5;
+
+/** Posiciones完全 bloqueadas (no se puede ubicar nada). */
+export const POSICIONES_BLOQUEADAS: Posicion[] = [
+  { row: 3, col: 0 }, // D1
+];
 
 /** Temperatura de cámara: rango normal 1.0–4.0°C, alerta sobre 5.0°C. */
 export const TEMP_MIN = 1.0;

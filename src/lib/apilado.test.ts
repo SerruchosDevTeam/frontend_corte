@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { puedeApilar } from './apilado';
+import { puedeApilar, insertarEnCelda, compactarCelda, aplicarMovimiento, esPosicionValida } from './apilado';
 
 const p = (id: string, envase: 'Barril' | 'Lata', nivel: number) => ({
   id, envase, nivel,
@@ -9,15 +9,48 @@ const p = (id: string, envase: 'Barril' | 'Lata', nivel: number) => ({
 
 const torreBarriles = [1, 2, 3].map(n => p(`b${n}`, 'Barril', n));
 
-// Lata sobre barriles → permitido
-assert.equal(puedeApilar(torreBarriles, { envase: 'Lata' }), true);
+// Lata nunca se apila (ni sobre barriles ni sobre nada)
+assert.equal(puedeApilar(torreBarriles, { envase: 'Lata' }), false);
 // Lata sobre Lata → prohibido
 assert.equal(puedeApilar([p('l1', 'Lata', 1)], { envase: 'Lata' }), false);
-// Barril encima de una Lata → prohibido (la Lata va siempre en el tope)
+// Barril encima de una Lata → prohibido (la Lata va siempre en nivel 1)
 assert.equal(puedeApilar([p('l1', 'Lata', 1)], { envase: 'Barril' }), false);
 // Torre llena (MAX_NIVELES = 4) → prohibido
-assert.equal(puedeApilar([1, 2, 3, 4].map(n => p(`b${n}`, 'Barril', n)), { envase: 'Lata' }), false);
+assert.equal(puedeApilar([1, 2, 3, 4].map(n => p(`b${n}`, 'Barril', n)), { envase: 'Barril' }), false);
 // Barril sobre barriles → permitido
 assert.equal(puedeApilar(torreBarriles, { envase: 'Barril' }), true);
+
+// ── esPosicionValida ──
+// Lata en zona latas (col 0-2) → válido
+assert.equal(esPosicionValida(0, 0, 'Lata'), true);
+assert.equal(esPosicionValida(0, 2, 'Lata'), true);
+// Lata en zona barriles (col 3-5) → inválido
+assert.equal(esPosicionValida(0, 3, 'Lata'), false);
+assert.equal(esPosicionValida(0, 5, 'Lata'), false);
+// Barril en zona barriles (col 3-5) → válido
+assert.equal(esPosicionValida(0, 3, 'Barril'), true);
+assert.equal(esPosicionValida(0, 5, 'Barril'), true);
+// Barril en zona latas (col 0-2) → inválido
+assert.equal(esPosicionValida(0, 0, 'Barril'), false);
+assert.equal(esPosicionValida(0, 2, 'Barril'), false);
+// D1 bloqueado (row=3, col=0) → inválido para ambos
+assert.equal(esPosicionValida(3, 0, 'Lata'), false);
+assert.equal(esPosicionValida(3, 0, 'Barril'), false);
+
+// Insertar en nivel 1 de torre ocupada → los demás suben
+const insertado = insertarEnCelda(torreBarriles, 0, 0, 1);
+insertado.push(p('nuevo', 'Barril', 1));
+assert.deepEqual(insertado.map(x => x.posicion.nivel).sort((a, b) => a - b), [1, 2, 3, 4]);
+
+// Sacar el pallet de nivel 1 → el resto baja (n2→1, n3→2)
+const movido = aplicarMovimiento(torreBarriles, 'b1', { row: 1, col: 1, nivel: 1 });
+const queda = movido.filter(x => x.posicion.row === 0 && x.posicion.col === 0);
+assert.deepEqual(queda.map(x => [x.id, x.posicion.nivel]).sort((a, b) => (a[1] ?? 0) - (b[1] ?? 0)), [['b2', 1], ['b3', 2]]);
+assert.deepEqual(movido.find(x => x.id === 'b1')!.posicion, { row: 1, col: 1, nivel: 1 });
+
+// Compactar una celda con huecos y niveles duplicados → renumeración 1..n
+const sucia = [p('a', 'Barril', 1), p('b', 'Barril', 1), p('c', 'Barril', 3)];
+const compacta = compactarCelda(sucia, 0, 0);
+assert.deepEqual(compacta.map(x => [x.id, x.posicion.nivel]).sort((a, b) => (a[1] ?? 0) - (b[1] ?? 0)), [['a', 1], ['b', 2], ['c', 3]]);
 
 console.log('apilado OK');

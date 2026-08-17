@@ -18,7 +18,7 @@ type MenuItem = {
 };
 
 const menuItems: MenuItem[] = [
-  { href: '/dashboard', icon: Home, label: 'Dashboard General', roles: ['JEFE_PLANTA'] },
+  { href: '/dashboard', icon: Home, label: 'Panel principal', roles: ['JEFE_PLANTA'] },
   { href: '/camara', icon: LayoutGrid, label: 'Vista de Cámara', roles: ['JEFE_PLANTA', 'PERSONAL_REPARTO'] },
   { href: '/alertas', icon: AlertTriangle, label: 'Alertas FIFO', roles: ['JEFE_PLANTA', 'PERSONAL_REPARTO'] },
   { href: '/ingresos', icon: ClipboardList, label: 'Lista de Ingresos', roles: ['JEFE_PLANTA'] },

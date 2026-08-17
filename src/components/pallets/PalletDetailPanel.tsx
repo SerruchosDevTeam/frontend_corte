@@ -4,7 +4,8 @@ import { X, MapPin, FileText, Calendar, Package, Truck, AlertTriangle, Clock, Ch
 import { useState } from 'react';
 import { Pallet } from '@/lib/types';
 import { calcularHorasRestantes, calcularEstadoFIFO } from '@/lib/fifo';
-import { GRID_COLS, GRID_ROWS, ROW_LABELS } from '@/lib/constants';
+import { GRID_COLS, GRID_ROWS, ROW_LABELS, POSICIONES_BLOQUEADAS } from '@/lib/constants';
+import { esPosicionValida } from '@/lib/apilado';
 
 interface PalletDetailPanelProps {
   pallet: Pallet | null;
@@ -185,6 +186,11 @@ export function PalletDetailPanel({ pallet, pallets, onClose, onUpdate, onDespac
                       <div key={row} className="flex gap-0.5 mb-0.5">
                         <div className="w-4 flex items-center justify-center text-[9px] text-gray-600">{ROW_LABELS[row]}</div>
                         {Array.from({ length: GRID_COLS }, (_, col) => {
+                          const isBloqueada = POSICIONES_BLOQUEADAS.some(p => p.row === row && p.col === col);
+                          const zonaValida = esPosicionValida(row, col, pallet.envase);
+                          if (isBloqueada) {
+                            return <div key={col} className="w-8 h-8 rounded flex items-center justify-center bg-[#0a0a0a] border border-[#1a1a1a]" />;
+                          }
                           const ocupante = pallets.find(p => p.posicion.row === row && p.posicion.col === col);
                           const ocupadaOtro = !!ocupante && ocupante.id !== pallet.id;
                           const isDestino = nuevaPosRow === row && nuevaPosCol === col;
@@ -196,10 +202,12 @@ export function PalletDetailPanel({ pallet, pallets, onClose, onUpdate, onDespac
                               ? `${miniEstiloColor[ocupante.estilo]} border border-white/10`
                               : isActual
                               ? 'bg-[#1a1a1a] border border-white/40'
+                              : !zonaValida
+                              ? 'bg-[#0a0a0a] border border-dashed border-[#1a1a1a]'
                               : 'bg-[#1a1a1a] border border-dashed border-amber-500/40 hover:bg-amber-500/15 cursor-pointer'
                           }`;
-                          return ocupadaOtro ? (
-                            <div key={col} className={cellClass} title={`Ocupada · ${ocupante.lote}`} />
+                          return ocupadaOtro || !zonaValida ? (
+                            <div key={col} className={cellClass} title={ocupadaOtro ? `Ocupada · ${ocupante.lote}` : 'Zona no válida'} />
                           ) : (
                             <button
                               key={col}
@@ -242,9 +250,14 @@ export function PalletDetailPanel({ pallet, pallets, onClose, onUpdate, onDespac
                       onChange={(e) => setNuevaPosCol(Number(e.target.value))}
                       className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-3 py-3 text-white focus:border-amber-500 focus:outline-none text-sm"
                     >
-                      {Array.from({ length: GRID_COLS }, (_, i) => (
-                        <option key={i} value={i}>Columna {i + 1}</option>
-                      ))}
+                      {Array.from({ length: GRID_COLS }, (_, i) => {
+                        const valid = esPosicionValida(nuevaPosRow, i, pallet.envase);
+                        return (
+                          <option key={i} value={i} disabled={!valid}>
+                            Columna {i + 1}{!valid ? ' (no disponible)' : ''}
+                          </option>
+                        );
+                      })}
                     </select>
                   </div>
                 </div>

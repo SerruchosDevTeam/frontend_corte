@@ -42,8 +42,8 @@ export function DashboardView() {
       {/* Header — se apila en móvil */}
       <div className="flex flex-col gap-3 mb-6 sm:flex-row sm:items-start sm:justify-between sm:mb-7">
         <div>
-          <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1">Dashboard General</h2>
-          <p className="text-gray-400 text-sm">Gestión FIFO — Cervecería Cuello Negro</p>
+          <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1">Panel principal</h2>
+          <p className="text-gray-400 text-sm">Control de stock en tiempo real</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <TemperaturaIndicator temp={temperatura} />

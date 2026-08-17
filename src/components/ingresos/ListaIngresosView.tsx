@@ -33,13 +33,13 @@ const MOCK: Ingreso[] = [
 ];
 
 const ESTILO_COLORS: Record<string, string> = {
-  IPA:        'bg-amber-500/15 border-amber-500/30 text-amber-400',
-  Lager:      'bg-yellow-500/15 border-yellow-500/30 text-yellow-400',
-  Stout:      'bg-stone-500/15 border-stone-500/30 text-stone-300',
-  'Ámbar':    'bg-orange-500/15 border-orange-500/30 text-orange-400',
-  Porter:     'bg-brown-500/15 border-[#6b4f3a]/40 text-[#c89b7b]',
+  Lager:      'bg-blue-500/15 border-blue-500/30 text-blue-400',
+  IPA:        'bg-green-500/15 border-green-500/30 text-green-400',
+  Stout:      'bg-purple-500/15 border-purple-500/30 text-purple-400',
+  'Ámbar':    'bg-amber-500/15 border-amber-500/30 text-amber-400',
+  Porter:     'bg-[#6b4f3a]/15 border-[#6b4f3a]/40 text-[#c89b7b]',
   'Pale Ale': 'bg-lime-500/15 border-lime-500/30 text-lime-400',
-  Weizen:     'bg-amber-200/10 border-amber-200/30 text-amber-200',
+  Weizen:     'bg-sky-500/15 border-sky-500/30 text-sky-400',
 };
 
 const FIFO_CONFIG: Record<Fifo, string> = {

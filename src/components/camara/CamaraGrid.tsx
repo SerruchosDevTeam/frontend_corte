@@ -3,8 +3,8 @@
 import { AlertTriangle, Clock } from 'lucide-react';
 import { FIFOStatus, Pallet } from '@/lib/types';
 import { calcularEstadoFIFO, estiloColors } from '@/lib/fifo';
-import { GRID_COLS, GRID_ROWS, ROW_LABELS, MAX_NIVELES, CAMARA_CAPACIDAD } from '@/lib/constants';
-import { puedeApilar } from '@/lib/apilado';
+import { GRID_COLS, GRID_ROWS, ROW_LABELS, MAX_NIVELES, CAMARA_CAPACIDAD, POSICIONES_BLOQUEADAS } from '@/lib/constants';
+import { puedeApilar, esPosicionValida } from '@/lib/apilado';
 
 // Solo el fondo del estilo, sin borde — para mantener el color de fondo al seleccionar
 // y solo cambiar los bordes a blanco (US: selección al estilo NuevoIngreso).
@@ -64,19 +64,15 @@ export function CamaraGrid({
   onCellDragLeave,
   onCellDrop,
 }: CamaraGridProps) {
-  // Todos los pallets de una celda (puede haber hasta MAX_NIVELES), ordenados de nivel 1 (base) hacia arriba.
+  // Todos los pallets EN CÁMARA de una celda (puede haber hasta MAX_NIVELES), ordenados
+  // de nivel 1 (base) hacia arriba. Los despachados (En Camión) ya no están en la cámara.
   const getStackAt = (row: number, col: number) =>
     pallets
-      .filter(p => p.posicion.row === row && p.posicion.col === col)
+      .filter(p => p.estado === 'En Cámara' && p.posicion.row === row && p.posicion.col === col)
       .sort((a, b) => (a.posicion.nivel ?? 1) - (b.posicion.nivel ?? 1));
 
-  const getFIFOBorderClass = (status: FIFOStatus) => {
-    if (status === 'critico') return 'ring-2 ring-[#EF4444]';
-    if (status === 'preventivo') return 'ring-[1.5px] ring-[#FF9500]';
-    return '';
-  };
-
-  // Peor estado FIFO entre todos los niveles de la celda, para resaltar el borde aunque el nivel crítico no sea el visible
+  // Peor estado FIFO entre todos los niveles de la celda, para mostrar la alerta
+  // aunque el nivel crítico no sea el visible
   const peorEstado = (stack: Pallet[]): FIFOStatus =>
     stack.reduce<FIFOStatus>((peor, p) => {
       const s = calcularEstadoFIFO(p);
@@ -130,13 +126,15 @@ export function CamaraGrid({
               // En modo reorganizar: si ya hay un pallet en mano y la celda tiene espacio → es destino.
               // Si no hay pallet en mano → se toma el pallet (suelto o apilado) para moverlo.
               const palletEnMano = modoReorganizar && !!selectedPallet;
-              const hayEspacio = stack.length < MAX_NIVELES && (!palletEnMano || puedeApilar(stack, selectedPallet!));
+              const destinoValido = palletEnMano ? esPosicionValida(row, col, selectedPallet!.envase) : true;
+              const hayEspacio = stack.length < MAX_NIVELES && (!palletEnMano || (puedeApilar(stack, selectedPallet!) && destinoValido));
 
               // Drag & drop: el pallet arrastrado se previsualiza (fantasma ámbar) en la celda bajo el cursor,
               // respetando la regla de apilado (Lata arriba del todo, máx. MAX_NIVELES).
               const esGhostTarget = modoReorganizar && !!draggingPallet && !!dragPreviewDestino &&
                 dragPreviewDestino.row === row && dragPreviewDestino.col === col &&
-                !stack.some(p => p.id === draggingPallet!.id) && puedeApilar(stack, draggingPallet!);
+                !stack.some(p => p.id === draggingPallet!.id) && puedeApilar(stack, draggingPallet!) &&
+                esPosicionValida(row, col, draggingPallet!.envase);
               const ghostNivel = esGhostTarget
                 ? Math.min(dragPreviewDestino!.nivel, stack.length + 1)
                 : 0;
@@ -160,6 +158,16 @@ export function CamaraGrid({
                 onDragLeave: () => onCellDragLeave?.(),
                 onDrop: (e: React.DragEvent) => { e.preventDefault(); onCellDrop(row, col, calcNivel(e, stack.length)); onCellDragLeave?.(); },
               } : {};
+
+              const isBloqueada = POSICIONES_BLOQUEADAS.some(p => p.row === row && p.col === col);
+
+              if (isBloqueada) {
+                return (
+                  <div key={`blocked-${row}-${col}`} className="aspect-square min-w-0 min-h-0 overflow-hidden rounded-lg flex items-center justify-center bg-[#0a0a0a] border border-[#1a1a1a]">
+                    <span className="text-[9px] text-gray-700 font-medium">{ROW_LABELS[row]}{col + 1}</span>
+                  </div>
+                );
+              }
 
               if (stack.length === 0) {
                 const cellClass = `aspect-square min-w-0 min-h-0 overflow-hidden rounded-lg flex items-center justify-center transition-all ${
@@ -221,7 +229,7 @@ export function CamaraGrid({
                   ? `${estiloBgColor[palletTope.estilo]} border-white ring-2 ring-white ring-offset-1 ring-offset-[#1a1a1a] scale-105`
                   : estaApilado
                   ? `border-[#2a2a2a]`
-                  : `${estiloColors[palletTope.estilo]} ${showFIFOIndicator ? getFIFOBorderClass(estado) : ''}`
+                  : estiloColors[palletTope.estilo]
               } ${
                 modoReorganizar && hayEspacio ? 'outline outline-1 outline-offset-1 outline-amber-500/50' : ''
               }`;
@@ -262,7 +270,7 @@ export function CamaraGrid({
                           className={`relative flex-1 min-h-0 min-w-0 rounded-[4px] border flex items-center justify-center overflow-hidden transition-all hover:scale-[1.03] active:scale-95 ${
                             nivelSeleccionado
                               ? 'border-white ring-2 ring-white ring-offset-1 ring-offset-[#1a1a1a]'
-                              : `${estiloColors[p.estilo]} ${showFIFOIndicator ? getFIFOBorderClass(estadoNivel) : ''}`
+                              : estiloColors[p.estilo]
                           } ${estaArrastrandose ? 'opacity-40' : ''}`}
                         >
                           <span className={`absolute top-0.5 left-0.5 z-10 px-1 rounded-sm text-[10px] font-bold leading-tight ${estiloDotColor[p.estilo]} text-black`}>

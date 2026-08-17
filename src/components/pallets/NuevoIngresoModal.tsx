@@ -4,8 +4,8 @@ import { useState, useRef, useCallback } from 'react';
 import { X, CheckCircle, Minus, Plus, ArrowRight, Package, MapPin, Camera, ImagePlus, Trash2 } from 'lucide-react';
 import { Pallet, TipoEnvase } from '@/lib/types';
 import { estiloColors } from '@/lib/fifo';
-import { GRID_COLS, GRID_ROWS, ROW_LABELS, MAX_NIVELES } from '@/lib/constants';
-import { puedeApilar } from '@/lib/apilado';
+import { GRID_COLS, GRID_ROWS, ROW_LABELS, MAX_NIVELES, POSICIONES_BLOQUEADAS } from '@/lib/constants';
+import { puedeApilar, esPosicionValida } from '@/lib/apilado';
 import { useApp } from '@/components/layout/AppProvider';
 
 interface NuevoIngresoModalProps {
@@ -31,6 +31,7 @@ const sugerirUbicacion = (estilo: string, envase: TipoEnvase, pallets: Pallet[])
   const candidates: Array<{ row: number; col: number; score: number }> = [];
   for (let row = 0; row < GRID_ROWS; row++) {
     for (let col = 0; col < GRID_COLS; col++) {
+      if (!esPosicionValida(row, col, envase)) continue;
       const stack = pallets.filter(p => p.posicion.row === row && p.posicion.col === col);
       if (!puedeApilar(stack, { envase })) continue;
       let score = 0;
@@ -84,10 +85,10 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
     ? pallets.filter(p => p.posicion.row === posicionFinal.row && p.posicion.col === posicionFinal.col)
     : [];
   // Nivel máximo disponible en la celda elegida (el tope actual + 1).
-  const nivelMax = Math.min(stackFinal.length + 1, MAX_NIVELES);
-  // La Lata siempre va en el tope; el barril puede elegir cualquier nivel 1..nivelMax.
-  const nivelEfectivo = envase === 'Lata' ? nivelMax : Math.min(nivelElegido ?? nivelMax, nivelMax);
-  const opcionesNivel = envase === 'Lata' ? [nivelMax] : Array.from({ length: nivelMax }, (_, i) => i + 1);
+  // La Lata siempre nivel 1 (no se apila).
+  const nivelMax = envase === 'Lata' ? 1 : Math.min(stackFinal.length + 1, MAX_NIVELES);
+  const nivelEfectivo = envase === 'Lata' ? 1 : Math.min(nivelElegido ?? nivelMax, nivelMax);
+  const opcionesNivel = envase === 'Lata' ? [1] : Array.from({ length: nivelMax }, (_, i) => i + 1);
 
   // H5 — prevención de error: cantidad fuera de rango bloquea el ingreso.
   const cantidadInvalida = cantidad < CANTIDAD_MIN || cantidad > CANTIDAD_MAX;
@@ -131,6 +132,7 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
   }, []);
 
   const handleSelectCelda = (row: number, col: number) => {
+    if (!esPosicionValida(row, col, envase)) return;
     const stack = pallets.filter(p => p.posicion.row === row && p.posicion.col === col);
     if (!puedeApilar(stack, { envase })) return;
     setPosicionManual({ row, col });
@@ -415,12 +417,17 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
                           <div key={row} className="flex gap-0.5 mb-0.5">
                             <div className="w-4 flex items-center justify-center text-[9px] text-gray-600">{ROW_LABELS[row]}</div>
                             {Array.from({ length: GRID_COLS }, (_, col) => {
+                              const isBloqueada = POSICIONES_BLOQUEADAS.some(p => p.row === row && p.col === col);
+                              const zonaValida = esPosicionValida(row, col, envase);
+                              if (isBloqueada) {
+                                return <div key={col} className="w-8 h-8 rounded flex items-center justify-center bg-[#0a0a0a] border border-[#1a1a1a]" />;
+                              }
                               const stack = pallets
                                 .filter(p => p.posicion.row === row && p.posicion.col === col)
                                 .sort((a, b) => (a.posicion.nivel ?? 1) - (b.posicion.nivel ?? 1));
                               const isFinal = posicionFinal.row === row && posicionFinal.col === col;
                               const isSugg = !!sugerencia && sugerencia.row === row && sugerencia.col === col;
-                              const seleccionable = eligiendoUbicacion && puedeApilar(stack, { envase });
+                              const seleccionable = eligiendoUbicacion && zonaValida && puedeApilar(stack, { envase });
                               const cellClass = `w-8 h-8 rounded flex items-center justify-center overflow-hidden relative ${
                                 isFinal
                                   ? 'bg-amber-500/30 border-2 border-amber-400'
@@ -428,6 +435,8 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
                                   ? 'bg-[#0f0f0f] border border-white/10'
                                   : seleccionable
                                   ? 'bg-[#1a1a1a] border border-dashed border-amber-500/40 hover:bg-amber-500/15 cursor-pointer'
+                                  : !zonaValida
+                                  ? 'bg-[#0a0a0a] border border-dashed border-[#1a1a1a]'
                                   : `bg-[#1a1a1a] border border-dashed border-[#2a2a2a] ${isSugg ? 'border-amber-500/30' : ''}`
                               }`;
                               // La celda elegida muestra cómo quedaría: la torre actual + el pallet nuevo
@@ -491,7 +500,7 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
                         ))}
                       </div>
                       {envase === 'Lata' && (
-                        <p className="text-gray-500 text-xs mt-1.5">La Lata siempre va en el tope de la torre.</p>
+                        <p className="text-gray-500 text-xs mt-1.5">La Lata no se apila, siempre va en nivel 1.</p>
                       )}
                     </div>
 
@@ -534,7 +543,7 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
                           <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />Apila en nivel {nivelEfectivo} de {MAX_NIVELES}</li>
                         )}
                         {envase === 'Lata' && (
-                          <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />La Lata solo se apila sobre barriles, nunca sobre otra Lata</li>
+                          <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />La Lata no se apila, siempre nivel 1</li>
                         )}
                       </ul>
                     )}

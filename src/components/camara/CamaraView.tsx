@@ -7,7 +7,7 @@ import { CamaraGrid } from './CamaraGrid';
 import { TemperaturaIndicator } from '@/components/dashboard/TemperaturaIndicator';
 import { useApp } from '@/components/layout/AppProvider';
 import { Pallet } from '@/lib/types';
-import { puedeApilar } from '@/lib/apilado';
+import { puedeApilar, aplicarMovimiento } from '@/lib/apilado';
 import { MAX_NIVELES } from '@/lib/constants';
 
 export function CamaraView() {
@@ -25,10 +25,14 @@ export function CamaraView() {
   const pendingActionRef = useRef<(() => void) | null>(null);
 
   // Pallets con los movimientos pendientes ya aplicados → el grid previsualiza en vivo cómo quedaría.
+  // Cada movimiento se simula con la misma lógica del store: la celda de origen se compacta
+  // (nivel 2 → 1) y la de destino se desplaza si entra en un nivel ocupado.
   const projected = useMemo(() => {
-    if (moves.length === 0) return pallets;
-    const byId = new Map(moves.map(m => [m.id, m]));
-    return pallets.map(p => byId.get(p.id) ?? p);
+    let next = pallets;
+    for (const m of moves) {
+      next = aplicarMovimiento(next, m.id, m.posicion);
+    }
+    return next;
   }, [pallets, moves]);
 
   const aplicarMoves = async () => {

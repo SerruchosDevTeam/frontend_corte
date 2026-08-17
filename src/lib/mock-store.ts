@@ -1,6 +1,7 @@
 import { ActivityEntry, ConfigFIFO, CreatePalletDTO, Pallet, UpdatePalletDTO } from './types';
 import { DEFAULT_CONFIG, TEMP_ALERTA, USUARIO_ACTUAL } from './constants';
 import { initialActividad, initialPallets } from './mock-data';
+import { aplicarMovimiento, insertarEnCelda, compactarTodasLasCeldas } from './apilado';
 
 // Store en memoria para las API routes de desarrollo.
 // Simula el backend Express mientras no exista; en producción el frontend
@@ -44,10 +45,17 @@ const prependActividad = (entry: Omit<ActivityEntry, 'id' | 'fechaHora' | 'usuar
 
 export const mockStore = {
   // ─── Pallets ──────────────────────────────────────────────────────────────
-  listPallets: (): Pallet[] => store.pallets,
+  listPallets: (): Pallet[] => {
+    store.pallets = compactarTodasLasCeldas(store.pallets);
+    return store.pallets;
+  },
 
   createPallet: (data: CreatePalletDTO): Pallet => {
     const pallet: Pallet = { ...data, id: newId() };
+    const { row, col, nivel = 1 } = data.posicion;
+    // Ingresar en un nivel ocupado desplaza hacia arriba los pallets de la misma celda:
+    // el que estaba en nivel 1 pasa a 2, el de 2 a 3, etc.
+    store.pallets = insertarEnCelda(store.pallets, row, col, nivel);
     store.pallets.push(pallet);
     prependActividad({
       tipo: 'Ingreso',
@@ -65,8 +73,17 @@ export const mockStore = {
     const old = store.pallets[index];
     const nota = data.nota?.trim() ?? '';
     const notasCalidad = nota ? [...(old.notasCalidad ?? []), nota] : old.notasCalidad;
-    const updated: Pallet = { ...old, posicion: data.posicion ?? old.posicion, notasCalidad };
-    store.pallets[index] = updated;
+    const destino = data.posicion ?? old.posicion;
+    const updated: Pallet = { ...old, posicion: destino, notasCalidad };
+    const seMovio = data.posicion &&
+      (old.posicion.row !== destino.row || old.posicion.col !== destino.col || (old.posicion.nivel ?? 1) !== (destino.nivel ?? 1));
+    // Al mover: la celda de origen se compacta (el que estaba en nivel 2 pasa a 1)
+    // y la de destino se desplaza si el pallet entra en un nivel ocupado.
+    if (seMovio) {
+      store.pallets = aplicarMovimiento(store.pallets, id, destino).map(p => p.id === id ? updated : p);
+    } else {
+      store.pallets[index] = updated;
+    }
 
     if (nota) {
       prependActividad({ tipo: 'Nota', lote: old.lote, estilo: old.estilo, descripcion: nota });
