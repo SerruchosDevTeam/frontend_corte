@@ -178,4 +178,17 @@
     font-weight: var(--font-weight-normal);
     line-height: 1.5;
   }
+
+  .btn-golden {
+    font-family: 'Oswald', sans-serif;
+    background-color: #C8B24C;
+  }
+
+  .btn-golden:hover {
+    background-color: #E5C63B;
+  }
+
+  .btn-golden:active {
+    background-color: #E5C63B;
+  }
 }

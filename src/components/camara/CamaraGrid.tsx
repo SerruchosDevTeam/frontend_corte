@@ -3,11 +3,9 @@
 import { AlertTriangle, Clock } from 'lucide-react';
 import { FIFOStatus, Pallet } from '@/lib/types';
 import { calcularEstadoFIFO, estiloColors } from '@/lib/fifo';
-import { GRID_COLS, GRID_ROWS, ROW_LABELS, MAX_NIVELES, CAMARA_CAPACIDAD, POSICIONES_BLOQUEADAS } from '@/lib/constants';
+import { GRID_COLS, GRID_ROWS, ROW_LABELS, MAX_NIVELES, CAMARA_CAPACIDAD, LATAS_COL_MIN, LATAS_COL_MAX, LATAS_ROW_MAX, BARRILES_COL_MIN, BARRILES_COL_MAX, MULTI_USO_ROW, MULTI_USO_COL_MIN, MULTI_USO_COL_MAX, POSICIONES_BLOQUEADAS } from '@/lib/constants';
 import { puedeApilar, esPosicionValida } from '@/lib/apilado';
 
-// Solo el fondo del estilo, sin borde — para mantener el color de fondo al seleccionar
-// y solo cambiar los bordes a blanco (US: selección al estilo NuevoIngreso).
 const estiloBgColor: Record<Pallet['estilo'], string> = {
   Lager: 'bg-blue-500/10',
   IPA: 'bg-green-500/10',
@@ -15,12 +13,54 @@ const estiloBgColor: Record<Pallet['estilo'], string> = {
   Stout: 'bg-purple-500/10',
 };
 
-// Color sólido del estilo, para los rótulos de nivel (N1, N2…) de los pallets apilados.
 const estiloDotColor: Record<Pallet['estilo'], string> = {
   Lager: 'bg-blue-400',
   IPA: 'bg-green-400',
   Ámbar: 'bg-amber-400',
   Stout: 'bg-purple-400',
+};
+
+type Zona = 'barriles' | 'latas' | 'multiuso';
+
+const getZona = (row: number, col: number): Zona => {
+  if (row === MULTI_USO_ROW && col >= MULTI_USO_COL_MIN && col <= MULTI_USO_COL_MAX) return 'multiuso';
+  if (col >= LATAS_COL_MIN && col <= LATAS_COL_MAX && row <= LATAS_ROW_MAX) return 'latas';
+  return 'barriles';
+};
+
+const zonaStyles: Record<Zona, { cellBg: string; border: string; label: string }> = {
+  barriles: { cellBg: 'bg-blue-500/[0.03]', border: 'border-blue-500/20', label: 'Zona Barriles' },
+  latas: { cellBg: 'bg-green-500/[0.03]', border: 'border-green-500/20', label: 'Zona Latas' },
+  multiuso: { cellBg: 'bg-amber-500/[0.03]', border: 'border-amber-500/20 border-dashed', label: 'Zona Extra' },
+};
+
+const estiloRgb: Record<Pallet['estilo'], { bg: string; border: string }> = {
+  Lager: { bg: 'rgba(59,130,246,0.12)', border: '#60a5fa' },
+  IPA: { bg: 'rgba(34,197,94,0.12)', border: '#4ade80' },
+  'Ámbar': { bg: 'rgba(245,158,11,0.12)', border: '#fbbf24' },
+  Stout: { bg: 'rgba(168,85,247,0.12)', border: '#c084fc' },
+};
+
+const createDragImage = (pallet: Pallet): HTMLElement => {
+  const W = 64, H = 72;
+  const el = document.createElement('div');
+  el.style.cssText = `position:fixed;top:-9999px;left:-9999px;width:${W}px;height:${H}px;border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.5);`;
+  const c = estiloRgb[pallet.estilo];
+  el.style.background = c.bg;
+  el.style.border = `2px solid ${c.border}`;
+
+  const label = document.createElement('span');
+  label.textContent = `${ROW_LABELS[pallet.posicion.row]}${pallet.posicion.col + 1} · N${pallet.posicion.nivel ?? 1}`;
+  label.style.cssText = `position:absolute;top:2px;left:3px;font-size:8px;font-weight:700;color:${c.border};z-index:2;`;
+  el.appendChild(label);
+
+  const img = document.createElement('img');
+  img.src = pallet.envase === 'Lata' ? '/lata.png' : '/barril.png';
+  img.style.cssText = 'width:44px;height:44px;object-contain;opacity:0.95;margin-top:4px;';
+  el.appendChild(img);
+
+  document.body.appendChild(el);
+  return el;
 };
 
 interface CamaraGridProps {
@@ -31,13 +71,9 @@ interface CamaraGridProps {
   showLabels?: boolean;
   suggestedPosition?: { row: number; col: number } | null;
   temperatura?: number;
-  /** US-R9: modo reorganizar — las celdas con espacio libre (vacías o con nivel disponible) se vuelven destinos tocables. */
   modoReorganizar?: boolean;
   onEmptyCellClick?: (row: number, col: number) => void;
-  /** Vista de cámara en pantalla completa: agranda los símbolos de alerta/preventivo por pallet. */
   alertasGrandes?: boolean;
-  /** US: drag & drop — pallet que se arrastra y celda bajo el cursor (preview "cómo quedaría").
-      El nivel se elige con la altura del puntero dentro de la celda (arriba = tope, abajo = base). */
   draggingPallet?: Pallet | null;
   dragPreviewDestino?: { row: number; col: number; nivel: number } | null;
   onPalletDragStart?: (pallet: Pallet) => void;
@@ -64,15 +100,11 @@ export function CamaraGrid({
   onCellDragLeave,
   onCellDrop,
 }: CamaraGridProps) {
-  // Todos los pallets EN CÁMARA de una celda (puede haber hasta MAX_NIVELES), ordenados
-  // de nivel 1 (base) hacia arriba. Los despachados (En Camión) ya no están en la cámara.
   const getStackAt = (row: number, col: number) =>
     pallets
       .filter(p => p.estado === 'En Cámara' && p.posicion.row === row && p.posicion.col === col)
       .sort((a, b) => (a.posicion.nivel ?? 1) - (b.posicion.nivel ?? 1));
 
-  // Peor estado FIFO entre todos los niveles de la celda, para mostrar la alerta
-  // aunque el nivel crítico no sea el visible
   const peorEstado = (stack: Pallet[]): FIFOStatus =>
     stack.reduce<FIFOStatus>((peor, p) => {
       const s = calcularEstadoFIFO(p);
@@ -84,6 +116,187 @@ export function CamaraGrid({
   const enCamara = pallets.filter(p => p.estado === 'En Cámara');
   const celdasOcupadas = new Set(enCamara.map(p => `${p.posicion.row}-${p.posicion.col}`)).size;
   const hayApilados = enCamara.length > celdasOcupadas;
+
+  const renderCell = (realRow: number, realCol: number) => {
+    const stack = getStackAt(realRow, realCol);
+    const isSuggested = suggestedPosition?.row === realRow && suggestedPosition?.col === realCol;
+    const zona = getZona(realRow, realCol);
+    const zStyles = zonaStyles[zona];
+
+    const isBloqueada = POSICIONES_BLOQUEADAS.some(p => p.row === realRow && p.col === realCol);
+    if (isBloqueada) {
+      return (
+        <div key={`blocked-${realRow}-${realCol}`} className="min-w-0 min-h-0 overflow-hidden rounded-lg flex items-center justify-center bg-[#0a0a0a] border border-[#1a1a1a]">
+          <span className="text-[9px] text-gray-700 font-medium">{ROW_LABELS[realRow]}{realCol + 1}</span>
+        </div>
+      );
+    }
+
+    const palletEnMano = modoReorganizar && !!selectedPallet;
+    const destinoValido = palletEnMano ? esPosicionValida(realRow, realCol, selectedPallet!.envase) : true;
+    const hayEspacio = stack.length < MAX_NIVELES && (!palletEnMano || (puedeApilar(stack, selectedPallet!) && destinoValido));
+
+    const esGhostTarget = modoReorganizar && !!draggingPallet && !!dragPreviewDestino &&
+      dragPreviewDestino.row === realRow && dragPreviewDestino.col === realCol &&
+      !stack.some(p => p.id === draggingPallet!.id) && puedeApilar(stack, draggingPallet!) &&
+      esPosicionValida(realRow, realCol, draggingPallet!.envase);
+    const ghostNivel = esGhostTarget
+      ? Math.min(dragPreviewDestino!.nivel, stack.length + 1)
+      : 0;
+    const displayStack = esGhostTarget
+      ? [...stack, { ...draggingPallet!, posicion: { ...draggingPallet!.posicion, row: realRow, col: realCol, nivel: ghostNivel } }]
+          .sort((a, b) => (a.posicion.nivel ?? 1) - (b.posicion.nivel ?? 1))
+      : stack;
+
+    const calcNivel = (e: React.DragEvent, stackLen: number) => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const frac = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
+      const nivelMax = Math.min(stackLen + 1, MAX_NIVELES);
+      if (draggingPallet?.envase === 'Lata') return nivelMax;
+      const zonaNivel = Math.min(Math.floor(frac * nivelMax), nivelMax - 1);
+      return nivelMax - zonaNivel;
+    };
+    const dropHandlers = modoReorganizar && onCellDrop ? {
+      onDragOver: (e: React.DragEvent) => { e.preventDefault(); onCellDragOver?.(realRow, realCol, calcNivel(e, stack.length)); },
+      onDragLeave: () => onCellDragLeave?.(),
+      onDrop: (e: React.DragEvent) => { e.preventDefault(); onCellDrop(realRow, realCol, calcNivel(e, stack.length)); onCellDragLeave?.(); },
+    } : {};
+
+    if (stack.length === 0) {
+      const cellClass = `min-w-0 min-h-0 overflow-hidden rounded-lg flex items-center justify-center transition-all ${zStyles.cellBg} ${
+        isSuggested
+          ? 'bg-amber-500/20 border-2 border-amber-400 animate-pulse'
+          : esGhostTarget
+          ? 'bg-amber-500/20 border-2 border-amber-400'
+          : modoReorganizar
+          ? 'border border-dashed border-amber-500/50 hover:bg-amber-500/15 cursor-pointer'
+          : `border ${zStyles.border}`
+      }`;
+      const content = esGhostTarget ? (
+        <img src={draggingPallet!.envase === 'Lata' ? '/lata.png' : '/barril.png'} alt="" className="w-full h-full object-contain p-[18%] opacity-40" />
+      ) : isSuggested ? (
+        <span className="text-amber-400 text-[9px] font-bold">AQUÍ</span>
+      ) : (
+        <div className="flex flex-col items-center justify-center gap-0.5">
+          <span className={`text-[10px] ${modoReorganizar ? 'text-amber-500/70' : 'text-gray-700'}`}>{ROW_LABELS[realRow]}{realCol + 1}</span>
+          {zona === 'barriles' && <img src="/barril.png" alt="" className="w-[50%] h-[50%] object-contain opacity-10" />}
+          {zona === 'latas' && <img src="/lata.png" alt="" className="w-[40%] h-[40%] object-contain opacity-10" />}
+        </div>
+      );
+      return modoReorganizar && onEmptyCellClick ? (
+        <button key={`empty-${realRow}-${realCol}`} onClick={() => onEmptyCellClick(realRow, realCol)} className={cellClass} {...dropHandlers}>
+          {content}
+        </button>
+      ) : (
+        <div key={`empty-${realRow}-${realCol}`} className={cellClass} {...dropHandlers}>
+          {content}
+        </div>
+      );
+    }
+
+    const palletTope = displayStack[displayStack.length - 1];
+    const isSelected = !!selectedPallet && stack.some(p => p.id === selectedPallet.id);
+    const estado = peorEstado(stack);
+    const estaApilado = displayStack.length > 1;
+
+    const handleClick = () => {
+      if (modoReorganizar && onEmptyCellClick && palletEnMano && hayEspacio) {
+        onEmptyCellClick(realRow, realCol);
+        return;
+      }
+      onPalletClick(palletTope);
+    };
+
+    const handleNivelClick = (p: Pallet) => {
+      if (modoReorganizar && onEmptyCellClick && palletEnMano && hayEspacio) {
+        onEmptyCellClick(realRow, realCol);
+        return;
+      }
+      onPalletClick(p);
+    };
+
+    const cellClassName = `relative min-w-0 min-h-0 overflow-hidden border-2 rounded-lg ${estaApilado ? 'p-[3px]' : 'p-1.5'} flex flex-col items-center justify-center transition-all hover:scale-105 active:scale-95 ${
+      !estaApilado && isSelected
+        ? 'bg-black border-white ring-2 ring-white ring-offset-1 ring-offset-[#1a1a1a] scale-105'
+        : estaApilado
+        ? 'border-[#2a2a2a]'
+        : estiloColors[palletTope.estilo]
+    } ${
+      modoReorganizar && hayEspacio ? 'outline outline-1 outline-offset-1 outline-amber-500/50' : ''
+    }`;
+
+    return estaApilado ? (
+      <div key={`cell-${realRow}-${realCol}`} className={cellClassName} {...dropHandlers}>
+        <div className="relative z-[1] w-full h-full min-w-0 min-h-0 flex flex-col-reverse gap-[3px]">
+          {displayStack.map((p, i) => {
+            if (esGhostTarget && p.id === draggingPallet!.id) {
+              return (
+                <div key={`ghost-${p.id}`} className="relative flex-1 min-h-0 min-w-0 rounded-[4px] border-2 border-dashed border-amber-400 bg-amber-500/10 opacity-70 flex items-center justify-center overflow-hidden">
+                  <span className="absolute top-0.5 left-0.5 z-10 px-1 rounded-sm text-[10px] font-bold leading-tight bg-amber-400 text-black">N{p.posicion.nivel}</span>
+                  <img src={p.envase === 'Lata' ? '/lata.png' : '/barril.png'} alt="" className={`object-contain ${p.envase === 'Lata' ? 'w-[55%] h-[55%]' : 'w-[75%] h-[75%]'} opacity-50`} />
+                </div>
+              );
+            }
+            const estadoNivel = calcularEstadoFIFO(p);
+            const nivelSeleccionado = selectedPallet?.id === p.id;
+            const estaArrastrandose = draggingPallet?.id === p.id;
+            return (
+              <button
+                key={p.id}
+                onClick={() => handleNivelClick(p)}
+                draggable={modoReorganizar}
+                onDragStart={(e) => {
+                  e.dataTransfer.setData('text/plain', p.id);
+                  e.dataTransfer.effectAllowed = 'move';
+                  onPalletDragStart?.(p);
+                  const ghost = createDragImage(p);
+                  e.dataTransfer.setDragImage(ghost, 32, 36);
+                  requestAnimationFrame(() => ghost.remove());
+                }}
+                onDragEnd={() => onCellDragLeave?.()}
+                className={`relative flex-1 min-h-0 min-w-0 rounded-[4px] border flex items-center justify-center overflow-hidden transition-all hover:scale-[1.03] active:scale-95 ${
+                  nivelSeleccionado ? 'bg-black border-white ring-2 ring-white ring-offset-1 ring-offset-[#1a1a1a]' : `${estiloColors[p.estilo]} ${i % 2 === 1 ? 'bg-white/[0.04]' : ''}`
+                } ${estaArrastrandose ? 'opacity-40' : ''}`}
+              >
+                <span className={`absolute top-0.5 left-0.5 z-10 px-1 rounded-sm text-[10px] font-bold leading-tight ${estiloDotColor[p.estilo]} text-black`}>N{p.posicion.nivel ?? i + 1}</span>
+                <img src={p.envase === 'Lata' ? '/lata.png' : '/barril.png'} alt={p.envase === 'Lata' ? 'Lata de cerveza' : 'Barril de cerveza'} className={`object-contain ${p.envase === 'Lata' ? 'w-[55%] h-[55%]' : 'w-[75%] h-[75%]'}`} />
+                {showFIFOIndicator && estadoNivel === 'critico' && <AlertTriangle size={alertasGrandes ? 12 : 10} className="absolute top-0.5 right-0.5 z-10 text-[#EF4444]" />}
+                {showFIFOIndicator && estadoNivel === 'preventivo' && <Clock size={alertasGrandes ? 12 : 10} className="absolute top-0.5 right-0.5 z-10 text-[#F97316]" />}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    ) : (
+      <button
+        key={`cell-${realRow}-${realCol}`}
+        onClick={handleClick}
+        draggable={modoReorganizar}
+        onDragStart={(e) => {
+          e.dataTransfer.setData('text/plain', palletTope.id);
+          e.dataTransfer.effectAllowed = 'move';
+          onPalletDragStart?.(palletTope);
+          const ghost = createDragImage(palletTope);
+          e.dataTransfer.setDragImage(ghost, 32, 36);
+          requestAnimationFrame(() => ghost.remove());
+        }}
+        onDragEnd={() => onCellDragLeave?.()}
+        className={`${cellClassName} ${draggingPallet?.id === palletTope.id ? 'opacity-40' : ''}`}
+        {...dropHandlers}
+      >
+        {showFIFOIndicator && estado !== 'activo' && (
+          <div className="absolute top-1 right-1 z-10">
+            {estado === 'critico' && <AlertTriangle size={alertasGrandes ? 14 : 10} className="text-[#EF4444]" />}
+            {estado === 'preventivo' && <Clock size={alertasGrandes ? 14 : 10} className="text-[#F97316]" />}
+          </div>
+        )}
+        <div className="relative z-[1] w-full h-full min-w-0 min-h-0 flex flex-col items-center justify-center">
+          <img src={palletTope.envase === 'Lata' ? '/lata.png' : '/barril.png'} alt={palletTope.envase === 'Lata' ? 'Lata de cerveza' : 'Barril de cerveza'}
+            className={`w-full h-full object-contain ${alertasGrandes ? (palletTope.envase === 'Lata' ? 'p-[12%]' : 'p-[4%]') : (palletTope.envase === 'Lata' ? 'p-[22%]' : 'p-[12%]')}`} />
+        </div>
+      </button>
+    );
+  };
 
   return (
     <div className="bg-[#1a1a1a] rounded-xl border border-[#2a2a2a] p-5">
@@ -97,247 +310,84 @@ export function CamaraGrid({
         </div>
       </div>
 
-      <div className="flex gap-2">
-        {showLabels && (
-          <div className="flex flex-col gap-2 pt-6">
-            {ROW_LABELS.map(label => (
-              <div key={label} className="flex items-center justify-center text-gray-500 text-xs font-medium" style={{ height: 'calc((100% - 32px) / 5)' }}>
-                {label}
-              </div>
-            ))}
-          </div>
-        )}
+      <div className="flex flex-col lg:flex-row gap-3 lg:gap-4 items-stretch">
 
-        <div className="flex-1 min-w-0">
-          {showLabels && (
-            <div className="grid mb-1" style={{ gridTemplateColumns: `repeat(${GRID_COLS}, 1fr)`, gap: '8px' }}>
-              {Array.from({ length: GRID_COLS }, (_, i) => (
-                <div key={i} className="text-center text-gray-500 text-xs font-medium">{i + 1}</div>
-              ))}
-            </div>
-          )}
+        {/* ═══ IZQUIERDA: Zona Latas + Zona Extra ═══ */}
+        <div className="flex flex-col gap-3 flex-1 min-w-0">
 
-          <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${GRID_COLS}, minmax(0, 1fr))` }}>
-            {Array.from({ length: GRID_ROWS * GRID_COLS }, (_, index) => {
-              const row = Math.floor(index / GRID_COLS);
-              const col = index % GRID_COLS;
-              const stack = getStackAt(row, col);
-              const isSuggested = suggestedPosition?.row === row && suggestedPosition?.col === col;
-              // En modo reorganizar: si ya hay un pallet en mano y la celda tiene espacio → es destino.
-              // Si no hay pallet en mano → se toma el pallet (suelto o apilado) para moverlo.
-              const palletEnMano = modoReorganizar && !!selectedPallet;
-              const destinoValido = palletEnMano ? esPosicionValida(row, col, selectedPallet!.envase) : true;
-              const hayEspacio = stack.length < MAX_NIVELES && (!palletEnMano || (puedeApilar(stack, selectedPallet!) && destinoValido));
-
-              // Drag & drop: el pallet arrastrado se previsualiza (fantasma ámbar) en la celda bajo el cursor,
-              // respetando la regla de apilado (Lata arriba del todo, máx. MAX_NIVELES).
-              const esGhostTarget = modoReorganizar && !!draggingPallet && !!dragPreviewDestino &&
-                dragPreviewDestino.row === row && dragPreviewDestino.col === col &&
-                !stack.some(p => p.id === draggingPallet!.id) && puedeApilar(stack, draggingPallet!) &&
-                esPosicionValida(row, col, draggingPallet!.envase);
-              const ghostNivel = esGhostTarget
-                ? Math.min(dragPreviewDestino!.nivel, stack.length + 1)
-                : 0;
-              const displayStack = esGhostTarget
-                ? [...stack, { ...draggingPallet!, posicion: { ...draggingPallet!.posicion, row, col, nivel: ghostNivel } }]
-                    .sort((a, b) => (a.posicion.nivel ?? 1) - (b.posicion.nivel ?? 1))
-                : stack;
-
-              // Nivel según la altura del puntero dentro de la celda: arriba = tope, abajo = base.
-              // Bandas iguales (mitad/tercio/cuarto de la celda por nivel).
-              const calcNivel = (e: React.DragEvent, stackLen: number) => {
-                const rect = e.currentTarget.getBoundingClientRect();
-                const frac = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
-                const nivelMax = Math.min(stackLen + 1, MAX_NIVELES);
-                if (draggingPallet?.envase === 'Lata') return nivelMax; // la Lata siempre en el tope
-                const zona = Math.min(Math.floor(frac * nivelMax), nivelMax - 1);
-                return nivelMax - zona;
-              };
-              const dropHandlers = modoReorganizar && onCellDrop ? {
-                onDragOver: (e: React.DragEvent) => { e.preventDefault(); onCellDragOver?.(row, col, calcNivel(e, stack.length)); },
-                onDragLeave: () => onCellDragLeave?.(),
-                onDrop: (e: React.DragEvent) => { e.preventDefault(); onCellDrop(row, col, calcNivel(e, stack.length)); onCellDragLeave?.(); },
-              } : {};
-
-              const isBloqueada = POSICIONES_BLOQUEADAS.some(p => p.row === row && p.col === col);
-
-              if (isBloqueada) {
-                return (
-                  <div key={`blocked-${row}-${col}`} className="aspect-square min-w-0 min-h-0 overflow-hidden rounded-lg flex items-center justify-center bg-[#0a0a0a] border border-[#1a1a1a]">
-                    <span className="text-[9px] text-gray-700 font-medium">{ROW_LABELS[row]}{col + 1}</span>
-                  </div>
-                );
-              }
-
-              if (stack.length === 0) {
-                const cellClass = `aspect-square min-w-0 min-h-0 overflow-hidden rounded-lg flex items-center justify-center transition-all ${
-                  isSuggested
-                    ? 'bg-amber-500/20 border-2 border-amber-400 animate-pulse'
-                    : esGhostTarget
-                    ? 'bg-amber-500/20 border-2 border-amber-400'
-                    : modoReorganizar
-                    ? 'bg-[#0f0f0f] border border-dashed border-amber-500/50 hover:bg-amber-500/15 cursor-pointer'
-                    : 'bg-[#0f0f0f] border border-dashed border-[#2a2a2a]'
-                }`;
-                const content = esGhostTarget ? (
-                  <img
-                    src={draggingPallet!.envase === 'Lata' ? '/lata.png' : '/barril.png'}
-                    alt=""
-                    className="w-full h-full object-contain p-[18%] opacity-40"
-                  />
-                ) : isSuggested ? (
-                  <span className="text-amber-400 text-[9px] font-bold">AQUÍ</span>
-                ) : (
-                  <span className={`text-[10px] ${modoReorganizar ? 'text-amber-500/70' : 'text-gray-700'}`}>{ROW_LABELS[row]}{col + 1}</span>
-                );
-                return modoReorganizar && onEmptyCellClick ? (
-                  <button key={`empty-${row}-${col}`} onClick={() => onEmptyCellClick(row, col)} className={cellClass} {...dropHandlers}>
-                    {content}
-                  </button>
-                ) : (
-                  <div key={`empty-${row}-${col}`} className={cellClass} {...dropHandlers}>
-                    {content}
-                  </div>
-                );
-              }
-
-              // Pallet visible de la celda: el del nivel más alto ocupado
-              const palletTope = displayStack[displayStack.length - 1];
-              const isSelected = !!selectedPallet && stack.some(p => p.id === selectedPallet.id);
-              const estado = peorEstado(stack);
-              const estaApilado = displayStack.length > 1;
-
-              const handleClick = () => {
-                if (modoReorganizar && onEmptyCellClick && palletEnMano && hayEspacio) {
-                  onEmptyCellClick(row, col);
-                  return;
-                }
-                onPalletClick(palletTope);
-              };
-
-              // Cada pallet de la pila es independiente: apretarlo abre el detalle de ESE lote.
-              const handleNivelClick = (p: Pallet) => {
-                if (modoReorganizar && onEmptyCellClick && palletEnMano && hayEspacio) {
-                  onEmptyCellClick(row, col);
-                  return;
-                }
-                onPalletClick(p);
-              };
-
-              const cellClassName = `relative aspect-square min-w-0 min-h-0 overflow-hidden border-2 rounded-lg ${estaApilado ? 'p-[3px]' : 'p-1.5'} flex flex-col items-center justify-center transition-all hover:scale-105 active:scale-95 ${
-                !estaApilado && isSelected
-                  ? `${estiloBgColor[palletTope.estilo]} border-white ring-2 ring-white ring-offset-1 ring-offset-[#1a1a1a] scale-105`
-                  : estaApilado
-                  ? `border-[#2a2a2a]`
-                  : estiloColors[palletTope.estilo]
-              } ${
-                modoReorganizar && hayEspacio ? 'outline outline-1 outline-offset-1 outline-amber-500/50' : ''
-              }`;
-
-              return estaApilado ? (
-                <div key={`cell-${row}-${col}`} className={cellClassName} {...dropHandlers}>
-                  {/* Celda con pallets apilados: cada nivel es su propia "mini-celda" con el borde
-                      de su estilo y de su estado FIFO (nivel 1/base abajo, más alto arriba).
-                      Cada nivel es un botón independiente: solo el pallet seleccionado muestra
-                      borde blanco, y el rótulo del nivel va en la esquina del propio pallet. */}
-                  <div className="relative z-[1] w-full h-full min-w-0 min-h-0 flex flex-col-reverse gap-[3px]">
-                    {displayStack.map((p, i) => {
-                      // Fantasma del pallet arrastrado: se muestra solo, sin clic.
-                      if (esGhostTarget && p.id === draggingPallet!.id) {
-                        return (
-                          <div key={`ghost-${p.id}`} className="relative flex-1 min-h-0 min-w-0 rounded-[4px] border-2 border-dashed border-amber-400 bg-amber-500/10 opacity-70 flex items-center justify-center overflow-hidden">
-                            <span className="absolute top-0.5 left-0.5 z-10 px-1 rounded-sm text-[10px] font-bold leading-tight bg-amber-400 text-black">
-                              N{p.posicion.nivel}
-                            </span>
-                            <img
-                              src={p.envase === 'Lata' ? '/lata.png' : '/barril.png'}
-                              alt=""
-                              className={`object-contain ${p.envase === 'Lata' ? 'w-[55%] h-[55%]' : 'w-[75%] h-[75%]'} opacity-50`}
-                            />
-                          </div>
-                        );
-                      }
-                      const estadoNivel = calcularEstadoFIFO(p);
-                      const nivelSeleccionado = selectedPallet?.id === p.id;
-                      const estaArrastrandose = draggingPallet?.id === p.id;
-                      return (
-                        <button
-                          key={p.id}
-                          onClick={() => handleNivelClick(p)}
-                          draggable={modoReorganizar}
-                          onDragStart={(e) => { e.dataTransfer.setData('text/plain', p.id); e.dataTransfer.effectAllowed = 'move'; onPalletDragStart?.(p); }}
-                          onDragEnd={() => onCellDragLeave?.()}
-                          className={`relative flex-1 min-h-0 min-w-0 rounded-[4px] border flex items-center justify-center overflow-hidden transition-all hover:scale-[1.03] active:scale-95 ${
-                            nivelSeleccionado
-                              ? 'border-white ring-2 ring-white ring-offset-1 ring-offset-[#1a1a1a]'
-                              : estiloColors[p.estilo]
-                          } ${estaArrastrandose ? 'opacity-40' : ''}`}
-                        >
-                          <span className={`absolute top-0.5 left-0.5 z-10 px-1 rounded-sm text-[10px] font-bold leading-tight ${estiloDotColor[p.estilo]} text-black`}>
-                            N{p.posicion.nivel ?? i + 1}
-                          </span>
-                          <img
-                            src={p.envase === 'Lata' ? '/lata.png' : '/barril.png'}
-                            alt={p.envase === 'Lata' ? 'Lata de cerveza' : 'Barril de cerveza'}
-                            className={`object-contain ${p.envase === 'Lata' ? 'w-[55%] h-[55%]' : 'w-[75%] h-[75%]'}`}
-                          />
-                          {showFIFOIndicator && estadoNivel === 'critico' && (
-                            <AlertTriangle size={alertasGrandes ? 14 : 10} className="absolute top-0.5 right-0.5 text-[#EF4444]" />
-                          )}
-                          {showFIFOIndicator && estadoNivel === 'preventivo' && (
-                            <Clock size={alertasGrandes ? 14 : 10} className="absolute top-0.5 right-0.5 text-[#F97316]" />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
+          {/* Zona Latas — 3×3, alto proporcional a 2 filas de barriles */}
+          <div className={`rounded-xl border p-3 flex-[2] min-h-0 flex flex-col ${zonaStyles.latas.border} ${zonaStyles.latas.cellBg}`}>
+            {showLabels && <p className="text-green-400/70 text-[10px] font-semibold mb-2 uppercase tracking-wider">Zona Latas</p>}
+            <div className="flex gap-2 flex-1 min-h-0">
+              {showLabels && (
+                <div className="flex flex-col gap-2">
+                  {['A', 'B', 'C'].map(label => (
+                    <div key={label} className="flex items-center justify-center text-gray-500 text-xs font-medium flex-1">{label}</div>
+                  ))}
                 </div>
-              ) : (
-                <button
-                  key={`cell-${row}-${col}`}
-                  onClick={handleClick}
-                  draggable={modoReorganizar}
-                  onDragStart={(e) => { e.dataTransfer.setData('text/plain', palletTope.id); e.dataTransfer.effectAllowed = 'move'; onPalletDragStart?.(palletTope); }}
-                  onDragEnd={() => onCellDragLeave?.()}
-                  className={`${cellClassName} ${draggingPallet?.id === palletTope.id ? 'opacity-40' : ''}`}
-                  {...dropHandlers}
-                >
-                  {showFIFOIndicator && estado === 'critico' && (
-                    <div className="absolute inset-0 rounded-lg bg-red-500/10 pointer-events-none" />
-                  )}
-                  {showFIFOIndicator && estado !== 'activo' && (
-                    <div className="absolute top-1 right-1 z-10">
-                      {estado === 'critico' && (
-                        <div className={`bg-[#2E1212] rounded-full ${alertasGrandes ? 'p-1' : 'p-1'}`}>
-                          <AlertTriangle size={alertasGrandes ? 18 : 14} className="text-[#EF4444]" />
-                        </div>
-                      )}
-                      {estado === 'preventivo' && (
-                        <div className={`bg-[#2E1E0A] rounded-full ${alertasGrandes ? 'p-1' : 'p-1'}`}>
-                          <Clock size={alertasGrandes ? 18 : 14} className="text-[#F97316]" />
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Celda con un solo pallet: ícono centrado, color de estilo en el borde de toda la celda. */}
-                  <div className="relative z-[1] w-full h-full min-w-0 min-h-0 flex flex-col items-center justify-center">
-                    <img
-                      src={palletTope.envase === 'Lata' ? '/lata.png' : '/barril.png'}
-                      alt={palletTope.envase === 'Lata' ? 'Lata de cerveza' : 'Barril de cerveza'}
-                      className={`w-full h-full object-contain ${alertasGrandes
-                        ? palletTope.envase === 'Lata' ? 'p-[12%]' : 'p-[4%]'
-                        : palletTope.envase === 'Lata' ? 'p-[22%]' : 'p-[12%]'
-                      }`}
-                    />
+              )}
+              <div className="flex-1 min-w-0">
+                {showLabels && (
+                  <div className="grid grid-cols-3 mb-1 gap-1">
+                    {[1, 2, 3].map(n => <div key={n} className="text-center text-gray-500 text-xs font-medium">{n}</div>)}
                   </div>
-                </button>
-              );
-            })}
+                )}
+                <div className="grid grid-cols-3 grid-rows-[repeat(3,1fr)] gap-2 flex-1 min-h-0" style={{ height: 'calc(100% - 20px)' }}>
+                  {[0, 1, 2].map(row => [0, 1, 2].map(col => renderCell(row, col)))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Zona Extra — 1×3, alto proporcional a 1 fila de barriles */}
+          <div className={`rounded-xl border p-3 flex-[1] min-h-0 flex flex-col ${zonaStyles.multiuso.border} ${zonaStyles.multiuso.cellBg}`}>
+            {showLabels && <p className="text-amber-400/70 text-[10px] font-semibold mb-2 uppercase tracking-wider">Zona Extra</p>}
+            <div className="flex gap-2 flex-1 min-h-0">
+              {showLabels && (
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-center text-gray-500 text-xs font-medium flex-1">D</div>
+                </div>
+              )}
+              <div className="flex-1 min-w-0">
+                {showLabels && (
+                  <div className="grid grid-cols-3 mb-1 gap-1">
+                    {[1, 2, 3].map(n => <div key={n} className="text-center text-gray-500 text-xs font-medium">{n}</div>)}
+                  </div>
+                )}
+                <div className="grid grid-cols-3 gap-2 flex-1 min-h-0" style={{ height: 'calc(100% - 20px)' }}>
+                  {[0, 1, 2].map(col => renderCell(3, col))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* ═══ DERECHA: Zona Barriles ═══ */}
+        <div className={`rounded-xl border p-3 flex-1 min-w-0 flex flex-col ${zonaStyles.barriles.border} ${zonaStyles.barriles.cellBg}`}>
+          {showLabels && <p className="text-blue-400/70 text-[10px] font-semibold mb-2 uppercase tracking-wider">Zona Barriles</p>}
+          <div className="flex gap-2 flex-1 min-h-0">
+            {showLabels && (
+              <div className="flex flex-col gap-2">
+                {['A', 'B', 'C'].map(label => (
+                  <div key={label} className="flex items-center justify-center text-gray-500 text-xs font-medium flex-1">{label}</div>
+                ))}
+              </div>
+            )}
+            <div className="flex-1 min-w-0">
+              {showLabels && (
+                <div className="grid grid-cols-3 mb-1 gap-1">
+                  {[1, 2, 3].map(n => <div key={n} className="text-center text-gray-500 text-xs font-medium">{n}</div>)}
+                </div>
+              )}
+              <div className="grid grid-cols-3 grid-rows-[repeat(3,1fr)] gap-2 flex-1 min-h-0" style={{ height: 'calc(100% - 20px)' }}>
+                {[0, 1, 2].map(row => [3, 4, 5].map(col => renderCell(row, col)))}
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
+      {/* Leyenda */}
       <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2">
         {[
           { estilo: 'Lager', color: 'border-blue-400 bg-blue-500/10' },
@@ -357,6 +407,22 @@ export function CamaraGrid({
         <div className="flex items-center gap-1.5">
           <Clock size={12} className="text-orange-400" />
           <span className="text-gray-400 text-xs">Preventivo</span>
+        </div>
+      </div>
+
+      {/* Leyenda de zonas */}
+      <div className="mt-3 pt-3 border-t border-[#2a2a2a] flex flex-wrap gap-x-5 gap-y-2">
+        <div className="flex items-center gap-1.5">
+          <div className="w-3.5 h-3.5 rounded-sm bg-blue-500/10 border border-blue-500/30" />
+          <span className="text-gray-400 text-xs">Barriles (A-C, col 4-6)</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <div className="w-3.5 h-3.5 rounded-sm bg-green-500/10 border border-green-500/30" />
+          <span className="text-gray-400 text-xs">Latas (A-C, col 1-3)</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <div className="w-3.5 h-3.5 rounded-sm bg-amber-500/10 border border-amber-500/30 border-dashed" />
+          <span className="text-gray-400 text-xs">Extra (D, col 1-3)</span>
         </div>
       </div>
     </div>

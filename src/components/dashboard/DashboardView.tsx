@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Package, AlertTriangle, Truck, ChevronRight, Plus } from 'lucide-react';
 import { KPICard } from './KPICard';
-import { TemperaturaIndicator } from './TemperaturaIndicator';
 import { CamaraGrid } from '@/components/camara/CamaraGrid';
 import { AlertasList } from '@/components/alertas/AlertasList';
 import { useApp } from '@/components/layout/AppProvider';
@@ -14,7 +13,7 @@ import { ALERTA_CRITICA_HORAS, CAMARA_CAPACIDAD } from '@/lib/constants';
 
 export function DashboardView() {
   const { isAllowed, currentRole } = useRequireRole(['JEFE_PLANTA']);
-  const { pallets, temperatura, selectedPallet, selectPallet, openNuevoIngreso } = useApp();
+  const { pallets, selectedPallet, selectPallet, openNuevoIngreso } = useApp();
 
   const capacidadPct = Math.round((pallets.filter(p => p.estado === 'En Cámara').length / CAMARA_CAPACIDAD) * 100);
   const alertasCriticas = pallets.filter(p => calcularHorasRestantes(p.fechaEnvasado, p.estilo) < ALERTA_CRITICA_HORAS).length;
@@ -46,11 +45,10 @@ export function DashboardView() {
           <p className="text-gray-400 text-sm">Control de stock en tiempo real</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <TemperaturaIndicator temp={temperatura} />
           {currentRole === 'JEFE_PLANTA' && (
             <button
               onClick={openNuevoIngreso}
-              className="flex-1 sm:flex-none px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2"
+              className="flex-1 sm:flex-none px-4 py-2.5 text-white rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2 btn-golden"
             >
               <Plus size={16} />
               Nuevo Ingreso
@@ -89,7 +87,6 @@ export function DashboardView() {
         <div className="lg:col-span-2 lg:self-start" ref={camaraColRef}>
           <CamaraGrid
             pallets={pallets}
-            temperatura={temperatura}
             onPalletClick={(p) => selectPallet(p, true)}
             selectedPallet={selectedPallet}
           />

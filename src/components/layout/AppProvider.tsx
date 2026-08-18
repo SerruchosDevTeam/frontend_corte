@@ -7,7 +7,6 @@ import { ActivityEntry, CreatePalletDTO, Pallet } from '@/lib/types';
 import { notify } from '@/lib/notifications';
 import { usePallets, PALLETS_KEY } from '@/hooks/usePallets';
 import { useActividad, ACTIVIDAD_KEY } from '@/hooks/useActividad';
-import { useTemperatura } from '@/hooks/useTemperatura';
 
 export type AppRole = 'JEFE_PLANTA' | 'PERSONAL_REPARTO';
 
@@ -18,7 +17,6 @@ interface AppContextValue {
   setRole: (role: AppRole) => void;
   pallets: Pallet[];
   actividad: ActivityEntry[];
-  temperatura: number;
   selectedPallet: Pallet | null;
   selectPallet: (pallet: Pallet | null, ocultarMover?: boolean) => void;
   /** El panel de detalle oculta "Mover a otra posición" (vista de solo consulta). */
@@ -49,7 +47,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const { mutate: globalMutate } = useSWRConfig();
   const { pallets, crear, actualizar, despachar } = usePallets();
   const { actividad } = useActividad();
-  const temperatura = useTemperatura();
 
   const [currentRole, setRole] = useState<AppRole>('JEFE_PLANTA');
 
@@ -131,7 +128,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setRole,
         pallets,
         actividad,
-        temperatura,
         selectedPallet,
         selectPallet,
         ocultarMoverPosicion,

@@ -32,7 +32,7 @@ const sugerirUbicacion = (estilo: string, envase: TipoEnvase, pallets: Pallet[])
   for (let row = 0; row < GRID_ROWS; row++) {
     for (let col = 0; col < GRID_COLS; col++) {
       if (!esPosicionValida(row, col, envase)) continue;
-      const stack = pallets.filter(p => p.posicion.row === row && p.posicion.col === col);
+      const stack = pallets.filter(p => p.estado === 'En Cámara' && p.posicion.row === row && p.posicion.col === col);
       if (!puedeApilar(stack, { envase })) continue;
       let score = 0;
       if (stack.length === 0) score += 20;
@@ -82,7 +82,7 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
   // Posición efectiva: la elegida manualmente tiene prioridad sobre la sugerida.
   const posicionFinal = posicionManual ?? sugerencia;
   const stackFinal = posicionFinal
-    ? pallets.filter(p => p.posicion.row === posicionFinal.row && p.posicion.col === posicionFinal.col)
+    ? pallets.filter(p => p.estado === 'En Cámara' && p.posicion.row === posicionFinal.row && p.posicion.col === posicionFinal.col)
     : [];
   // Nivel máximo disponible en la celda elegida (el tope actual + 1).
   // La Lata siempre nivel 1 (no se apila).
@@ -133,7 +133,7 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
 
   const handleSelectCelda = (row: number, col: number) => {
     if (!esPosicionValida(row, col, envase)) return;
-    const stack = pallets.filter(p => p.posicion.row === row && p.posicion.col === col);
+    const stack = pallets.filter(p => p.estado === 'En Cámara' && p.posicion.row === row && p.posicion.col === col);
     if (!puedeApilar(stack, { envase })) return;
     setPosicionManual({ row, col });
     setEligiendoUbicacion(false);
@@ -232,7 +232,7 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
                 </div>
                 <div className="space-y-3">
                   <div>
-                    <label className="text-gray-400 text-xs mb-1.5 block">Tipo de envase</label>
+                    <label className="text-gray-400 text-xs mb-3 block">Tipo de envase</label>
                     <div className="grid grid-cols-2 gap-3">
                       {(['Barril', 'Lata'] as const).map(t => (
                         <button
@@ -241,7 +241,7 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
                           onClick={() => setEnvase(t)}
                           className={`border-2 rounded-xl py-3 flex items-center justify-center gap-2 transition-all duration-200 ease-out ${
                             envase === t
-                              ? 'border-amber-400 bg-amber-500/15 ring-1 ring-amber-400 scale-[1.05] -translate-y-1 shadow-lg shadow-black/30'
+                              ? 'border-white border-2 bg-amber-500/15 ring-1 ring-amber-400 scale-[1.05] -translate-y-1 shadow-lg shadow-black/30'
                               : 'border-[#2a2a2a] bg-[#0f0f0f] hover:border-[#3a3a3a] hover:scale-[1.01]'
                           }`}
                         >
@@ -403,72 +403,89 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
                 {posicionFinal ? (
                   <div className="bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl p-4">
                     {eligiendoUbicacion && (
-                      <p className="text-amber-300 text-xs mb-3 text-center">Toca una celda libre o con espacio para apilar</p>
+                      <p className="text-amber-300 text-xs mb-3 text-center">Toca una celda libre para ubicar el pallet</p>
                     )}
-                    {/* Mini grid — cada celda muestra su torre (niveles apilados), como en la vista de cámara */}
+                    {/* Mini grid filtrado por zona según envase */}
                     <div className="flex justify-center mb-4">
-                      <div>
-                        <div className="flex gap-0.5 mb-0.5 pl-4">
-                          {Array.from({ length: GRID_COLS }, (_, c) => (
-                            <div key={c} className="w-8 text-center text-[9px] text-gray-600">{c + 1}</div>
-                          ))}
-                        </div>
-                        {Array.from({ length: GRID_ROWS }, (_, row) => (
-                          <div key={row} className="flex gap-0.5 mb-0.5">
-                            <div className="w-4 flex items-center justify-center text-[9px] text-gray-600">{ROW_LABELS[row]}</div>
-                            {Array.from({ length: GRID_COLS }, (_, col) => {
-                              const isBloqueada = POSICIONES_BLOQUEADAS.some(p => p.row === row && p.col === col);
-                              const zonaValida = esPosicionValida(row, col, envase);
-                              if (isBloqueada) {
-                                return <div key={col} className="w-8 h-8 rounded flex items-center justify-center bg-[#0a0a0a] border border-[#1a1a1a]" />;
-                              }
-                              const stack = pallets
-                                .filter(p => p.posicion.row === row && p.posicion.col === col)
-                                .sort((a, b) => (a.posicion.nivel ?? 1) - (b.posicion.nivel ?? 1));
-                              const isFinal = posicionFinal.row === row && posicionFinal.col === col;
-                              const isSugg = !!sugerencia && sugerencia.row === row && sugerencia.col === col;
-                              const seleccionable = eligiendoUbicacion && zonaValida && puedeApilar(stack, { envase });
-                              const cellClass = `w-8 h-8 rounded flex items-center justify-center overflow-hidden relative ${
-                                isFinal
-                                  ? 'bg-amber-500/30 border-2 border-amber-400'
-                                  : stack.length > 0
-                                  ? 'bg-[#0f0f0f] border border-white/10'
-                                  : seleccionable
-                                  ? 'bg-[#1a1a1a] border border-dashed border-amber-500/40 hover:bg-amber-500/15 cursor-pointer'
-                                  : !zonaValida
-                                  ? 'bg-[#0a0a0a] border border-dashed border-[#1a1a1a]'
-                                  : `bg-[#1a1a1a] border border-dashed border-[#2a2a2a] ${isSugg ? 'border-amber-500/30' : ''}`
-                              }`;
-                              // La celda elegida muestra cómo quedaría: la torre actual + el pallet nuevo
-                              // (fantasma ámbar) en el nivel elegido.
-                              const cellStackMax = Math.min(stack.length + 1, MAX_NIVELES);
-                              const cellNivelNuevo = isFinal ? nivelEfectivo : 0;
-                              const stackContent = stack.length > 0 || isFinal ? (
-                                <div className="absolute inset-0 flex flex-col-reverse gap-px p-0.5">
-                                  {Array.from({ length: cellStackMax }, (_, i) => {
-                                    const nivel = i + 1;
-                                    const ocupante = stack.find(p => (p.posicion.nivel ?? 1) === nivel);
-                                    if (ocupante) return <div key={nivel} className={`flex-1 min-h-0 rounded-[2px] ${miniEstiloColor[ocupante.estilo]}`} />;
-                                    if (nivel === cellNivelNuevo) return <div key={nivel} className="flex-1 min-h-0 rounded-[2px] border border-dashed border-amber-400 bg-amber-500/30" />;
-                                    return <div key={nivel} className="flex-1 min-h-0 rounded-[2px] bg-black/30" />;
-                                  })}
-                                </div>
-                              ) : null;
-                              return seleccionable ? (
-                                <button key={col} type="button" onClick={() => handleSelectCelda(row, col)} className={cellClass}>
-                                  {stackContent}
-                                  {isFinal && <ArrowRight size={10} className="text-amber-300" />}
-                                </button>
-                              ) : (
-                                <div key={col} className={cellClass}>
-                                  {stackContent}
-                                  {isFinal && <ArrowRight size={10} className="text-amber-300" />}
-                                </div>
-                              );
-                            })}
+                      <div className={`rounded-xl border p-3 ${
+                        envase === 'Lata'
+                          ? 'bg-green-500/5 border-green-500/20'
+                          : 'bg-blue-500/5 border-blue-500/20'
+                      }`}>
+                        <p className={`text-[10px] font-semibold mb-2 uppercase tracking-wider ${
+                          envase === 'Lata' ? 'text-green-400/70' : 'text-blue-400/70'
+                        }`}>
+                          {envase === 'Lata' ? 'Zona Latas' : 'Zona Barriles'}
+                        </p>
+                        <div className="flex gap-2">
+                          <div className="flex flex-col gap-2">
+                            {['A', 'B', 'C'].map(label => (
+                              <div key={label} className="flex items-center justify-center text-gray-500 text-xs font-medium w-4 h-8">{label}</div>
+                            ))}
                           </div>
-                        ))}
-                        <div className="mt-2 flex gap-3 text-[9px] text-gray-600 pl-4">
+                          <div>
+                            <div className="grid grid-cols-3 mb-1 gap-1">
+                              {(envase === 'Lata' ? [1, 2, 3] : [4, 5, 6]).map(n => (
+                                <div key={n} className="w-8 text-center text-[9px] text-gray-600">{n}</div>
+                              ))}
+                            </div>
+                            <div className="grid grid-cols-3 gap-2">
+                              {[0, 1, 2].map(row => {
+                                const cols = envase === 'Lata' ? [0, 1, 2] : [3, 4, 5];
+                                return cols.map(col => {
+                                  const stack = pallets
+                                    .filter(p => p.estado === 'En Cámara' && p.posicion.row === row && p.posicion.col === col)
+                                    .sort((a, b) => (a.posicion.nivel ?? 1) - (b.posicion.nivel ?? 1));
+                                  const isFinal = posicionFinal.row === row && posicionFinal.col === col;
+                                  const isSugg = !!sugerencia && sugerencia.row === row && sugerencia.col === col;
+                                  const seleccionable = eligiendoUbicacion && puedeApilar(stack, { envase });
+                                  const cellClass = `w-9 h-9 rounded flex items-center justify-center overflow-hidden relative transition-all ${
+                                    isFinal
+                                      ? 'bg-amber-500/40 border-2 border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.5)] animate-pulse z-10'
+                                      : stack.length > 0
+                                      ? 'bg-[#0f0f0f] border border-white/10'
+                                      : seleccionable
+                                      ? 'bg-[#1a1a1a] border border-dashed border-amber-500/40 hover:bg-amber-500/15 cursor-pointer'
+                                      : `bg-[#1a1a1a] border border-dashed border-[#2a2a2a] ${isSugg ? 'border-amber-500/30' : ''}`
+                                  }`;
+                                  const cellStackMax = envase === 'Lata' ? 1 : Math.min(stack.length + 1, MAX_NIVELES);
+                                  const cellNivelNuevo = isFinal && envase !== 'Lata' ? nivelEfectivo : 0;
+                                  const stackContent = stack.length > 0 || isFinal ? (
+                                    <div className="absolute inset-0 flex flex-col-reverse gap-px p-0.5">
+                                      {Array.from({ length: cellStackMax }, (_, i) => {
+                                        const nivel = i + 1;
+                                        const ocupante = stack.find(p => (p.posicion.nivel ?? 1) === nivel);
+                                        if (ocupante) return <div key={nivel} className={`flex-1 min-h-0 rounded-[2px] ${miniEstiloColor[ocupante.estilo]}`} />;
+                                        if (nivel === cellNivelNuevo) return <div key={nivel} className="flex-1 min-h-0 rounded-[2px] border border-dashed border-amber-400 bg-amber-500/30" />;
+                                        return <div key={nivel} className="flex-1 min-h-0 rounded-[2px] bg-black/30" />;
+                                      })}
+                                    </div>
+                                  ) : null;
+                                  return seleccionable ? (
+                                    <button key={`${row}-${col}`} type="button" onClick={() => handleSelectCelda(row, col)} className={cellClass}>
+                                      {stackContent}
+                                      {isFinal && (
+                                        <div className="absolute inset-0 flex items-center justify-center z-20">
+                                          <span className="text-[7px] font-black text-amber-300 drop-shadow-[0_0_4px_rgba(251,191,36,0.8)]">AQUÍ</span>
+                                        </div>
+                                      )}
+                                    </button>
+                                  ) : (
+                                    <div key={`${row}-${col}`} className={cellClass}>
+                                      {stackContent}
+                                      {isFinal && (
+                                        <div className="absolute inset-0 flex items-center justify-center z-20">
+                                          <span className="text-[7px] font-black text-amber-300 drop-shadow-[0_0_4px_rgba(251,191,36,0.8)]">AQUÍ</span>
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                });
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="mt-2 flex gap-3 text-[9px] text-gray-600">
                           <div className="flex items-center gap-1"><div className="w-3 h-3 bg-amber-500/30 border border-amber-400 rounded-sm" />{posicionManual ? 'Elegido' : 'Sugerido'}</div>
                           <div className="flex items-center gap-1"><div className="w-3 h-3 bg-[#0f0f0f] border border-white/10 rounded-sm" />Ocupado</div>
                           <div className="flex items-center gap-1"><div className="w-3 h-3 bg-[#1a1a1a] border border-dashed border-amber-500/40 rounded-sm" />Con espacio</div>
@@ -476,7 +493,8 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
                       </div>
                     </div>
 
-                    {/* Nivel de apilado — el operario elige el nivel (por defecto el tope de la torre) */}
+                                        {/* Nivel de apilado — el operario elige el nivel (por defecto el tope de la torre) */}
+                    {envase !== 'Lata' && (
                     <div className="mb-4">
                       <p className="text-gray-400 text-xs mb-1.5">
                         Nivel de apilado{stackFinal.length > 0 && (
@@ -499,10 +517,8 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
                           </button>
                         ))}
                       </div>
-                      {envase === 'Lata' && (
-                        <p className="text-gray-500 text-xs mt-1.5">La Lata no se apila, siempre va en nivel 1.</p>
-                      )}
                     </div>
+                    )}
 
                     {/* Detalle de la posición */}
                     <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg px-4 py-3 mb-3">

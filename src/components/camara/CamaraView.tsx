@@ -4,15 +4,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Move, X } from 'lucide-react';
 import { CamaraGrid } from './CamaraGrid';
-import { TemperaturaIndicator } from '@/components/dashboard/TemperaturaIndicator';
 import { useApp } from '@/components/layout/AppProvider';
 import { Pallet } from '@/lib/types';
-import { puedeApilar, aplicarMovimiento } from '@/lib/apilado';
+import { puedeApilar, aplicarMovimiento, esPosicionValida } from '@/lib/apilado';
 import { MAX_NIVELES } from '@/lib/constants';
 
 export function CamaraView() {
   const router = useRouter();
-  const { pallets, temperatura, selectedPallet, selectPallet, openNuevoIngreso, actualizarPallet, currentRole } = useApp();
+  const { pallets, selectedPallet, selectPallet, openNuevoIngreso, actualizarPallet, currentRole } = useApp();
 
   // US-R9 — modo Reorganizar: arrastra (o toca-toca) el pallet a la celda destino.
   // Los movimientos quedan pendientes hasta confirmar al salir ("¿Desea guardar los cambios?").
@@ -86,6 +85,7 @@ export function CamaraView() {
   const applyDrop = (row: number, col: number, nivelSolicitado?: number) => {
     setPreviewDestino(null);
     if (!movingPallet) return;
+    if (!esPosicionValida(row, col, movingPallet.envase)) return;
     if (movingPallet.posicion.row === row && movingPallet.posicion.col === col) {
       setMovingPallet(null);
       return;
@@ -129,6 +129,12 @@ export function CamaraView() {
     return () => document.removeEventListener('click', onClickCapture, true);
   }, [modoReorganizar, moves.length, router]);
 
+  // Solo pallets "En Cámara" se muestran en el grid (los "En Camión" no ocupan posición visual).
+  const projectedEnCamara = useMemo(
+    () => projected.filter(p => p.estado === 'En Cámara'),
+    [projected]
+  );
+
   return (
     <div className="p-4 sm:p-8">
       <div className="flex flex-col gap-3 mb-6 sm:flex-row sm:items-start sm:justify-between sm:mb-7">
@@ -145,7 +151,6 @@ export function CamaraView() {
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <TemperaturaIndicator temp={temperatura} />
             {currentRole === 'JEFE_PLANTA' && (
               <button
                 onClick={toggleReorganizar}
@@ -161,7 +166,7 @@ export function CamaraView() {
           )}
           <button
             onClick={openNuevoIngreso}
-            className="flex-1 sm:flex-none px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2"
+            className="flex-1 sm:flex-none px-4 py-2.5 text-white rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2 btn-golden"
           >
             <Plus size={16} />
             Nuevo Ingreso
@@ -177,8 +182,7 @@ export function CamaraView() {
       )}
 
       <CamaraGrid
-        pallets={projected}
-        temperatura={temperatura}
+        pallets={projectedEnCamara}
         onPalletClick={handlePalletClick}
         selectedPallet={modoReorganizar ? movingPallet : selectedPallet}
         showLabels

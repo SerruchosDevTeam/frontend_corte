@@ -23,9 +23,6 @@ export const initialPallets: Pallet[] = [
   { id: '13', lote: 'S-2406-005', estilo: 'Stout', envase: 'Barril', fechaEnvasado: h(28),   posicion: { row: 2, col: 3 }, estado: 'En Cámara', cantidad: 32 },
   { id: '16', lote: 'L-2406-005', estilo: 'Lager', envase: 'Barril', fechaEnvasado: h(2),    posicion: { row: 2, col: 4 }, estado: 'En Cámara', cantidad: 48 },
   { id: '18', lote: 'I-2406-016', estilo: 'IPA',   envase: 'Barril', fechaEnvasado: h(5),    posicion: { row: 2, col: 5 }, estado: 'En Cámara', cantidad: 36 },
-  { id: '9b', lote: 'S-2406-010', estilo: 'Stout', envase: 'Barril', fechaEnvasado: h(30),   posicion: { row: 3, col: 3 }, estado: 'En Cámara', cantidad: 32 },
-  { id: '11b',lote: 'A-2406-014', estilo: 'Ámbar', envase: 'Barril', fechaEnvasado: h(20),   posicion: { row: 3, col: 4 }, estado: 'En Cámara', cantidad: 40 },
-  { id: '16b',lote: 'L-2406-010', estilo: 'Lager', envase: 'Barril', fechaEnvasado: h(8),    posicion: { row: 3, col: 5 }, estado: 'En Cámara', cantidad: 48 },
 
   // ── Latas (columnas 1-3, indices 0-2) — nivel 1, sin apilar ──
   { id: '4',  lote: 'I-2406-013', estilo: 'IPA',   envase: 'Lata',   fechaEnvasado: h(13),   posicion: { row: 0, col: 0, nivel: 1 }, estado: 'En Cámara', cantidad: 36 },

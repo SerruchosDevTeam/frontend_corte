@@ -1,4 +1,4 @@
-import { MAX_NIVELES, LATAS_COL_MIN, LATAS_COL_MAX, BARRILES_COL_MIN, BARRILES_COL_MAX, POSICIONES_BLOQUEADAS } from './constants';
+import { MAX_NIVELES, LATAS_COL_MIN, LATAS_COL_MAX, LATAS_ROW_MAX, BARRILES_COL_MIN, BARRILES_COL_MAX, MULTI_USO_ROW, MULTI_USO_COL_MIN, MULTI_USO_COL_MAX, POSICIONES_BLOQUEADAS } from './constants';
 import { Pallet, Posicion, TipoEnvase } from './types';
 
 // Regla de apilado de la cámara:
@@ -9,19 +9,30 @@ export const puedeApilar = (
   stack: Pallet[],
   nuevo: Pick<Pallet, 'envase'>
 ): boolean => {
-  if (nuevo.envase === 'Lata') return false;
+  if (nuevo.envase === 'Lata' && stack.length > 0) return false;
   if (stack.length >= MAX_NIVELES) return false;
   return !stack.some(p => p.envase === 'Lata');
 };
 
 // Valida si una posición es válida para un tipo de envase:
-// - Posición no bloqueada (D1).
-// - Lata solo en columnas 1-3 (índices 0-2).
-// - Barril solo en columnas 4-6 (índices 3-5).
+// - Posición no bloqueada (D4, D5, D6).
+// - Zona multi-uso (D1-D3): acepta ambos envases.
+// - Lata solo en columnas 1-3, filas A-C.
+// - Barril solo en columnas 4-6, filas A-C.
 export const esPosicionValida = (row: number, col: number, envase: TipoEnvase): boolean => {
   if (POSICIONES_BLOQUEADAS.some(p => p.row === row && p.col === col)) return false;
-  if (envase === 'Lata') return col >= LATAS_COL_MIN && col <= LATAS_COL_MAX;
-  return col >= BARRILES_COL_MIN && col <= BARRILES_COL_MAX;
+
+  // Zona multi-uso (D1-D3): acepta ambos envases
+  const esMultiUso = row === MULTI_USO_ROW && col >= MULTI_USO_COL_MIN && col <= MULTI_USO_COL_MAX;
+  if (esMultiUso) return true;
+
+  // Zona Latas: cols 0-2, filas A-C
+  if (envase === 'Lata') {
+    return col >= LATAS_COL_MIN && col <= LATAS_COL_MAX && row <= LATAS_ROW_MAX;
+  }
+
+  // Zona Barriles: cols 3-5, filas A-C
+  return col >= BARRILES_COL_MIN && col <= BARRILES_COL_MAX && row <= LATAS_ROW_MAX;
 };
 
 // Inserta un pallet en una celda en un nivel dado: los pallets en ese nivel o
