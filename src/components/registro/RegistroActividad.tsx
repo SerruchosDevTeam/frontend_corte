@@ -68,7 +68,7 @@ export function RegistroActividad() {
       <div className="px-4 sm:px-8 pt-5 sm:pt-8 pb-4 border-b border-[#2a2a2a] flex-shrink-0">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
           <div>
-            <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1 capitalize">
+            <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>
               Ingreso y Despacho — {fechaLabel}
             </h2>
             <p className="text-gray-400 text-sm">Movimientos del día en cámara de frío</p>

@@ -74,9 +74,9 @@ export function AlertasList({ pallets, onPalletClick, maxHeight }: AlertasListPr
           <button
             key={pallet.id}
             onClick={() => onPalletClick(pallet)}
-            className={`w-full border rounded-lg p-3.5 transition-all hover:scale-[1.02] ${getStatusColor(pallet.tiempoRestante.status)}`}
+            className={`w-full border rounded-lg p-2.5 transition-all hover:scale-[1.02] ${getStatusColor(pallet.tiempoRestante.status)}`}
           >
-            <div className="flex items-center justify-between gap-2 mb-2.5">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 {getStatusIcon(pallet.tiempoRestante.status)}
                 <span className="text-white font-semibold text-sm truncate">{pallet.lote}</span>
@@ -87,18 +87,6 @@ export function AlertasList({ pallets, onPalletClick, maxHeight }: AlertasListPr
               }`}>
                 {pallet.tiempoRestante.status === 'critico' ? 'CRÍTICO' : 'PREVENTIVO'}
               </span>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 text-xs">
-              <div className="text-gray-400">
-                Envasado:<br /><span className="text-white">{new Date(pallet.fechaEnvasado).toLocaleDateString('es-ES')}</span>
-              </div>
-              <div className="text-gray-400">
-                Tiempo restante:<br /><span className="text-white font-semibold">{pallet.tiempoRestante.horas}h</span>
-              </div>
-              <div className="text-gray-400">
-                Estado:<br /><span className="text-white">{pallet.estado}</span>
-              </div>
             </div>
           </button>
         ))}

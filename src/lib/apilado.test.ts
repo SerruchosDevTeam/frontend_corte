@@ -40,17 +40,17 @@ assert.equal(esPosicionValida(3, 0, 'Barril'), false);
 // Insertar en nivel 1 de torre ocupada → los demás suben
 const insertado = insertarEnCelda(torreBarriles, 0, 0, 1);
 insertado.push(p('nuevo', 'Barril', 1));
-assert.deepEqual(insertado.map(x => x.posicion.nivel).sort((a, b) => a - b), [1, 2, 3, 4]);
+assert.deepEqual(insertado.map(x => x.posicion.nivel ?? 1).sort((a, b) => a - b), [1, 2, 3, 4]);
 
 // Sacar el pallet de nivel 1 → el resto baja (n2→1, n3→2)
 const movido = aplicarMovimiento(torreBarriles, 'b1', { row: 1, col: 1, nivel: 1 });
 const queda = movido.filter(x => x.posicion.row === 0 && x.posicion.col === 0);
-assert.deepEqual(queda.map(x => [x.id, x.posicion.nivel]).sort((a, b) => (a[1] ?? 0) - (b[1] ?? 0)), [['b2', 1], ['b3', 2]]);
+assert.deepEqual(queda.map(x => [x.id, x.posicion.nivel]).sort((a: (string | number | undefined)[], b: (string | number | undefined)[]) => ((a[1] as number) ?? 0) - ((b[1] as number) ?? 0)), [['b2', 1], ['b3', 2]]);
 assert.deepEqual(movido.find(x => x.id === 'b1')!.posicion, { row: 1, col: 1, nivel: 1 });
 
 // Compactar una celda con huecos y niveles duplicados → renumeración 1..n
 const sucia = [p('a', 'Barril', 1), p('b', 'Barril', 1), p('c', 'Barril', 3)];
 const compacta = compactarCelda(sucia, 0, 0);
-assert.deepEqual(compacta.map(x => [x.id, x.posicion.nivel]).sort((a, b) => (a[1] ?? 0) - (b[1] ?? 0)), [['a', 1], ['b', 2], ['c', 3]]);
+assert.deepEqual(compacta.map(x => [x.id, x.posicion.nivel]).sort((a: (string | number | undefined)[], b: (string | number | undefined)[]) => ((a[1] as number) ?? 0) - ((b[1] as number) ?? 0)), [['a', 1], ['b', 2], ['c', 3]]);
 
 console.log('apilado OK');

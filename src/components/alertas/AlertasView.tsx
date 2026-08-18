@@ -114,7 +114,7 @@ export function AlertasView() {
       <div className="px-4 sm:px-8 pt-5 sm:pt-8 pb-4 border-b border-[#2a2a2a] flex-shrink-0">
         <div className="flex flex-col gap-3 mb-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1">Alertas FIFO</h2>
+            <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>Alertas FIFO</h2>
             <p className="text-gray-400 text-sm">Prioridad de salida por criticidad y tolerancia</p>
           </div>
         </div>

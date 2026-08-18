@@ -22,7 +22,7 @@ export const MAX_NIVELES = 4;
 /** Cámara: grid 4×6 posiciones, con hasta MAX_NIVELES pallets apilados por posición. */
 export const GRID_ROWS = 4;
 export const GRID_COLS = 6;
-export const CAMARA_CAPACIDAD = 44;
+export const CAMARA_CAPACIDAD = 45;
 export const ROW_LABELS = ['A', 'B', 'C', 'D'];
 
 // ─── Zonas por tipo de envase ────────────────────────────────────────────────
@@ -47,6 +47,26 @@ export const POSICIONES_BLOQUEADAS: Posicion[] = [
   { row: 3, col: 4 }, // D5
   { row: 3, col: 5 }, // D6
 ];
+
+/** Posiciones que solo admiten latas (D2). */
+export const POSICION_SOLO_LATAS: Posicion[] = [
+  { row: 3, col: 1 }, // D2
+];
+
+/** Máximo de pallets apilables por posición (override de MAX_NIVELES). */
+export const MAX_NIVELES_POSICION: { pos: Posicion; max: number }[] = [
+  { pos: { row: 2, col: 3 }, max: 2 }, // C1
+  { pos: { row: 3, col: 2 }, max: 2 }, // D3
+];
+
+/** Etiquetas especiales para posiciones bloqueadas. */
+export const POSICION_LABELS: Record<string, string> = {
+  '3-0': 'Estante de Lupulos',
+};
+
+/** Devuelve el máximo de niveles para una posición dada. */
+export const maxNivelesPara = (row: number, col: number): number =>
+  MAX_NIVELES_POSICION.find(p => p.pos.row === row && p.pos.col === col)?.max ?? MAX_NIVELES;
 
 /** Temperatura de cámara: rango normal 1.0–4.0°C, alerta sobre 5.0°C. */
 export const TEMP_MIN = 1.0;

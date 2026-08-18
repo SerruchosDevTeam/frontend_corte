@@ -1,4 +1,4 @@
-import { MAX_NIVELES, LATAS_COL_MIN, LATAS_COL_MAX, LATAS_ROW_MAX, BARRILES_COL_MIN, BARRILES_COL_MAX, MULTI_USO_ROW, MULTI_USO_COL_MIN, MULTI_USO_COL_MAX, POSICIONES_BLOQUEADAS } from './constants';
+import { MAX_NIVELES, LATAS_COL_MIN, LATAS_COL_MAX, LATAS_ROW_MAX, BARRILES_COL_MIN, BARRILES_COL_MAX, MULTI_USO_ROW, MULTI_USO_COL_MIN, MULTI_USO_COL_MAX, POSICIONES_BLOQUEADAS, POSICION_SOLO_LATAS } from './constants';
 import { Pallet, Posicion, TipoEnvase } from './types';
 
 // Regla de apilado de la cámara:
@@ -24,7 +24,10 @@ export const esPosicionValida = (row: number, col: number, envase: TipoEnvase): 
 
   // Zona multi-uso (D1-D3): acepta ambos envases
   const esMultiUso = row === MULTI_USO_ROW && col >= MULTI_USO_COL_MIN && col <= MULTI_USO_COL_MAX;
-  if (esMultiUso) return true;
+  if (esMultiUso) {
+    if (POSICION_SOLO_LATAS.some(p => p.row === row && p.col === col) && envase !== 'Lata') return false;
+    return true;
+  }
 
   // Zona Latas: cols 0-2, filas A-C
   if (envase === 'Lata') {

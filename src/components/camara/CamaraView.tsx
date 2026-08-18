@@ -139,7 +139,7 @@ export function CamaraView() {
     <div className="p-4 sm:p-8">
       <div className="flex flex-col gap-3 mb-6 sm:flex-row sm:items-start sm:justify-between sm:mb-7">
         <div>
-          <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1">Vista de Cámara</h2>
+          <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>Vista de Cámara</h2>
           <p className="text-gray-400 text-sm">
             {modoReorganizar
               ? movingPallet

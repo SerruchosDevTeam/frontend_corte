@@ -20,7 +20,7 @@ assert.deepEqual(niveles(), [1, 2, 3, 4]);
 // Sacar ese pallet de nivel 1 → el resto baja (2→1, 3→2, 4→3).
 mockStore.updatePallet(nuevo.id, { posicion: { row: 1, col: 4, nivel: 1 } });
 assert.deepEqual(niveles(), [1, 2, 3]);
-assert.deepEqual(stack().map(p => [p.id, p.posicion.nivel]).sort((a, b) => (a[1] ?? 0) - (b[1] ?? 0)), [
+assert.deepEqual(stack().map(p => [p.id, p.posicion.nivel]).sort((a: (string | number | undefined)[], b: (string | number | undefined)[]) => ((a[1] as number) ?? 0) - ((b[1] as number) ?? 0)), [
   ['2', 1], ['2b', 2], ['2c', 3],
 ]);
 

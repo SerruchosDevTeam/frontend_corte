@@ -12,7 +12,7 @@ export default function ConfigPage() {
   return (
     <div className="p-4 sm:p-8 max-w-2xl">
       <div className="mb-6">
-        <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1">Configuración</h2>
+        <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>Configuración</h2>
         <p className="text-gray-400 text-sm">Parámetros del sistema FIFO y la cámara de frío</p>
       </div>
       <div className="space-y-4">

@@ -3,7 +3,7 @@
 import { AlertTriangle, Clock } from 'lucide-react';
 import { FIFOStatus, Pallet } from '@/lib/types';
 import { calcularEstadoFIFO, estiloColors } from '@/lib/fifo';
-import { GRID_COLS, GRID_ROWS, ROW_LABELS, MAX_NIVELES, CAMARA_CAPACIDAD, LATAS_COL_MIN, LATAS_COL_MAX, LATAS_ROW_MAX, BARRILES_COL_MIN, BARRILES_COL_MAX, MULTI_USO_ROW, MULTI_USO_COL_MIN, MULTI_USO_COL_MAX, POSICIONES_BLOQUEADAS } from '@/lib/constants';
+import { GRID_COLS, GRID_ROWS, ROW_LABELS, MAX_NIVELES, CAMARA_CAPACIDAD, LATAS_COL_MIN, LATAS_COL_MAX, LATAS_ROW_MAX, BARRILES_COL_MIN, BARRILES_COL_MAX, MULTI_USO_ROW, MULTI_USO_COL_MIN, MULTI_USO_COL_MAX, POSICIONES_BLOQUEADAS, POSICION_LABELS, maxNivelesPara } from '@/lib/constants';
 import { puedeApilar, esPosicionValida } from '@/lib/apilado';
 
 const estiloBgColor: Record<Pallet['estilo'], string> = {
@@ -122,19 +122,24 @@ export function CamaraGrid({
     const isSuggested = suggestedPosition?.row === realRow && suggestedPosition?.col === realCol;
     const zona = getZona(realRow, realCol);
     const zStyles = zonaStyles[zona];
+    const zonaColLabel = zona === 'barriles' ? realCol - BARRILES_COL_MIN + 1
+      : zona === 'latas' ? realCol - LATAS_COL_MIN + 1
+      : realCol - MULTI_USO_COL_MIN + 1;
 
     const isBloqueada = POSICIONES_BLOQUEADAS.some(p => p.row === realRow && p.col === realCol);
     if (isBloqueada) {
+      const label = POSICION_LABELS[`${realRow}-${realCol}`] ?? `${ROW_LABELS[realRow]}${realCol + 1}`;
       return (
         <div key={`blocked-${realRow}-${realCol}`} className="min-w-0 min-h-0 overflow-hidden rounded-lg flex items-center justify-center bg-[#0a0a0a] border border-[#1a1a1a]">
-          <span className="text-[9px] text-gray-700 font-medium">{ROW_LABELS[realRow]}{realCol + 1}</span>
+          <span className="text-[9px] text-gray-700 font-medium text-center leading-tight px-1">{label}</span>
         </div>
       );
     }
 
+    const nivelMaxPosicion = maxNivelesPara(realRow, realCol);
     const palletEnMano = modoReorganizar && !!selectedPallet;
     const destinoValido = palletEnMano ? esPosicionValida(realRow, realCol, selectedPallet!.envase) : true;
-    const hayEspacio = stack.length < MAX_NIVELES && (!palletEnMano || (puedeApilar(stack, selectedPallet!) && destinoValido));
+    const hayEspacio = stack.length < nivelMaxPosicion && (!palletEnMano || (puedeApilar(stack, selectedPallet!) && destinoValido));
 
     const esGhostTarget = modoReorganizar && !!draggingPallet && !!dragPreviewDestino &&
       dragPreviewDestino.row === realRow && dragPreviewDestino.col === realCol &&
@@ -151,7 +156,7 @@ export function CamaraGrid({
     const calcNivel = (e: React.DragEvent, stackLen: number) => {
       const rect = e.currentTarget.getBoundingClientRect();
       const frac = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
-      const nivelMax = Math.min(stackLen + 1, MAX_NIVELES);
+      const nivelMax = Math.min(stackLen + 1, nivelMaxPosicion);
       if (draggingPallet?.envase === 'Lata') return nivelMax;
       const zonaNivel = Math.min(Math.floor(frac * nivelMax), nivelMax - 1);
       return nivelMax - zonaNivel;
@@ -178,7 +183,7 @@ export function CamaraGrid({
         <span className="text-amber-400 text-[9px] font-bold">AQUÍ</span>
       ) : (
         <div className="flex flex-col items-center justify-center gap-0.5">
-          <span className={`text-[10px] ${modoReorganizar ? 'text-amber-500/70' : 'text-gray-700'}`}>{ROW_LABELS[realRow]}{realCol + 1}</span>
+          <span className={`text-[10px] ${modoReorganizar ? 'text-amber-500/70' : 'text-gray-700'}`}>{ROW_LABELS[realRow]}{zonaColLabel}</span>
           {zona === 'barriles' && <img src="/barril.png" alt="" className="w-[50%] h-[50%] object-contain opacity-10" />}
           {zona === 'latas' && <img src="/lata.png" alt="" className="w-[40%] h-[40%] object-contain opacity-10" />}
         </div>
@@ -254,14 +259,15 @@ export function CamaraGrid({
                   requestAnimationFrame(() => ghost.remove());
                 }}
                 onDragEnd={() => onCellDragLeave?.()}
-                className={`relative flex-1 min-h-0 min-w-0 rounded-[4px] border flex items-center justify-center overflow-hidden transition-all hover:scale-[1.03] active:scale-95 ${
+                className={`relative flex-1 min-h-0 min-w-0 rounded-[4px] border flex flex-col items-center justify-center overflow-hidden transition-all hover:scale-[1.03] active:scale-95 ${
                   nivelSeleccionado ? 'bg-black border-white ring-2 ring-white ring-offset-1 ring-offset-[#1a1a1a]' : `${estiloColors[p.estilo]} ${i % 2 === 1 ? 'bg-white/[0.04]' : ''}`
                 } ${estaArrastrandose ? 'opacity-40' : ''}`}
               >
                 <span className={`absolute top-0.5 left-0.5 z-10 px-1 rounded-sm text-[10px] font-bold leading-tight ${estiloDotColor[p.estilo]} text-black`}>N{p.posicion.nivel ?? i + 1}</span>
-                <img src={p.envase === 'Lata' ? '/lata.png' : '/barril.png'} alt={p.envase === 'Lata' ? 'Lata de cerveza' : 'Barril de cerveza'} className={`object-contain ${p.envase === 'Lata' ? 'w-[55%] h-[55%]' : 'w-[75%] h-[75%]'}`} />
-                {showFIFOIndicator && estadoNivel === 'critico' && <AlertTriangle size={alertasGrandes ? 12 : 10} className="absolute top-0.5 right-0.5 z-10 text-[#EF4444]" />}
-                {showFIFOIndicator && estadoNivel === 'preventivo' && <Clock size={alertasGrandes ? 12 : 10} className="absolute top-0.5 right-0.5 z-10 text-[#F97316]" />}
+                <img src={p.envase === 'Lata' ? '/lata.png' : '/barril.png'} alt={p.envase === 'Lata' ? 'Lata de cerveza' : 'Barril de cerveza'} className={`${p.envase === 'Lata' ? 'w-[40%] h-[40%]' : 'w-[55%] h-[55%]'}`} />
+                <span className="text-[7px] text-gray-400 font-medium leading-none truncate max-w-full px-0.5">{p.lote}</span>
+                {showFIFOIndicator && estadoNivel === 'critico' && <AlertTriangle size={14} className="absolute top-0.5 right-0.5 z-10 text-[#EF4444]" />}
+                {showFIFOIndicator && estadoNivel === 'preventivo' && <Clock size={14} className="absolute top-0.5 right-0.5 z-10 text-[#F97316]" />}
               </button>
             );
           })}
@@ -286,13 +292,14 @@ export function CamaraGrid({
       >
         {showFIFOIndicator && estado !== 'activo' && (
           <div className="absolute top-1 right-1 z-10">
-            {estado === 'critico' && <AlertTriangle size={alertasGrandes ? 14 : 10} className="text-[#EF4444]" />}
-            {estado === 'preventivo' && <Clock size={alertasGrandes ? 14 : 10} className="text-[#F97316]" />}
+            {estado === 'critico' && <AlertTriangle size={alertasGrandes ? 16 : 14} className="text-[#EF4444]" />}
+            {estado === 'preventivo' && <Clock size={alertasGrandes ? 16 : 14} className="text-[#F97316]" />}
           </div>
         )}
-        <div className="relative z-[1] w-full h-full min-w-0 min-h-0 flex flex-col items-center justify-center">
+        <div className="relative z-[1] w-full h-full min-w-0 min-h-0 flex flex-col items-center justify-center gap-0.5">
           <img src={palletTope.envase === 'Lata' ? '/lata.png' : '/barril.png'} alt={palletTope.envase === 'Lata' ? 'Lata de cerveza' : 'Barril de cerveza'}
-            className={`w-full h-full object-contain ${alertasGrandes ? (palletTope.envase === 'Lata' ? 'p-[12%]' : 'p-[4%]') : (palletTope.envase === 'Lata' ? 'p-[22%]' : 'p-[12%]')}`} />
+            className={`${alertasGrandes ? (palletTope.envase === 'Lata' ? 'w-[55%] h-[55%]' : 'w-[65%] h-[65%]') : (palletTope.envase === 'Lata' ? 'w-[45%] h-[45%]' : 'w-[55%] h-[55%]')}`} />
+          <span className="text-[8px] text-gray-400 font-medium leading-none truncate max-w-full px-0.5">{palletTope.lote}</span>
         </div>
       </button>
     );

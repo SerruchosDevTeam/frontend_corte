@@ -41,7 +41,7 @@ export function DashboardView() {
       {/* Header — se apila en móvil */}
       <div className="flex flex-col gap-3 mb-6 sm:flex-row sm:items-start sm:justify-between sm:mb-7">
         <div>
-          <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1">Panel principal</h2>
+          <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>PANEL PRINCIPAL</h2>
           <p className="text-gray-400 text-sm">Control de stock en tiempo real</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -82,9 +82,9 @@ export function DashboardView() {
         />
       </div>
 
-      {/* Grid + Alertas — la cámara ocupa 2/3, los lotes a despachar 1/3 */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="lg:col-span-2 lg:self-start" ref={camaraColRef}>
+      {/* Grid + Alertas — la cámara ocupa 3/4, los lotes a despachar 1/4 */}
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-5">
+        <div className="lg:col-span-3 lg:self-start" ref={camaraColRef}>
           <CamaraGrid
             pallets={pallets}
             onPalletClick={(p) => selectPallet(p, true)}
