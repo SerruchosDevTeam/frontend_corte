@@ -19,16 +19,14 @@ export function DashboardView() {
   const alertasCriticas = pallets.filter(p => calcularHorasRestantes(p.fechaEnvasado, p.estilo) < ALERTA_CRITICA_HORAS).length;
   const stockTransito = pallets.filter(p => p.estado === 'En Camión').length;
 
-  // "Lotes Para Despachar" debe tener la misma altura que la columna de cámara:
-  // se mide esa columna (solo en desktop, donde van lado a lado) y se pasa como tope de altura.
   const camaraColRef = useRef<HTMLDivElement>(null);
-  const [camaraColHeight, setCamaraColHeight] = useState<number | null>(null);
+  const [camaraHeight, setCamaraHeight] = useState<number | null>(null);
   useEffect(() => {
     const el = camaraColRef.current;
     if (!el) return;
     const ro = new ResizeObserver(() => {
-      if (window.matchMedia('(min-width: 1024px)').matches) setCamaraColHeight(el.offsetHeight);
-      else setCamaraColHeight(null);
+      if (window.matchMedia('(min-width: 1024px)').matches) setCamaraHeight(el.offsetHeight);
+      else setCamaraHeight(null);
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -38,7 +36,7 @@ export function DashboardView() {
 
   return (
     <div className="p-4 sm:p-8">
-      {/* Header — se apila en móvil */}
+      {/* Header */}
       <div className="flex flex-col gap-3 mb-6 sm:flex-row sm:items-start sm:justify-between sm:mb-7">
         <div>
           <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>PANEL PRINCIPAL</h2>
@@ -57,7 +55,7 @@ export function DashboardView() {
         </div>
       </div>
 
-      {/* KPI Cards — 1 col móvil, 3 col desktop */}
+      {/* KPI Cards — fila completa */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
         <KPICard
           title="Capacidad de Cámara"
@@ -82,9 +80,9 @@ export function DashboardView() {
         />
       </div>
 
-      {/* Grid + Alertas — la cámara ocupa 3/4, los lotes a despachar 1/4 */}
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-5">
-        <div className="lg:col-span-3 lg:self-start" ref={camaraColRef}>
+      {/* Cámara de Frío + Lotes Para Despachar — lado a lado */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+        <div className="lg:col-span-2" ref={camaraColRef}>
           <CamaraGrid
             pallets={pallets}
             onPalletClick={(p) => selectPallet(p, true)}
@@ -98,7 +96,7 @@ export function DashboardView() {
             <ChevronRight size={14} />
           </Link>
         </div>
-        <AlertasList pallets={pallets} onPalletClick={(p) => selectPallet(p, true)} maxHeight={camaraColHeight ?? undefined} />
+        <AlertasList pallets={pallets} onPalletClick={(p) => selectPallet(p, true)} maxHeight={camaraHeight ?? undefined} />
       </div>
     </div>
   );

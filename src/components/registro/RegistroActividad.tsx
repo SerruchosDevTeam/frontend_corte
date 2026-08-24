@@ -21,15 +21,15 @@ const hoy = new Date().toISOString().slice(0, 10);
 
 // ponytail: mock data solo para UI, reemplazar con datos reales cuando exista backend
 const MOCK: MovimientoDia[] = [
-  { id: 1, tipo: 'Ingreso',    hora: '07:15', lote: 'L-2401', estilo: 'IPA',           cantidad: 48, usuario: 'C. Rojas' },
-  { id: 2, tipo: 'Ingreso',    hora: '08:02', lote: 'L-2402', estilo: 'Stout',         cantidad: 36, usuario: 'C. Rojas' },
-  { id: 3, tipo: 'Despacho',   hora: '09:30', lote: 'L-2395', estilo: 'Lager',         cantidad: 60, usuario: 'M. Soto' },
-  { id: 4, tipo: 'Movimiento', hora: '10:12', lote: 'L-2398', estilo: 'Pale Ale',      cantidad: 24, usuario: 'J. Pérez' },
-  { id: 5, tipo: 'Ingreso',    hora: '11:05', lote: 'L-2403', estilo: 'Weizen',        cantidad: 42, usuario: 'C. Rojas' },
-  { id: 6, tipo: 'Despacho',   hora: '13:40', lote: 'L-2396', estilo: 'IPA',           cantidad: 30, usuario: 'M. Soto' },
-  { id: 7, tipo: 'Movimiento', hora: '15:20', lote: 'L-2401', estilo: 'IPA',           cantidad: 12, usuario: 'J. Pérez' },
-  { id: 8, tipo: 'Despacho',   hora: '16:55', lote: 'L-2399', estilo: 'Porter',        cantidad: 54, usuario: 'M. Soto' },
-  { id: 9, tipo: 'Ingreso',    hora: '17:30', lote: 'L-2404', estilo: 'Amber Ale',     cantidad: 40, usuario: 'C. Rojas' },
+  { id: 1, tipo: 'Ingreso',    hora: '07:15', lote: '26-036', estilo: 'IPA',           cantidad: 48, usuario: 'C. Rojas' },
+  { id: 2, tipo: 'Ingreso',    hora: '08:02', lote: '26-037', estilo: 'Stout',         cantidad: 36, usuario: 'C. Rojas' },
+  { id: 3, tipo: 'Despacho',   hora: '09:30', lote: '26-033', estilo: 'Lager',         cantidad: 60, usuario: 'M. Soto' },
+  { id: 4, tipo: 'Movimiento', hora: '10:12', lote: '26-030', estilo: 'Pale Ale',      cantidad: 24, usuario: 'J. Pérez' },
+  { id: 5, tipo: 'Ingreso',    hora: '11:05', lote: '26-038', estilo: 'Weizen',        cantidad: 42, usuario: 'C. Rojas' },
+  { id: 6, tipo: 'Despacho',   hora: '13:40', lote: '26-032', estilo: 'IPA',           cantidad: 30, usuario: 'M. Soto' },
+  { id: 7, tipo: 'Movimiento', hora: '15:20', lote: '26-036', estilo: 'IPA',           cantidad: 12, usuario: 'J. Pérez' },
+  { id: 8, tipo: 'Despacho',   hora: '16:55', lote: '26-029', estilo: 'Porter',        cantidad: 54, usuario: 'M. Soto' },
+  { id: 9, tipo: 'Ingreso',    hora: '17:30', lote: '26-039', estilo: 'Amber Ale',     cantidad: 40, usuario: 'C. Rojas' },
 ];
 
 const tipoConfig: Record<Tipo, { icon: typeof PackagePlus; badge: string; text: string; dot: string }> = {

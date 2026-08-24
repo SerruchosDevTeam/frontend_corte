@@ -30,7 +30,7 @@ const sugerirUbicacion = (estilo: string, envase: TipoEnvase, pallets: Pallet[])
     for (let col = 0; col < GRID_COLS; col++) {
       if (!esPosicionValida(row, col, envase)) continue;
       const stack = pallets.filter(p => p.estado === 'En Cámara' && p.posicion.row === row && p.posicion.col === col);
-      if (!puedeApilar(stack, { envase })) continue;
+      if (!puedeApilar(stack, { envase }, row, col)) continue;
       let score = 0;
       if (stack.length === 0) score += 20;
       for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
@@ -51,8 +51,9 @@ const sugerirUbicacion = (estilo: string, envase: TipoEnvase, pallets: Pallet[])
 
 const generarLote = (prefix: string): string => {
   const now = new Date();
+  const yy = String(now.getFullYear()).slice(2);
   const seq = String(Math.floor(Math.random() * 900 + 100));
-  return `${prefix}-${String(now.getFullYear()).slice(2)}${String(now.getMonth() + 1).padStart(2, '0')}-${seq}`;
+  return `${yy}-${seq}`;
 };
 
 const FOTOS_MAX = 5;
@@ -134,7 +135,7 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
   const handleSelectCelda = (row: number, col: number) => {
     if (!envase || !esPosicionValida(row, col, envase)) return;
     const stack = pallets.filter(p => p.estado === 'En Cámara' && p.posicion.row === row && p.posicion.col === col);
-    if (!puedeApilar(stack, { envase })) return;
+    if (!puedeApilar(stack, { envase }, row, col)) return;
     setPosicionManual({ row, col });
     setEligiendoUbicacion(false);
     setNivelElegido(null);
@@ -153,10 +154,79 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
     onClose();
   };
 
-  // Grid de ubicación: para Lata muestra zona latas (A-C, cols 1-3) + zona extra (D, cols 1-3).
-  // Para Barril muestra zona barriles completa (A-C, cols 4-6).
-  const gridRows = envase === 'Lata' ? [0, 1, 2, 3] : [0, 1, 2];
-  const gridCols = envase === 'Lata' ? [0, 1, 2] : [3, 4, 5];
+  // Grid de ubicación: zona principal (A-C) + zona extra (a, cols 1-2).
+  // Lata: zona latas (cols 1-3) + zona extra.
+  // Barril: zona barriles (cols 4-6) + zona extra.
+  const mainGridCols = envase === 'Lata' ? [0, 1, 2] : [3, 4, 5];
+  const extraCols = [1, 2];
+
+  const renderCell = (row: number, col: number) => {
+    const isBloqueada = POSICIONES_BLOQUEADAS.some(p => p.row === row && p.col === col);
+    const stack = pallets
+      .filter(p => p.estado === 'En Cámara' && p.posicion.row === row && p.posicion.col === col)
+      .sort((a, b) => (a.posicion.nivel ?? 1) - (b.posicion.nivel ?? 1));
+    const isFinal = posicionFinal && posicionFinal.row === row && posicionFinal.col === col;
+    const isSugg = !!sugerencia && sugerencia.row === row && sugerencia.col === col;
+    const seleccionable = !isBloqueada && eligiendoUbicacion && envase && puedeApilar(stack, { envase }, row, col) && esPosicionValida(row, col, envase);
+
+    if (isBloqueada) {
+      return (
+        <div key={`${row}-${col}`} className="w-9 h-8 rounded flex items-center justify-center bg-[#0a0a0a] border border-[#1a1a1a]">
+          <span className="text-[7px] text-gray-700 font-medium text-center leading-tight">
+            {row === 3 && col === 0 ? 'Lúpulos' : `${ROW_LABELS[row]}${col + 1}`}
+          </span>
+        </div>
+      );
+    }
+
+    const cellClass = `w-9 h-9 rounded flex items-center justify-center overflow-hidden relative transition-all ${
+      isFinal
+        ? 'bg-amber-500/40 border-2 border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.5)] animate-pulse z-10'
+        : stack.length > 0
+        ? 'bg-[#0f0f0f] border border-white/10'
+        : seleccionable
+        ? 'bg-[#1a1a1a] border border-dashed border-amber-500/40 hover:bg-amber-500/15 cursor-pointer'
+        : `bg-[#1a1a1a] border border-dashed border-[#2a2a2a] ${isSugg ? 'border-amber-500/30' : ''}`
+    }`;
+
+    const cellStackMax = envase === 'Lata' ? 1 : Math.min(stack.length + 1, MAX_NIVELES);
+    const cellNivelNuevo = isFinal && envase !== 'Lata' ? nivelEfectivo : 0;
+    const stackContent = stack.length > 0 || isFinal ? (
+      <div className="absolute inset-0 flex flex-col-reverse gap-px p-0.5">
+        {Array.from({ length: cellStackMax }, (_, i) => {
+          const nivel = i + 1;
+          const ocupante = stack.find(p => (p.posicion.nivel ?? 1) === nivel);
+          if (ocupante) return <div key={nivel} className={`flex-1 min-h-0 rounded-[2px] ${miniEstiloColor[ocupante.estilo]}`} />;
+          if (nivel === cellNivelNuevo) return <div key={nivel} className="flex-1 min-h-0 rounded-[2px] border border-dashed border-amber-400 bg-amber-500/30" />;
+          return <div key={nivel} className="flex-1 min-h-0 rounded-[2px] bg-black/30" />;
+        })}
+      </div>
+    ) : null;
+
+    const cellContent = (
+      <>
+        {stackContent}
+        {isFinal && (
+          <div className="absolute inset-0 flex items-center justify-center z-20">
+            <span className="text-[7px] font-black text-amber-300 drop-shadow-[0_0_4px_rgba(251,191,36,0.8)]">AQUÍ</span>
+          </div>
+        )}
+      </>
+    );
+
+    if (seleccionable) {
+      return (
+        <button key={`${row}-${col}`} type="button" onClick={() => handleSelectCelda(row, col)} className={cellClass}>
+          {cellContent}
+        </button>
+      );
+    }
+    return (
+      <div key={`${row}-${col}`} className={cellClass}>
+        {cellContent}
+      </div>
+    );
+  };
 
   const renderUbicacionGrid = () => (
     <div className="flex justify-center mb-4">
@@ -168,93 +238,45 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
         <p className={`text-[10px] font-semibold mb-2 uppercase tracking-wider ${
           envase === 'Lata' ? 'text-green-400/70' : 'text-blue-400/70'
         }`}>
-          {envase === 'Lata' ? 'Zona Latas + Zona Extra' : 'Zona Barriles'}
+          {envase === 'Lata' ? 'Zona Latas + Zona Extra' : 'Zona Barriles + Zona Extra'}
         </p>
-        <div className="flex gap-2">
+
+        {/* Zona principal (A-C) */}
+        <div className="flex gap-2 mb-2">
           <div className="flex flex-col gap-2">
-            {gridRows.map(row => (
-              <div key={row} className="flex items-center justify-center text-gray-500 text-xs font-medium w-4 h-8">{ROW_LABELS[row]}</div>
+            {['A', 'B', 'C'].map(label => (
+              <div key={label} className="flex items-center justify-center text-gray-500 text-xs font-medium w-4 h-9">{label}</div>
             ))}
           </div>
           <div>
-            <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${gridCols.length}, 1fr)` }}>
-              {gridCols.map(n => (
-                <div key={n} className="w-8 text-center text-[9px] text-gray-600">{n + 1}</div>
+            <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${mainGridCols.length}, 1fr)` }}>
+              {mainGridCols.map(n => (
+                <div key={n} className="w-9 text-center text-[9px] text-gray-600">{n + 1}</div>
               ))}
             </div>
-            <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${gridCols.length}, 1fr)` }}>
-              {gridRows.map(row =>
-                gridCols.map(col => {
-                  const isBloqueada = POSICIONES_BLOQUEADAS.some(p => p.row === row && p.col === col);
-                  const stack = pallets
-                    .filter(p => p.estado === 'En Cámara' && p.posicion.row === row && p.posicion.col === col)
-                    .sort((a, b) => (a.posicion.nivel ?? 1) - (b.posicion.nivel ?? 1));
-                  const isFinal = posicionFinal && posicionFinal.row === row && posicionFinal.col === col;
-                  const isSugg = !!sugerencia && sugerencia.row === row && sugerencia.col === col;
-                  const seleccionable = !isBloqueada && eligiendoUbicacion && envase && puedeApilar(stack, { envase }) && esPosicionValida(row, col, envase);
-
-                  if (isBloqueada) {
-                    return (
-                      <div key={`${row}-${col}`} className="w-9 h-8 rounded flex items-center justify-center bg-[#0a0a0a] border border-[#1a1a1a]">
-                        <span className="text-[7px] text-gray-700 font-medium text-center leading-tight">
-                          {row === 3 && col === 0 ? 'Lúpulos' : `${ROW_LABELS[row]}${col + 1}`}
-                        </span>
-                      </div>
-                    );
-                  }
-
-                  const cellClass = `w-9 h-9 rounded flex items-center justify-center overflow-hidden relative transition-all ${
-                    isFinal
-                      ? 'bg-amber-500/40 border-2 border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.5)] animate-pulse z-10'
-                      : stack.length > 0
-                      ? 'bg-[#0f0f0f] border border-white/10'
-                      : seleccionable
-                      ? 'bg-[#1a1a1a] border border-dashed border-amber-500/40 hover:bg-amber-500/15 cursor-pointer'
-                      : `bg-[#1a1a1a] border border-dashed border-[#2a2a2a] ${isSugg ? 'border-amber-500/30' : ''}`
-                  }`;
-
-                  const cellStackMax = envase === 'Lata' ? 1 : Math.min(stack.length + 1, MAX_NIVELES);
-                  const cellNivelNuevo = isFinal && envase !== 'Lata' ? nivelEfectivo : 0;
-                  const stackContent = stack.length > 0 || isFinal ? (
-                    <div className="absolute inset-0 flex flex-col-reverse gap-px p-0.5">
-                      {Array.from({ length: cellStackMax }, (_, i) => {
-                        const nivel = i + 1;
-                        const ocupante = stack.find(p => (p.posicion.nivel ?? 1) === nivel);
-                        if (ocupante) return <div key={nivel} className={`flex-1 min-h-0 rounded-[2px] ${miniEstiloColor[ocupante.estilo]}`} />;
-                        if (nivel === cellNivelNuevo) return <div key={nivel} className="flex-1 min-h-0 rounded-[2px] border border-dashed border-amber-400 bg-amber-500/30" />;
-                        return <div key={nivel} className="flex-1 min-h-0 rounded-[2px] bg-black/30" />;
-                      })}
-                    </div>
-                  ) : null;
-
-                  const cellContent = (
-                    <>
-                      {stackContent}
-                      {isFinal && (
-                        <div className="absolute inset-0 flex items-center justify-center z-20">
-                          <span className="text-[7px] font-black text-amber-300 drop-shadow-[0_0_4px_rgba(251,191,36,0.8)]">AQUÍ</span>
-                        </div>
-                      )}
-                    </>
-                  );
-
-                  if (seleccionable) {
-                    return (
-                      <button key={`${row}-${col}`} type="button" onClick={() => handleSelectCelda(row, col)} className={cellClass}>
-                        {cellContent}
-                      </button>
-                    );
-                  }
-                  return (
-                    <div key={`${row}-${col}`} className={cellClass}>
-                      {cellContent}
-                    </div>
-                  );
-                })
-              )}
+            <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${mainGridCols.length}, 1fr)` }}>
+              {[0, 1, 2].map(row => mainGridCols.map(col => renderCell(row, col)))}
             </div>
           </div>
         </div>
+
+        {/* Zona extra (a, cols 1-2) */}
+        <div className="flex gap-2">
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-center text-amber-500/70 text-xs font-medium w-4 h-9">a</div>
+          </div>
+          <div>
+            <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${extraCols.length}, 1fr)` }}>
+              {extraCols.map(n => (
+                <div key={n} className="w-9 text-center text-[9px] text-gray-600">{n + 1}</div>
+              ))}
+            </div>
+            <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${extraCols.length}, 1fr)` }}>
+              {extraCols.map(col => renderCell(3, col))}
+            </div>
+          </div>
+        </div>
+
         <div className="mt-2 flex gap-3 text-[9px] text-gray-600">
           <div className="flex items-center gap-1"><div className="w-3 h-3 bg-amber-500/30 border border-amber-400 rounded-sm" />{posicionManual ? 'Elegido' : 'Sugerido'}</div>
           <div className="flex items-center gap-1"><div className="w-3 h-3 bg-[#0f0f0f] border border-white/10 rounded-sm" />Ocupado</div>
@@ -382,7 +404,7 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
                   <span className="text-white font-medium text-sm">¿Qué tipo de envase vas a ingresar?</span>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                  {(['Barril', 'Lata'] as const).map(t => (
+                  {(['Lata', 'Barril'] as const).map(t => (
                     <button
                       key={t}
                       type="button"

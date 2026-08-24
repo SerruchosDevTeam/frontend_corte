@@ -18,18 +18,18 @@ interface Ingreso {
 
 // ponytail: mock data solo para UI, reemplazar cuando exista backend
 const MOCK: Ingreso[] = [
-  { id: 1,  lote: 'L-2404', estilo: 'Ámbar',    fechaIngreso: '2026-08-05', cajas: 40, fifo: 'Óptimo',     posicion: 'A1' },
-  { id: 2,  lote: 'L-2403', estilo: 'IPA',      fechaIngreso: '2026-08-04', cajas: 42, fifo: 'Preventivo', posicion: 'A2' },
-  { id: 3,  lote: 'L-2402', estilo: 'Stout',    fechaIngreso: '2026-08-04', cajas: 36, fifo: 'Óptimo',     posicion: 'A3' },
-  { id: 4,  lote: 'L-2401', estilo: 'IPA',      fechaIngreso: '2026-08-03', cajas: 48, fifo: 'Crítico',    posicion: 'B1' },
-  { id: 5,  lote: 'L-2400', estilo: 'Lager',    fechaIngreso: '2026-08-03', cajas: 60, fifo: 'Preventivo', posicion: 'B2' },
-  { id: 6,  lote: 'L-2399', estilo: 'Porter',   fechaIngreso: '2026-08-02', cajas: 54, fifo: 'Óptimo',     posicion: 'B3' },
-  { id: 7,  lote: 'L-2398', estilo: 'Pale Ale', fechaIngreso: '2026-08-02', cajas: 24, fifo: 'Crítico',    posicion: 'C1' },
-  { id: 8,  lote: 'L-2397', estilo: 'Weizen',   fechaIngreso: '2026-08-01', cajas: 30, fifo: 'Óptimo',     posicion: 'C2' },
-  { id: 9,  lote: 'L-2396', estilo: 'IPA',      fechaIngreso: '2026-08-01', cajas: 30, fifo: 'Crítico',    posicion: 'C3' },
-  { id: 10, lote: 'L-2395', estilo: 'Lager',    fechaIngreso: '2026-07-31', cajas: 60, fifo: 'Preventivo', posicion: 'D1' },
-  { id: 11, lote: 'L-2394', estilo: 'Stout',    fechaIngreso: '2026-07-30', cajas: 44, fifo: 'Óptimo',     posicion: 'D2' },
-  { id: 12, lote: 'L-2393', estilo: 'Ámbar',    fechaIngreso: '2026-07-29', cajas: 38, fifo: 'Óptimo',     posicion: 'D3' },
+  { id: 1,  lote: '26-024', estilo: 'Ámbar',    fechaIngreso: '2026-08-05', cajas: 40, fifo: 'Óptimo',     posicion: 'A1' },
+  { id: 2,  lote: '26-025', estilo: 'IPA',      fechaIngreso: '2026-08-04', cajas: 42, fifo: 'Preventivo', posicion: 'A2' },
+  { id: 3,  lote: '26-026', estilo: 'Stout',    fechaIngreso: '2026-08-04', cajas: 36, fifo: 'Óptimo',     posicion: 'A3' },
+  { id: 4,  lote: '26-027', estilo: 'IPA',      fechaIngreso: '2026-08-03', cajas: 48, fifo: 'Crítico',    posicion: 'B1' },
+  { id: 5,  lote: '26-028', estilo: 'Lager',    fechaIngreso: '2026-08-03', cajas: 60, fifo: 'Preventivo', posicion: 'B2' },
+  { id: 6,  lote: '26-029', estilo: 'Porter',   fechaIngreso: '2026-08-02', cajas: 54, fifo: 'Óptimo',     posicion: 'B3' },
+  { id: 7,  lote: '26-030', estilo: 'Pale Ale', fechaIngreso: '2026-08-02', cajas: 24, fifo: 'Crítico',    posicion: 'C1' },
+  { id: 8,  lote: '26-031', estilo: 'Weizen',   fechaIngreso: '2026-08-01', cajas: 30, fifo: 'Óptimo',     posicion: 'C2' },
+  { id: 9,  lote: '26-032', estilo: 'IPA',      fechaIngreso: '2026-08-01', cajas: 30, fifo: 'Crítico',    posicion: 'C3' },
+  { id: 10, lote: '26-033', estilo: 'Lager',    fechaIngreso: '2026-07-31', cajas: 60, fifo: 'Preventivo', posicion: 'D1' },
+  { id: 11, lote: '26-034', estilo: 'Stout',    fechaIngreso: '2026-07-30', cajas: 44, fifo: 'Óptimo',     posicion: 'D2' },
+  { id: 12, lote: '26-035', estilo: 'Ámbar',    fechaIngreso: '2026-07-29', cajas: 38, fifo: 'Óptimo',     posicion: 'D3' },
 ];
 
 const ESTILO_COLORS: Record<string, string> = {

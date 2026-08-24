@@ -39,6 +39,9 @@ export const MULTI_USO_ROW = 3;
 export const MULTI_USO_COL_MIN = 0;
 export const MULTI_USO_COL_MAX = 2;
 
+/** Etiqueta de zona extra: empieza con 'A' (A2, A3). */
+export const EXTRA_ZONE_LABEL = 'A';
+
 /** Posiciones bloqueadas: D4, D5, D6 (no existen). */
 export const POSICIONES_BLOQUEADAS: Posicion[] = [
   { row: 3, col: 0 }, // D1 — Estante de Lúpulos
@@ -55,8 +58,9 @@ export const POSICION_SOLO_LATAS: Posicion[] = [
 
 /** Máximo de pallets apilables por posición (override de MAX_NIVELES). */
 export const MAX_NIVELES_POSICION: { pos: Posicion; max: number }[] = [
+  { pos: { row: 1, col: 3 }, max: 3 }, // B1
   { pos: { row: 2, col: 3 }, max: 2 }, // C1
-  { pos: { row: 3, col: 2 }, max: 2 }, // D3
+  { pos: { row: 3, col: 2 }, max: 2 }, // D3 (zona extra A3)
 ];
 
 /** Etiquetas especiales para posiciones bloqueadas. */

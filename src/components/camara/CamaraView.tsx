@@ -7,7 +7,7 @@ import { CamaraGrid } from './CamaraGrid';
 import { useApp } from '@/components/layout/AppProvider';
 import { Pallet } from '@/lib/types';
 import { puedeApilar, aplicarMovimiento, esPosicionValida } from '@/lib/apilado';
-import { MAX_NIVELES } from '@/lib/constants';
+import { maxNivelesPara } from '@/lib/constants';
 
 export function CamaraView() {
   const router = useRouter();
@@ -90,9 +90,9 @@ export function CamaraView() {
       setMovingPallet(null);
       return;
     }
-    const stack = projected.filter(p => p.posicion.row === row && p.posicion.col === col);
-    if (!puedeApilar(stack, movingPallet)) return;
-    const nivelMax = Math.min(stack.length + 1, MAX_NIVELES);
+    const stack = projected.filter(p => p.estado === 'En Cámara' && p.posicion.row === row && p.posicion.col === col);
+    if (!puedeApilar(stack, movingPallet, row, col)) return;
+    const nivelMax = Math.min(stack.length + 1, maxNivelesPara(row, col));
     const nivel = movingPallet.envase === 'Lata'
       ? nivelMax // la Lata siempre en el tope
       : Math.max(1, Math.min(nivelSolicitado ?? nivelMax, nivelMax));

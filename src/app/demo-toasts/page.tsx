@@ -5,10 +5,10 @@ import { notify } from '@/lib/notifications';
 // US-R14 — Demo del sistema de notificaciones (src/lib/notifications.ts).
 // Página de prueba manual: cada botón dispara un tipo de toast del dominio.
 const demos = [
-  { label: 'Ingreso registrado', onClick: () => notify.ingreso('L-2406-017'), style: 'bg-emerald-600 hover:bg-emerald-700' },
-  { label: 'Despacho registrado', onClick: () => notify.despacho('I-2406-012', 'Camión Norte'), style: 'bg-amber-600 hover:bg-amber-700' },
-  { label: 'Ubicación actualizada', onClick: () => notify.movimiento('A-2406-010', 'C3'), style: 'bg-blue-600 hover:bg-blue-700' },
-  { label: 'Nota registrada', onClick: () => notify.nota('S-2406-003'), style: 'bg-purple-600 hover:bg-purple-700' },
+  { label: 'Ingreso registrado', onClick: () => notify.ingreso('26-003'), style: 'bg-emerald-600 hover:bg-emerald-700' },
+  { label: 'Despacho registrado', onClick: () => notify.despacho('26-010', 'Camión Norte'), style: 'bg-amber-600 hover:bg-amber-700' },
+  { label: 'Ubicación actualizada', onClick: () => notify.movimiento('26-012', 'C3'), style: 'bg-blue-600 hover:bg-blue-700' },
+  { label: 'Nota registrada', onClick: () => notify.nota('26-017'), style: 'bg-purple-600 hover:bg-purple-700' },
   { label: 'Advertencia', onClick: () => notify.advertencia('Despacho fuera de orden FIFO', 'Hay lotes más antiguos del mismo estilo'), style: 'bg-orange-600 hover:bg-orange-700' },
   { label: 'Error', onClick: () => notify.error('No se pudo registrar el despacho'), style: 'bg-red-600 hover:bg-red-700' },
 ];

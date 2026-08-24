@@ -1,16 +1,19 @@
-import { MAX_NIVELES, LATAS_COL_MIN, LATAS_COL_MAX, LATAS_ROW_MAX, BARRILES_COL_MIN, BARRILES_COL_MAX, MULTI_USO_ROW, MULTI_USO_COL_MIN, MULTI_USO_COL_MAX, POSICIONES_BLOQUEADAS, POSICION_SOLO_LATAS } from './constants';
+import { MAX_NIVELES, LATAS_COL_MIN, LATAS_COL_MAX, LATAS_ROW_MAX, BARRILES_COL_MIN, BARRILES_COL_MAX, MULTI_USO_ROW, MULTI_USO_COL_MIN, MULTI_USO_COL_MAX, POSICIONES_BLOQUEADAS, POSICION_SOLO_LATAS, maxNivelesPara } from './constants';
 import { Pallet, Posicion, TipoEnvase } from './types';
 
 // Regla de apilado de la cámara:
-// - Máximo MAX_NIVELES pallets por torre.
+// - Máximo MAX_NIVELES pallets por torre (con overrides por posición).
 // - La Lata nunca se apila: solo puede estar en nivel 1, sin nada encima.
 // - Un pallet de Lata no puede ir encima de un Barril.
 export const puedeApilar = (
   stack: Pallet[],
-  nuevo: Pick<Pallet, 'envase'>
+  nuevo: Pick<Pallet, 'envase'>,
+  row?: number,
+  col?: number,
 ): boolean => {
+  const max = (row !== undefined && col !== undefined) ? maxNivelesPara(row, col) : MAX_NIVELES;
   if (nuevo.envase === 'Lata' && stack.length > 0) return false;
-  if (stack.length >= MAX_NIVELES) return false;
+  if (stack.length >= max) return false;
   return !stack.some(p => p.envase === 'Lata');
 };
 
