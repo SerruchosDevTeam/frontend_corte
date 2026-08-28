@@ -20,6 +20,13 @@ const estiloDotColor: Record<Pallet['estilo'], string> = {
   Stout: 'bg-purple-400',
 };
 
+const estiloRing: Record<Pallet['estilo'], string> = {
+  Lager: 'ring-blue-400',
+  IPA: 'ring-green-400',
+  Ámbar: 'ring-amber-400',
+  Stout: 'ring-purple-400',
+};
+
 type Zona = 'barriles' | 'latas' | 'multiuso';
 
 const getZona = (row: number, col: number): Zona => {
@@ -29,9 +36,9 @@ const getZona = (row: number, col: number): Zona => {
 };
 
 const zonaStyles: Record<Zona, { cellBg: string; border: string; label: string }> = {
-  barriles: { cellBg: 'bg-blue-500/[0.03]', border: 'border-blue-500/20', label: 'Zona Barriles' },
-  latas: { cellBg: 'bg-green-500/[0.03]', border: 'border-green-500/20', label: 'Zona Latas' },
-  multiuso: { cellBg: 'bg-amber-500/[0.03]', border: 'border-amber-500/20 border-dashed', label: 'Zona Extra' },
+  barriles: { cellBg: 'bg-blue-500/[0.03]', border: 'border-white/30 border-dashed', label: 'Zona Barriles' },
+  latas: { cellBg: 'bg-green-500/[0.03]', border: 'border-white/30 border-dashed', label: 'Zona Latas' },
+  multiuso: { cellBg: 'bg-amber-500/[0.03]', border: 'border-white/30 border-dashed', label: 'Zona Extra' },
 };
 
 const estiloRgb: Record<Pallet['estilo'], { bg: string; border: string }> = {
@@ -176,7 +183,7 @@ export function CamaraGrid({
           ? 'bg-amber-500/20 border-2 border-amber-400'
           : modoReorganizar
           ? 'border border-dashed border-amber-500/50 hover:bg-amber-500/15 cursor-pointer'
-          : `border ${zStyles.border}`
+          : 'border-2 border-white'
       }`;
       const content = esGhostTarget ? (
         <img draggable={false} src={draggingPallet!.envase === 'Lata' ? '/lata.png' : '/barril.png'} alt="" className="w-full h-full object-contain p-[18%] opacity-40" />
@@ -225,8 +232,8 @@ export function CamaraGrid({
       !estaApilado && isSelected
         ? 'bg-black border-white ring-2 ring-white ring-offset-1 ring-offset-[#1a1a1a] scale-105'
         : estaApilado
-        ? 'border-[#2a2a2a]'
-        : estiloColors[palletTope.estilo]
+        ? 'border-2 border-white'
+        : `border-2 border-white ring-2 ring-inset ${estiloRing[palletTope.estilo]} ${estiloBgColor[palletTope.estilo]}`
     } ${
       modoReorganizar && hayEspacio ? 'outline outline-1 outline-offset-1 outline-amber-500/50' : ''
     }`;
@@ -324,7 +331,7 @@ export function CamaraGrid({
         <div className="flex flex-col gap-3 flex-1 min-w-0">
 
           {/* Zona Latas — 3×3, alto proporcional a 2 filas de barriles */}
-          <div className={`rounded-xl border p-3 flex-[2] min-h-0 flex flex-col ${zonaStyles.latas.border} ${zonaStyles.latas.cellBg}`}>
+          <div className={`rounded-xl border-2 p-3 flex-[2] min-h-0 flex flex-col ${zonaStyles.latas.border} ${zonaStyles.latas.cellBg}`}>
             {showLabels && <p className="text-green-400/70 text-[10px] font-semibold mb-2 uppercase tracking-wider">Zona Latas</p>}
             <div className="flex gap-2 flex-1 min-h-0">
               {showLabels && (
@@ -348,7 +355,7 @@ export function CamaraGrid({
           </div>
 
           {/* Zona Extra — 1×3, alto proporcional a 1 fila de barriles */}
-          <div className={`rounded-xl border p-3 flex-[1] min-h-0 flex flex-col ${zonaStyles.multiuso.border} ${zonaStyles.multiuso.cellBg}`}>
+          <div className={`rounded-xl border-2 p-3 flex-[1] min-h-0 flex flex-col ${zonaStyles.multiuso.border} ${zonaStyles.multiuso.cellBg}`}>
             {showLabels && <p className="text-amber-400/70 text-[10px] font-semibold mb-2 uppercase tracking-wider">Zona Extra</p>}
             <div className="flex gap-2 flex-1 min-h-0">
               {showLabels && (
@@ -371,7 +378,7 @@ export function CamaraGrid({
         </div>
 
         {/* ═══ DERECHA: Zona Barriles ═══ */}
-        <div className={`rounded-xl border p-3 flex-1 min-w-0 flex flex-col ${zonaStyles.barriles.border} ${zonaStyles.barriles.cellBg}`}>
+        <div className={`rounded-xl border-2 p-3 flex-1 min-w-0 flex flex-col ${zonaStyles.barriles.border} ${zonaStyles.barriles.cellBg}`}>
           {showLabels && <p className="text-blue-400/70 text-[10px] font-semibold mb-2 uppercase tracking-wider">Zona Barriles</p>}
           <div className="flex gap-2 flex-1 min-h-0">
             {showLabels && (

@@ -85,7 +85,7 @@ export function DashboardView() {
         <div className="lg:col-span-2" ref={camaraColRef}>
           <CamaraGrid
             pallets={pallets}
-            onPalletClick={(p) => selectPallet(p, true)}
+            onPalletClick={(p) => selectPallet(p)}
             selectedPallet={selectedPallet}
           />
           <Link
@@ -96,7 +96,7 @@ export function DashboardView() {
             <ChevronRight size={14} />
           </Link>
         </div>
-        <AlertasList pallets={pallets} onPalletClick={(p) => selectPallet(p, true)} maxHeight={camaraHeight ?? undefined} />
+        <AlertasList pallets={pallets} onPalletClick={(p) => selectPallet(p)} maxHeight={camaraHeight ?? undefined} />
       </div>
     </div>
   );

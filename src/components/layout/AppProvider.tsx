@@ -18,9 +18,7 @@ interface AppContextValue {
   pallets: Pallet[];
   actividad: ActivityEntry[];
   selectedPallet: Pallet | null;
-  selectPallet: (pallet: Pallet | null, ocultarMover?: boolean) => void;
-  /** El panel de detalle oculta "Mover a otra posición" (vista de solo consulta). */
-  ocultarMoverPosicion: boolean;
+  selectPallet: (pallet: Pallet | null) => void;
   verEnCamara: (pallet: Pallet) => void;
   showNuevoIngreso: boolean;
   openNuevoIngreso: () => void;
@@ -51,7 +49,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [currentRole, setRole] = useState<AppRole>('JEFE_PLANTA');
 
   const [selectedPalletId, setSelectedPalletId] = useState<string | null>(null);
-  const [ocultarMoverPosicion, setOcultarMoverPosicion] = useState(false);
   const [showNuevoIngreso, setShowNuevoIngreso] = useState(false);
   const [palletDespachoId, setPalletDespachoId] = useState<string | null>(null);
 
@@ -64,9 +61,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     globalMutate(ACTIVIDAD_KEY);
   };
 
-  const selectPallet = (pallet: Pallet | null, ocultarMover = false) => {
+  const selectPallet = (pallet: Pallet | null) => {
     setSelectedPalletId(pallet?.id ?? null);
-    setOcultarMoverPosicion(!!pallet && ocultarMover);
   };
 
   const verEnCamara = (pallet: Pallet) => {
@@ -130,7 +126,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         actividad,
         selectedPallet,
         selectPallet,
-        ocultarMoverPosicion,
         verEnCamara,
         showNuevoIngreso,
         openNuevoIngreso: () => setShowNuevoIngreso(true),

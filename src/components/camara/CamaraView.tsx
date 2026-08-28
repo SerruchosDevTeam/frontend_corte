@@ -105,7 +105,7 @@ export function CamaraView() {
       setMovingPallet(pallet);
     } else {
       // El mover de posición se hace desde Reorganizar, no desde el detalle.
-      selectPallet(pallet, true);
+      selectPallet(pallet);
     }
   };
 
