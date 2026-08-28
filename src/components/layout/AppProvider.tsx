@@ -8,7 +8,7 @@ import { notify } from '@/lib/notifications';
 import { usePallets, PALLETS_KEY } from '@/hooks/usePallets';
 import { useActividad, ACTIVIDAD_KEY } from '@/hooks/useActividad';
 
-export type AppRole = 'JEFE_PLANTA' | 'PERSONAL_REPARTO';
+export type AppRole = 'JEFE_PLANTA' | 'PERSONAL_REPARTO' | 'OPERARIO' | 'ENCARGADO' | 'LOGIN';
 
 // Estado global mínimo compartido entre páginas (React Context liviano):
 // pallet seleccionado, modal de nuevo ingreso, form de despacho, y los datos del API vía SWR.

@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import type { ChangeEvent } from 'react';
 import { Home, LayoutGrid, AlertTriangle, ClipboardList, Boxes, FileText, Settings, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useApp, AppRole } from './AppProvider';
 
@@ -17,21 +18,46 @@ type MenuItem = {
   roles: AppRole[];
 };
 
+const REPARTO: AppRole[] = ['PERSONAL_REPARTO', 'OPERARIO', 'ENCARGADO'];
+
 const menuItems: MenuItem[] = [
   { href: '/dashboard', icon: Home, label: 'Panel principal', roles: ['JEFE_PLANTA'] },
-  { href: '/camara', icon: LayoutGrid, label: 'Vista de Cámara', roles: ['JEFE_PLANTA', 'PERSONAL_REPARTO'] },
-  { href: '/alertas', icon: AlertTriangle, label: 'Alertas FIFO', roles: ['JEFE_PLANTA', 'PERSONAL_REPARTO'] },
+  { href: '/camara', icon: LayoutGrid, label: 'Vista de Cámara', roles: ['JEFE_PLANTA', ...REPARTO] },
+  { href: '/alertas', icon: AlertTriangle, label: 'Alertas FIFO', roles: ['JEFE_PLANTA', ...REPARTO] },
   { href: '/ingresos', icon: ClipboardList, label: 'Lista de Ingresos', roles: ['JEFE_PLANTA'] },
-  { href: '/inventario', icon: Boxes, label: 'Inventario', roles: ['JEFE_PLANTA', 'PERSONAL_REPARTO'] },
+  { href: '/inventario', icon: Boxes, label: 'Inventario', roles: ['JEFE_PLANTA', ...REPARTO] },
   { href: '/registro', icon: FileText, label: 'Ingresos y Despachos', roles: ['JEFE_PLANTA'] },
   { href: '/config', icon: Settings, label: 'Configuración', roles: ['JEFE_PLANTA'] },
 ];
 
+const PROFILE_LABEL: Record<AppRole, string> = {
+  JEFE_PLANTA: 'Yanet C. (Jefe)',
+  PERSONAL_REPARTO: 'Repartidor (User)',
+  OPERARIO: 'Operario (User)',
+  ENCARGADO: 'Encargado',
+  LOGIN: 'Login',
+};
+
+const PROFILE_INITIALS: Record<AppRole, string> = {
+  JEFE_PLANTA: 'JP',
+  PERSONAL_REPARTO: 'PR',
+  OPERARIO: 'OP',
+  ENCARGADO: 'EN',
+  LOGIN: 'LG',
+};
+
 export function Sidebar({ collapsed, onToggle }: SidebarProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const { selectPallet, currentRole, setRole } = useApp();
 
   const allowedItems = menuItems.filter(item => item.roles.includes(currentRole));
+
+  const handleSelect = (e: ChangeEvent<HTMLSelectElement>) => {
+    const value = e.target.value as AppRole;
+    setRole(value);
+    if (value === 'LOGIN') router.push('/login');
+  };
 
   return (
     <aside
@@ -73,23 +99,24 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
       {/* User / Profile Switcher */}
       <div className={`border-t border-[#2a2a2a] p-3 ${collapsed ? 'flex justify-center' : ''}`}>
         {collapsed ? (
-          <div className="w-8 h-8 bg-amber-600 rounded-full flex items-center justify-center flex-shrink-0" title={currentRole === 'JEFE_PLANTA' ? 'Jefe de Planta' : 'Personal Reparto'}>
-            <span className="text-white text-xs font-bold">{currentRole === 'JEFE_PLANTA' ? 'JP' : 'PR'}</span>
+          <div className="w-8 h-8 bg-amber-600 rounded-full flex items-center justify-center flex-shrink-0" title={PROFILE_LABEL[currentRole]}>
+            <span className="text-white text-xs font-bold">{PROFILE_INITIALS[currentRole]}</span>
           </div>
         ) : (
           <div className="flex flex-col gap-2 px-1">
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 bg-amber-600 rounded-full flex items-center justify-center flex-shrink-0">
-                <span className="text-white text-xs font-bold">{currentRole === 'JEFE_PLANTA' ? 'JP' : 'PR'}</span>
+                <span className="text-white text-xs font-bold">{PROFILE_INITIALS[currentRole]}</span>
               </div>
               <div className="overflow-hidden flex-1">
                 <select
                   value={currentRole}
-                  onChange={(e) => setRole(e.target.value as AppRole)}
+                  onChange={handleSelect}
                   className="bg-transparent text-white text-sm font-semibold focus:outline-none w-full cursor-pointer appearance-none truncate"
                 >
-                  <option value="JEFE_PLANTA" className="bg-[#1a1a1a]">Yanet C. (Jefe)</option>
-                  <option value="PERSONAL_REPARTO" className="bg-[#1a1a1a]">Repartidor (User)</option>
+                  {Object.entries(PROFILE_LABEL).map(([value, label]) => (
+                    <option key={value} value={value} className="bg-[#1a1a1a]">{label}</option>
+                  ))}
                 </select>
                 <p className="text-gray-500 text-[10px] uppercase font-bold tracking-wider mt-0.5">Mock Login</p>
               </div>
