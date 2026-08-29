@@ -30,6 +30,8 @@ Sistema de gestión de inventario con lógica **FIFO (First In, First Out)** par
 
 ## Quick Start
 
+### Con Node.js / npm
+
 ```bash
 # Instalar dependencias
 npm install
@@ -42,6 +44,16 @@ npm run build
 
 # Servir build de producción
 npm start
+```
+
+### Con Docker
+
+```bash
+# 1. Construir la imagen de Docker
+docker build -t frontend-corte .
+
+# 2. Correr el contenedor en segundo plano (puerto 3000)
+docker run -p 3000:3000 --name frontend-corte-app frontend-corte
 ```
 
 No se requiere backend externo. Las API routes de Next.js incluyen un **mock store en memoria** que simula todas las operaciones CRUD con datos de ejemplo.
