@@ -8,13 +8,17 @@ import { notify } from '@/lib/notifications';
 import { usePallets, PALLETS_KEY } from '@/hooks/usePallets';
 import { useActividad, ACTIVIDAD_KEY } from '@/hooks/useActividad';
 
-export type AppRole = 'JEFE_PLANTA' | 'PERSONAL_REPARTO' | 'OPERARIO' | 'ENCARGADO' | 'LOGIN';
+export type AppRole = 'JEFE_PLANTA' | 'PERSONAL_REPARTO' | 'OPERARIO' | 'ENCARGADO';
 
 // Estado global mínimo compartido entre páginas (React Context liviano):
 // pallet seleccionado, modal de nuevo ingreso, form de despacho, y los datos del API vía SWR.
 interface AppContextValue {
   currentRole: AppRole;
   setRole: (role: AppRole) => void;
+  currentRut: string | null;
+  isLoggedIn: boolean;
+  login: (rut: string, role: AppRole) => void;
+  logout: () => void;
   pallets: Pallet[];
   actividad: ActivityEntry[];
   selectedPallet: Pallet | null;
@@ -47,6 +51,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const { actividad } = useActividad();
 
   const [currentRole, setRole] = useState<AppRole>('JEFE_PLANTA');
+  const [currentRut, setCurrentRut] = useState<string | null>(null);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+
+  const login = (rut: string, role: AppRole) => {
+    setIsLoggedIn(true);
+    setCurrentRut(rut);
+    setRole(role);
+    router.push('/dashboard');
+  };
+
+  const logout = () => {
+    setIsLoggedIn(false);
+    setCurrentRut(null);
+    router.push('/login');
+  };
 
   const [selectedPalletId, setSelectedPalletId] = useState<string | null>(null);
   const [showNuevoIngreso, setShowNuevoIngreso] = useState(false);
@@ -122,6 +141,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       value={{
         currentRole,
         setRole,
+        currentRut,
+        isLoggedIn,
+        login,
+        logout,
         pallets,
         actividad,
         selectedPallet,

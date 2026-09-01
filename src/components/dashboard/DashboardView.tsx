@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Package, AlertTriangle, Truck, ChevronRight, Plus } from 'lucide-react';
+import { Package, AlertTriangle, Truck, ChevronRight, Plus, PieChart as PieChartIcon } from 'lucide-react';
 import { KPICard } from './KPICard';
+import { DashboardPieChart } from './DashboardPieChart';
 import { CamaraGrid } from '@/components/camara/CamaraGrid';
 import { AlertasList } from '@/components/alertas/AlertasList';
 import { useApp } from '@/components/layout/AppProvider';
@@ -12,7 +13,7 @@ import { calcularHorasRestantes } from '@/lib/fifo';
 import { ALERTA_CRITICA_HORAS, CAMARA_CAPACIDAD } from '@/lib/constants';
 
 export function DashboardView() {
-  const { isAllowed, currentRole } = useRequireRole(['JEFE_PLANTA']);
+  const { isAllowed, currentRole } = useRequireRole(['JEFE_PLANTA', 'PERSONAL_REPARTO', 'OPERARIO', 'ENCARGADO']);
   const { pallets, selectedPallet, selectPallet, openNuevoIngreso } = useApp();
 
   const capacidadPct = Math.round((pallets.filter(p => p.estado === 'En Cámara').length / CAMARA_CAPACIDAD) * 100);
@@ -55,15 +56,28 @@ export function DashboardView() {
         </div>
       </div>
 
-      {/* KPI Cards — fila completa */}
+      {/* KPI Cards — fila completa. Para Jefe, 'Capacidad de Cámara' se
+          reemplaza por la tarjeta de porcentaje por tipo de cerveza. */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-        <KPICard
-          title="Capacidad de Cámara"
-          value={`${capacidadPct}%`}
-          icon={Package}
-          trend={`${pallets.filter(p => p.estado === 'En Cámara').length}/${CAMARA_CAPACIDAD} posiciones`}
-          status={capacidadPct > 85 ? 'warning' : 'normal'}
-        />
+        {currentRole === 'JEFE_PLANTA' ? (
+          <div className="bg-gradient-to-br from-purple-500/20 to-indigo-600/25 border border-purple-500/30 rounded-xl p-6 backdrop-blur-sm">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="p-3 rounded-lg bg-black/20 text-purple-300">
+                <PieChartIcon size={32} />
+              </div>
+              <p className="text-gray-200 text-sm">Porcentaje Tipo Cerveza</p>
+            </div>
+            <DashboardPieChart pallets={pallets} />
+          </div>
+        ) : (
+          <KPICard
+            title="Capacidad de Cámara"
+            value={`${capacidadPct}%`}
+            icon={Package}
+            trend={`${pallets.filter(p => p.estado === 'En Cámara').length}/${CAMARA_CAPACIDAD} posiciones`}
+            status={capacidadPct > 85 ? 'warning' : 'normal'}
+          />
+        )}
         <KPICard
           title="Alertas Críticas FIFO"
           value={alertasCriticas}

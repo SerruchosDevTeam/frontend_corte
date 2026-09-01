@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import type { ChangeEvent } from 'react';
-import { Home, LayoutGrid, AlertTriangle, ClipboardList, Boxes, FileText, Settings, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Home, LayoutGrid, AlertTriangle, ClipboardList, Boxes, FileText, Settings, ChevronLeft, ChevronRight, LogOut, User, Users } from 'lucide-react';
 import { useApp, AppRole } from './AppProvider';
 
 interface SidebarProps {
@@ -21,13 +21,15 @@ type MenuItem = {
 const REPARTO: AppRole[] = ['PERSONAL_REPARTO', 'OPERARIO', 'ENCARGADO'];
 
 const menuItems: MenuItem[] = [
-  { href: '/dashboard', icon: Home, label: 'Panel principal', roles: ['JEFE_PLANTA'] },
+  { href: '/dashboard', icon: Home, label: 'Panel principal', roles: ['JEFE_PLANTA', ...REPARTO] },
   { href: '/camara', icon: LayoutGrid, label: 'Vista de Cámara', roles: ['JEFE_PLANTA', ...REPARTO] },
   { href: '/alertas', icon: AlertTriangle, label: 'Alertas FIFO', roles: ['JEFE_PLANTA', ...REPARTO] },
   { href: '/ingresos', icon: ClipboardList, label: 'Lista de Ingresos', roles: ['JEFE_PLANTA'] },
   { href: '/inventario', icon: Boxes, label: 'Inventario', roles: ['JEFE_PLANTA', ...REPARTO] },
   { href: '/registro', icon: FileText, label: 'Ingresos y Despachos', roles: ['JEFE_PLANTA'] },
   { href: '/config', icon: Settings, label: 'Configuración', roles: ['JEFE_PLANTA'] },
+  { href: '/usuarios', icon: Users, label: 'Usuarios', roles: ['JEFE_PLANTA'] },
+  { href: '/mi-perfil', icon: User, label: 'Mi perfil', roles: ['JEFE_PLANTA', ...REPARTO] },
 ];
 
 const PROFILE_LABEL: Record<AppRole, string> = {
@@ -35,7 +37,6 @@ const PROFILE_LABEL: Record<AppRole, string> = {
   PERSONAL_REPARTO: 'Repartidor (User)',
   OPERARIO: 'Operario (User)',
   ENCARGADO: 'Encargado',
-  LOGIN: 'Login',
 };
 
 const PROFILE_INITIALS: Record<AppRole, string> = {
@@ -43,20 +44,18 @@ const PROFILE_INITIALS: Record<AppRole, string> = {
   PERSONAL_REPARTO: 'PR',
   OPERARIO: 'OP',
   ENCARGADO: 'EN',
-  LOGIN: 'LG',
 };
 
 export function Sidebar({ collapsed, onToggle }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { selectPallet, currentRole, setRole } = useApp();
+  const { selectPallet, currentRole, setRole, logout } = useApp();
 
   const allowedItems = menuItems.filter(item => item.roles.includes(currentRole));
 
   const handleSelect = (e: ChangeEvent<HTMLSelectElement>) => {
-    const value = e.target.value as AppRole;
-    setRole(value);
-    if (value === 'LOGIN') router.push('/login');
+    setRole(e.target.value as AppRole);
+    router.push('/dashboard');
   };
 
   return (
@@ -66,7 +65,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
     >
       {/* Logo */}
       <div className={`p-4 border-b border-[#2a2a2a] flex items-center min-h-[64px] ${collapsed ? 'justify-center' : 'gap-3'}`}>
-        <img src="/logo.jpeg" alt="Cervecería Cuello Negro" className="w-9 h-9 rounded-lg object-cover flex-shrink-0" />
+        <img src="/logo.png" alt="Cervecería Cuello Negro" className="w-9 h-9 rounded-lg object-cover flex-shrink-0" />
         {!collapsed && (
           <div className="overflow-hidden">
             <p className="text-white font-semibold text-sm truncate">Cervecería</p>
@@ -97,7 +96,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
       </nav>
 
       {/* User / Profile Switcher */}
-      <div className={`border-t border-[#2a2a2a] p-3 ${collapsed ? 'flex justify-center' : ''}`}>
+      <div className={`border-t border-[#2a2a2a] p-3 ${collapsed ? 'flex flex-col items-center gap-2' : ''}`}>
         {collapsed ? (
           <div className="w-8 h-8 bg-amber-600 rounded-full flex items-center justify-center flex-shrink-0" title={PROFILE_LABEL[currentRole]}>
             <span className="text-white text-xs font-bold">{PROFILE_INITIALS[currentRole]}</span>
@@ -118,10 +117,26 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
                     <option key={value} value={value} className="bg-[#1a1a1a]">{label}</option>
                   ))}
                 </select>
-                <p className="text-gray-500 text-[10px] uppercase font-bold tracking-wider mt-0.5">Mock Login</p>
+                <p className="text-gray-500 text-[10px] uppercase font-bold tracking-wider mt-0.5">Perfil</p>
               </div>
+              <button
+                onClick={logout}
+                title="Cerrar sesión"
+                className="text-gray-500 hover:text-amber-500 transition-colors flex-shrink-0"
+              >
+                <LogOut size={16} />
+              </button>
             </div>
           </div>
+        )}
+        {collapsed && (
+          <button
+            onClick={logout}
+            title="Cerrar sesión"
+            className="text-gray-500 hover:text-amber-500 transition-colors flex-shrink-0"
+          >
+            <LogOut size={16} />
+          </button>
         )}
       </div>
 
