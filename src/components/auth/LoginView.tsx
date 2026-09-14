@@ -22,7 +22,7 @@ export function LoginView() {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rut, password }),
+        body: JSON.stringify({ identificador: rut, password }),
       });
       const data = await res.json();
 
@@ -31,7 +31,7 @@ export function LoginView() {
         return;
       }
 
-      login(data.rut, data.role);
+      login(data.rut, data.role, data.token);
     } catch {
       setError('Error de conexión. Intente nuevamente.');
     } finally {
@@ -66,12 +66,12 @@ export function LoginView() {
           </h1>
 
           <form onSubmit={handleSubmit} className="text-left">
-            <p className="text-gray-400 text-sm text-left mb-1.5">RUT</p>
+            <p className="text-gray-400 text-sm text-left mb-1.5">RUT o Correo</p>
             <input
               type="text"
               value={rut}
               onChange={(e) => setRut(e.target.value)}
-              placeholder="12345678-9"
+              placeholder="12345678-9 o dirección de correo"
               className="w-full mb-5 px-3 py-2 rounded-lg bg-white text-black placeholder-gray-400 outline-none"
             />
 
@@ -103,7 +103,7 @@ export function LoginView() {
           <div className="mt-4 text-center">
             <button
               type="button"
-              onClick={() => {}}
+              onClick={() => { }}
               className="text-amber-500 text-sm underline-offset-4 hover:underline"
             >
               ¿Olvidaste tu contraseña?

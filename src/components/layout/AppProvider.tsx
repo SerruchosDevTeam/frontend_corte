@@ -17,7 +17,7 @@ interface AppContextValue {
   setRole: (role: AppRole) => void;
   currentRut: string | null;
   isLoggedIn: boolean;
-  login: (rut: string, role: AppRole) => void;
+  login: (rut: string, role: AppRole, token?: string) => void;
   logout: () => void;
   pallets: Pallet[];
   actividad: ActivityEntry[];
@@ -54,18 +54,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [currentRut, setCurrentRut] = useState<string | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
-  const login = (rut: string, role: AppRole) => {
+  const login = (rut: string, role: AppRole, token?: string) => {
     setIsLoggedIn(true);
     setCurrentRut(rut);
     setRole(role);
+    if (token) localStorage.setItem('corte_token', token);
     router.push('/dashboard');
   };
 
   const logout = () => {
     setIsLoggedIn(false);
     setCurrentRut(null);
+    localStorage.removeItem('corte_token');
     router.push('/login');
   };
+
 
   const [selectedPalletId, setSelectedPalletId] = useState<string | null>(null);
   const [showNuevoIngreso, setShowNuevoIngreso] = useState(false);

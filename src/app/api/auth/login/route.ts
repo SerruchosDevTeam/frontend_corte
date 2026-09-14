@@ -1,37 +1,50 @@
 import { NextResponse } from 'next/server';
-import { autenticar, rolDeTipoUsuario } from '@/lib/credentials';
 
 export const dynamic = 'force-dynamic';
 
-export interface LoginResult {
-  success: boolean;
-  error?: string;
-  role: 'JEFE_PLANTA' | 'PERSONAL_REPARTO' | 'OPERARIO' | 'ENCARGADO';
-  rut?: string;
-}
+const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
 export async function POST(request: Request) {
-  const { rut, password } = (await request.json()) as { rut?: string; password?: string };
+  try {
+    const body = await request.json();
+    const identificador = body.identificador || body.rut;
+    const password = body.password;
 
-  if (!rut || !password) {
-    return NextResponse.json<LoginResult>(
-      { success: false, error: 'Ingrese RUT y contraseña', role: 'OPERARIO' },
-      { status: 400 }
+    if (!identificador || !password) {
+      return NextResponse.json(
+        { success: false, error: 'Ingrese RUT o correo y contraseña' },
+        { status: 400 }
+      );
+    }
+
+    // Llamada al backend Express que consulta la BD MySQL
+    const resBackend = await fetch(`${BACKEND_URL}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identificador, password }),
+    });
+
+    const data = await resBackend.json();
+
+    if (!resBackend.ok || !data.success) {
+      return NextResponse.json(
+        { success: false, error: data.error || 'Credenciales incorrectas' },
+        { status: resBackend.status || 401 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      role: data.data.role,
+      rut: data.data.rut,
+      token: data.data.token,
+      user: data.data.user,
+    });
+  } catch (err) {
+    console.error('Error conectando con backend:', err);
+    return NextResponse.json(
+      { success: false, error: 'No se pudo conectar con el servidor backend' },
+      { status: 503 }
     );
   }
-
-  const user = autenticar(String(rut).trim(), String(password).trim());
-
-  if (!user) {
-    return NextResponse.json<LoginResult>(
-      { success: false, error: 'RUT o contraseña incorrectos', role: 'OPERARIO' },
-      { status: 401 }
-    );
-  }
-
-  return NextResponse.json<LoginResult>({
-    success: true,
-    role: rolDeTipoUsuario(user.id_tipo_usuario),
-    rut: user.rut,
-  });
 }
