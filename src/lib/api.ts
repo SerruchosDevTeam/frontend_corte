@@ -1,4 +1,4 @@
-import { ActivityEntry, ConfigFIFO, CreatePalletDTO, Pallet, UpdatePalletDTO } from './types';
+import { CreatePalletDTO, Pallet, UpdatePalletDTO } from './types';
 
 // Cliente HTTP centralizado. En desarrollo apunta a las API routes de Next.js
 // (proxy/mock); en producción apunta directo al backend Express vía env var.
@@ -28,18 +28,5 @@ export const api = {
       request<Pallet>(`/pallets/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
     despachar: (id: string, destino?: string) =>
       request<Pallet>(`/pallets/${id}/despacho`, { method: 'POST', body: JSON.stringify({ destino }) }),
-  },
-  actividad: {
-    list: () => request<ActivityEntry[]>('/actividad'),
-    create: (data: Omit<ActivityEntry, 'id' | 'fechaHora'>) =>
-      request<ActivityEntry>('/actividad', { method: 'POST', body: JSON.stringify(data) }),
-  },
-  config: {
-    get: () => request<ConfigFIFO>('/config'),
-    update: (data: ConfigFIFO) =>
-      request<ConfigFIFO>('/config', { method: 'PUT', body: JSON.stringify(data) }),
-  },
-  temperatura: {
-    current: () => request<{ temperatura: number }>('/temperatura'),
   },
 };
