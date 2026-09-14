@@ -2,7 +2,7 @@ import { ActivityEntry, ConfigFIFO, CreatePalletDTO, Pallet, UpdatePalletDTO } f
 
 // Cliente HTTP centralizado. En desarrollo apunta a las API routes de Next.js
 // (proxy/mock); en producción apunta directo al backend Express vía env var.
-export const API_BASE = process.env.NEXT_PUBLIC_API_URL || '/api';
+export const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
