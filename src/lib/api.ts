@@ -14,10 +14,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const fetcher = <T,>(url: string): Promise<T> =>
-  fetch(url).then(r => {
-    if (!r.ok) throw new Error(`API error ${r.status}: ${url}`);
-    return r.json();
-  });
+    // Concatenamos API_BASE con la url que viene de SWR
+    fetch(`${API_BASE}${url}`).then(r => {
+      if (!r.ok) throw new Error(`API error ${r.status}: ${url}`);
+      return r.json();
+    });
 
 export const api = {
   pallets: {

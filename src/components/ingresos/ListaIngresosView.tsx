@@ -1,7 +1,9 @@
 'use client';
 
+import useSWR from 'swr';
+import { fetcher } from '@/lib/api'; // Ajusta la ruta a tu cliente de API
 import { useMemo, useState } from 'react';
-import { Search, Eye, Pencil, Trash2, ChevronLeft, ChevronRight, PackageOpen } from 'lucide-react';
+import { Search, Eye, Pencil, Trash2, ChevronLeft, ChevronRight, PackageOpen, Loader2 } from 'lucide-react';
 import { useRequireRole } from '@/hooks/useRequireRole';
 
 type Fifo = 'Crítico' | 'Preventivo' | 'Óptimo';
@@ -16,21 +18,6 @@ interface Ingreso {
   posicion: string;
 }
 
-// ponytail: mock data solo para UI, reemplazar cuando exista backend
-const MOCK: Ingreso[] = [
-  { id: 1,  lote: '26-024', estilo: 'Ámbar',    fechaIngreso: '2026-08-05', cajas: 40, fifo: 'Óptimo',     posicion: 'A1' },
-  { id: 2,  lote: '26-025', estilo: 'IPA',      fechaIngreso: '2026-08-04', cajas: 42, fifo: 'Preventivo', posicion: 'A2' },
-  { id: 3,  lote: '26-026', estilo: 'Stout',    fechaIngreso: '2026-08-04', cajas: 36, fifo: 'Óptimo',     posicion: 'A3' },
-  { id: 4,  lote: '26-027', estilo: 'IPA',      fechaIngreso: '2026-08-03', cajas: 48, fifo: 'Crítico',    posicion: 'B1' },
-  { id: 5,  lote: '26-028', estilo: 'Lager',    fechaIngreso: '2026-08-03', cajas: 60, fifo: 'Preventivo', posicion: 'B2' },
-  { id: 6,  lote: '26-029', estilo: 'Porter',   fechaIngreso: '2026-08-02', cajas: 54, fifo: 'Óptimo',     posicion: 'B3' },
-  { id: 7,  lote: '26-030', estilo: 'Pale Ale', fechaIngreso: '2026-08-02', cajas: 24, fifo: 'Crítico',    posicion: 'C1' },
-  { id: 8,  lote: '26-031', estilo: 'Weizen',   fechaIngreso: '2026-08-01', cajas: 30, fifo: 'Óptimo',     posicion: 'C2' },
-  { id: 9,  lote: '26-032', estilo: 'IPA',      fechaIngreso: '2026-08-01', cajas: 30, fifo: 'Crítico',    posicion: 'C3' },
-  { id: 10, lote: '26-033', estilo: 'Lager',    fechaIngreso: '2026-07-31', cajas: 60, fifo: 'Preventivo', posicion: 'D1' },
-  { id: 11, lote: '26-034', estilo: 'Stout',    fechaIngreso: '2026-07-30', cajas: 44, fifo: 'Óptimo',     posicion: 'D2' },
-  { id: 12, lote: '26-035', estilo: 'Ámbar',    fechaIngreso: '2026-07-29', cajas: 38, fifo: 'Óptimo',     posicion: 'D3' },
-];
 
 const ESTILO_COLORS: Record<string, string> = {
   Lager:      'bg-blue-500/15 border-blue-500/30 text-blue-400',
@@ -60,13 +47,22 @@ export function ListaIngresosView() {
   const [sort, setSort] = useState<Sort>('reciente');
   const [page, setPage] = useState(0);
 
+  const { data: apiResponse, error, isLoading } = useSWR<{ success: boolean; data: Ingreso[] }>(
+      '/pallets/lista', // Asumiendo que tu fetcher ya antepone http://localhost:3001/api
+      fetcher
+  );
+  const listaingresos = useMemo(() => apiResponse?.data ?? [], [apiResponse]);
+
   if (!isAllowed) return null;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = MOCK.filter(i =>
-      !q || i.lote.toLowerCase().includes(q) || i.estilo.toLowerCase().includes(q) || i.posicion.toLowerCase().includes(q)
+
+    // Ahora filtramos sobre listaingresos, NO sobre MOCK
+    const list = listaingresos.filter(i =>
+        !q || i.lote.toLowerCase().includes(q) || i.estilo.toLowerCase().includes(q) || i.posicion.toLowerCase().includes(q)
     );
+
     return [...list].sort((a, b) => {
       switch (sort) {
         case 'reciente': return b.fechaIngreso.localeCompare(a.fechaIngreso);
@@ -75,15 +71,29 @@ export function ListaIngresosView() {
         case 'fifo':     return FIFO_ORDER[a.fifo] - FIFO_ORDER[b.fifo];
       }
     });
-  }, [query, sort]);
+  }, [listaingresos, query, sort]); // Agregamos listaingresos como dependencia
 
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const current = Math.min(page, pages - 1);
   const visible = filtered.slice(current * PAGE_SIZE, current * PAGE_SIZE + PAGE_SIZE);
 
   const fmtFecha = (iso: string) =>
-    new Date(iso + 'T12:00:00').toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
+      new Date(iso + 'T12:00:00').toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
 
+  if (error) return (
+      <div className="h-full flex flex-col items-center justify-center text-center text-red-400 p-8">
+        <PackageOpen size={40} className="mb-3" />
+        <p className="font-medium">Error al cargar los ingresos</p>
+        <p className="text-sm mt-1">Verifica la conexión con el backend local o Docker.</p>
+      </div>
+  );
+
+  if (isLoading) return (
+      <div className="h-full flex flex-col items-center justify-center text-center text-gray-500 p-8">
+        <Loader2 size={40} className="animate-spin mb-3" />
+        <p className="font-medium">Cargando lista de ingresos...</p>
+      </div>
+  );
   return (
     <div className="h-full flex flex-col">
       {/* Header */}
@@ -91,7 +101,7 @@ export function ListaIngresosView() {
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-1 mb-4">
           <h2 className="text-white text-xl sm:text-2xl font-semibold uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>Lista de Ingresos</h2>
           <p className="text-gray-400 text-sm">
-            <span className="text-amber-400 font-semibold">{MOCK.length}</span> pallets en cámara
+            <span className="text-amber-400 font-semibold">{listaingresos.length}</span> pallets en cámara
           </p>
         </div>
         <div className="flex flex-col sm:flex-row gap-3">

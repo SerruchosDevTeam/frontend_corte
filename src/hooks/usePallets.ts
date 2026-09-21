@@ -3,8 +3,8 @@
 import useSWR from 'swr';
 import { CreatePalletDTO, Pallet, UpdatePalletDTO } from '@/lib/types';
 import { API_BASE, api, fetcher } from '@/lib/api';
-// Apuntamos al nuevo endpoint real del backend (Bodega 1 = ID 6 según el último seed)
-export const PALLETS_KEY = `${API_BASE}/warehouses/6/grid`;
+// Apuntamos al nuevo endpoint real del backend (Bodega 1 = ID 1 según el último seed)
+export const PALLETS_KEY = '/warehouses/1/grid';
 
 // Custom fetcher para extraer el array de pallets de la respuesta estructurada
 const gridFetcher = (url: string) => 

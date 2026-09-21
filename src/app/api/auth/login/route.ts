@@ -18,7 +18,7 @@ export async function POST(request: Request) {
     }
 
     // Llamada al backend Express que consulta la BD MySQL
-    const resBackend = await fetch(`${BACKEND_URL}/api/auth/login`, {
+    const resBackend = await fetch(`${BACKEND_URL}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ identificador, password }),
