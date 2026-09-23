@@ -97,8 +97,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await crear(data);
       revalidate();
       notify.ingreso(data.lote);
-    } catch {
+    } catch (error) {
       notify.error('No se pudo registrar el ingreso');
+      throw error;
     }
   };
 

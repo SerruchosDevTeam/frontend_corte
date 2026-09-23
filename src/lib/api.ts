@@ -4,6 +4,17 @@ import { CreatePalletDTO, Pallet, UpdatePalletDTO } from './types';
 // (proxy/mock); en producción apunta directo al backend Express vía env var.
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
+interface CrearPalletResponse {
+  success: boolean;
+  data: {
+    idPallet: number;
+    idLote: number;
+    idEnvase: number;
+    cantidadProductos: number;
+    estado: string;
+  };
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     headers: { 'Content-Type': 'application/json' },
@@ -23,8 +34,22 @@ export const fetcher = <T,>(url: string): Promise<T> =>
 export const api = {
   pallets: {
     list: () => request<Pallet[]>('/pallets'),
-    create: (data: CreatePalletDTO) =>
-      request<Pallet>('/pallets', { method: 'POST', body: JSON.stringify(data) }),
+    create: async (data: CreatePalletDTO) => {
+      const response = await request<CrearPalletResponse>('/pallets', {
+        method: 'POST',
+        body: JSON.stringify({
+          cantidadCajas: data.cantidad,
+          codigoLoteNuevo: data.lote,
+          fechaProducida: data.fechaEnvasado,
+          estilo: data.estilo,
+          envase: data.envase,
+          posicion: data.posicion,
+          notaCalidad: data.notasCalidad?.[0],
+        }),
+      });
+
+      return response.data;
+    },
     update: (id: string, data: UpdatePalletDTO) =>
       request<Pallet>(`/pallets/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
     despachar: (id: string, destino?: string) =>

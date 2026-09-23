@@ -11,7 +11,8 @@ import { useApp } from '@/components/layout/AppProvider';
 interface NuevoIngresoModalProps {
   pallets: Pallet[];
   onClose: () => void;
-  onConfirm: (pallet: Omit<Pallet, 'id'>) => void;
+  onConfirm: (pallet: Omit<Pallet, 'id'>) => Promise<void>;
+  
 }
 
 const CANTIDAD_MIN = 1;
@@ -76,7 +77,8 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
   const [posicionManual, setPosicionManual] = useState<{ row: number; col: number } | null>(null);
   const [eligiendoUbicacion, setEligiendoUbicacion] = useState(false);
   const [nivelElegido, setNivelElegido] = useState<number | null>(null);
-
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const sugerencia = estilo && envase ? sugerirUbicacion(estilo, envase, pallets) : null;
   const posicionFinal = posicionManual ?? sugerencia;
   const stackFinal = posicionFinal
@@ -141,18 +143,33 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
     setNivelElegido(null);
   };
 
-  const handleConfirm = () => {
-    if (!estilo || !envase || !posicionFinal || cantidadInvalida) return;
-    onConfirm({
-      lote, estilo, envase: envase!,
+const handleConfirm = async () => {
+  if (!estilo || !envase || !posicionFinal || cantidadInvalida || isSubmitting) return;
+
+  setIsSubmitting(true);
+  setSubmitError(null);
+
+  try {
+    await onConfirm({
+      lote,
+      estilo,
+      envase,
       fechaEnvasado: new Date().toISOString(),
       posicion: { ...posicionFinal, nivel: nivelEfectivo },
       estado: 'En Cámara',
       cantidad,
       notasCalidad: nota.trim() ? [nota.trim()] : [],
     });
+
     onClose();
-  };
+  } catch (error) {
+    setSubmitError(
+      error instanceof Error ? error.message : 'No se pudo registrar el ingreso',
+    );
+  } finally {
+    setIsSubmitting(false);
+  }
+};
 
   // Grid de ubicación: zona principal (A-C) + zona extra (a, cols 1-2).
   // Lata: zona latas (cols 1-3) + zona extra.
@@ -629,6 +646,11 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
             </>
           )}
         </div>
+        {submitError && (
+          <p className="px-5 pb-2 text-sm text-red-400">
+            {submitError}
+          </p>
+        )}
 
         <div className="px-5 py-4 border-t border-[#2a2a2a] flex gap-3 flex-shrink-0">
           <button
@@ -639,10 +661,10 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
           </button>
           <button
             onClick={handleConfirm}
-            disabled={!estilo || !envase || !posicionFinal || cantidadInvalida}
+            disabled={!estilo || !envase || !posicionFinal || cantidadInvalida || isSubmitting}
             className="flex-[2] py-3.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            Confirmar Ingreso
+            {isSubmitting ? 'Guardando...' : 'Confirmar Ingreso'}
           </button>
         </div>
       </div>

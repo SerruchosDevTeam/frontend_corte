@@ -2,9 +2,9 @@
 
 import useSWR from 'swr';
 import { CreatePalletDTO, Pallet, UpdatePalletDTO } from '@/lib/types';
-import { API_BASE, api, fetcher } from '@/lib/api';
-// Apuntamos al nuevo endpoint real del backend (Bodega 1 = ID 1 según el último seed)
-export const PALLETS_KEY = '/warehouses/1/grid';
+import { api, fetcher } from '@/lib/api';
+// La cámara principal se resuelve por tipo en el backend, sin depender del autoincremento.
+export const PALLETS_KEY = '/warehouses/main/grid';
 
 // Custom fetcher para extraer el array de pallets de la respuesta estructurada
 const gridFetcher = (url: string) => 
