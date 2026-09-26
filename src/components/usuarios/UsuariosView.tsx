@@ -1,54 +1,44 @@
 'use client';
 
+import Link from 'next/link';
+import { notify } from '@/lib/notifications';
 import { useCallback, useEffect, useState } from 'react';
-import { Search, Plus, Eye, Trash2, X, Loader2, UserRound } from 'lucide-react';
-
-interface User {
-  rut: string;
-  password: string;
-  correo: string;
-  nombre: string;
-  apellido: string;
-  id_tipo_usuario: string;
-  telefono: string;
-}
-
-const TIPOS_USUARIO = [
-  'Jefe de planta',
-  'Administrador',
-  'Supervisora',
-  'Encargado',
-  'Operario',
-  'Personal de reparto',
-];
+import { Search, Plus, Eye, X, Loader2, Pencil, UserCheck, UserX } from 'lucide-react';
+import { usuariosApi, type Usuario as User } from '@/lib/usuarios-api';
+import { CreateUserModal } from './CreateUserModal';
 
 const TIPO_COLORS: Record<string, string> = {
-  'Jefe de planta': 'bg-amber-500/20 text-amber-300 border-amber-500/30',
-  'Administrador': 'bg-purple-500/20 text-purple-300 border-purple-500/30',
-  'Supervisora': 'bg-blue-500/20 text-blue-300 border-blue-500/30',
-  'Encargado': 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
-  'Operario': 'bg-green-500/20 text-green-300 border-green-500/30',
-  'Personal de reparto': 'bg-violet-500/20 text-violet-300 border-violet-500/30',
+  'jefe de planta': 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+  'administrador': 'bg-purple-500/20 text-purple-300 border-purple-500/30',
+  'supervisora': 'bg-blue-500/20 text-blue-300 border-blue-500/30',
+  'encargado': 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+  'ayudante': 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30',
+  'calidad': 'bg-rose-500/20 text-rose-300 border-rose-500/30',
+  'jefe de plata': 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+  'operario': 'bg-green-500/20 text-green-300 border-green-500/30',
+  'personal de reparto': 'bg-violet-500/20 text-violet-300 border-violet-500/30',
 };
 
 export function UsuariosView() {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [estadoFilter, setEstadoFilter] = useState('cualquiera');
 
   const [detailUser, setDetailUser] = useState<User | null>(null);
-  const [deleteUser, setDeleteUser] = useState<User | null>(null);
+  const [statusUser, setStatusUser] = useState<User | null>(null);
+  const [savingStatus, setSavingStatus] = useState(false);
+  const [statusError, setStatusError] = useState('');
   const [showCreate, setShowCreate] = useState(false);
 
   const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
 
   const loadUsers = useCallback(() => {
     setLoading(true);
-    fetch('/api/users')
-      .then((r) => r.json())
+    setError('');
+    usuariosApi.list()
       .then(setUsers)
-      .catch(() => setError('No se pudieron cargar los usuarios.'))
+      .catch((error) => setError(error instanceof Error ? error.message : 'No se pudieron cargar los usuarios.'))
       .finally(() => setLoading(false));
   }, []);
 
@@ -57,6 +47,7 @@ export function UsuariosView() {
   }, [loadUsers]);
 
   const filtered = users.filter((u) => {
+    if (estadoFilter !== 'cualquiera' && u.estado !== (estadoFilter === 'activo')) return false;
     const q = search.toLowerCase();
     return (
       q === '' ||
@@ -68,20 +59,22 @@ export function UsuariosView() {
     );
   });
 
-  const confirmDelete = async () => {
-    if (!deleteUser) return;
-    setError('');
-    setMessage('');
-    const res = await fetch(`/api/users?rut=${encodeURIComponent(deleteUser.rut)}`, { method: 'DELETE' });
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      setError(data.error ?? 'No se pudo eliminar el usuario.');
-      return;
+  const confirmStatusChange = async () => {
+    if (!statusUser || savingStatus) return;
+    setSavingStatus(true);
+    setStatusError('');
+    try {
+      const updated = await usuariosApi.setEstado(statusUser.id, !statusUser.estado);
+      setUsers((current) => current.map((user) => user.id === updated.id ? updated : user));
+      setDetailUser((current) => current?.id === updated.id ? updated : current);
+      setError('');
+      notify.usuarioEstado(`${updated.nombre} ${updated.apellido}`, updated.estado);
+      setStatusUser(null);
+    } catch (error) {
+      setStatusError(error instanceof Error ? error.message : 'No se pudo cambiar el estado.');
+    } finally {
+      setSavingStatus(false);
     }
-    setMessage(`Usuario ${deleteUser.nombre} ${deleteUser.apellido} eliminado.`);
-    setDeleteUser(null);
-    setDetailUser(null);
-    loadUsers();
   };
 
   return (
@@ -117,23 +110,24 @@ export function UsuariosView() {
               className="w-full bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl pl-9 pr-3 py-3 text-white placeholder-gray-500 focus:border-amber-500 focus:outline-none text-sm"
             />
           </div>
+          <select aria-label="Filtrar por estado" value={estadoFilter} onChange={e => setEstadoFilter(e.target.value)} className="bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl px-3 py-3 text-white text-sm focus:border-amber-500 focus:outline-none">
+            <option value="cualquiera">Cualquiera</option>
+            <option value="activo">Activo</option>
+            <option value="inactivo">Inactivo</option>
+          </select>
           <span className="text-gray-500 text-sm shrink-0 sm:ml-auto">{filtered.length} usuarios</span>
         </div>
       </div>
 
       {/* Mensajes */}
-      {(error || message) && (
+      {error && (
         <div className="px-4 sm:px-8 pt-3 flex-shrink-0">
           {error && (
             <p className="text-red-400 text-sm bg-red-500/10 border border-red-500/30 rounded-lg py-2 px-3">
               {error}
             </p>
           )}
-          {message && !error && (
-            <p className="text-emerald-400 text-sm bg-emerald-500/10 border border-emerald-500/30 rounded-lg py-2 px-3">
-              {message}
-            </p>
-          )}
+
         </div>
       )}
 
@@ -148,7 +142,7 @@ export function UsuariosView() {
             <table className="w-full">
               <thead className="sticky top-0 bg-[#141414] border-b border-[#2a2a2a] z-10">
                 <tr>
-                  {['Nombre', 'Apellido', 'Cargo', 'RUT', ''].map((h) => (
+                  {['Nombre', 'Apellido', 'Cargo', 'RUT', 'Editar', 'Estado', ''].map((h) => (
                     <th
                       key={h}
                       className="px-4 py-3 text-left text-xs text-gray-500 font-medium uppercase tracking-wider first:pl-8 last:pr-8"
@@ -160,7 +154,7 @@ export function UsuariosView() {
               </thead>
               <tbody className="divide-y divide-[#1e1e1e]">
                 {filtered.map((u) => (
-                  <tr key={u.rut} className="hover:bg-[#1e1e1e] transition-colors group">
+                  <tr key={u.id} className="hover:bg-[#1e1e1e] transition-colors group">
                     <td className="px-4 py-3.5 pl-8">
                       <div className="flex items-center gap-3">
                         <div className="w-8 h-8 bg-amber-600 rounded-full flex items-center justify-center flex-shrink-0">
@@ -173,11 +167,32 @@ export function UsuariosView() {
                     </td>
                     <td className="px-4 py-3.5 text-gray-300 text-sm">{u.apellido}</td>
                     <td className="px-4 py-3.5">
-                      <span className={`px-2.5 py-1 rounded-lg border text-xs font-medium ${TIPO_COLORS[u.id_tipo_usuario] ?? 'bg-gray-500/20 text-gray-300 border-gray-500/30'}`}>
+                      <span className={`px-2.5 py-1 rounded-lg border text-xs font-medium ${TIPO_COLORS[u.id_tipo_usuario.trim().toLowerCase()] ?? 'bg-gray-500/20 text-gray-300 border-gray-500/30'}`}>
                         {u.id_tipo_usuario}
                       </span>
                     </td>
                     <td className="px-4 py-3.5 text-gray-300 text-sm">{u.rut}</td>
+                    <td className="px-4 py-3.5">
+                      <Link href={`/usuarios/${u.id}/editar`} aria-label={`Editar usuario ${u.nombre} ${u.apellido}`} title="Editar usuario" className="inline-flex p-2 rounded-lg text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 transition-colors"><Pencil size={18} /></Link>
+                    </td>
+                    <td className="px-4 py-3.5 text-sm">
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={u.estado}
+                          aria-label={`Estado de ${u.nombre} ${u.apellido}`}
+                          disabled={savingStatus}
+                          onClick={() => { setStatusError(''); setStatusUser(u); }}
+                          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 disabled:opacity-50 ${u.estado ? 'bg-amber-600' : 'bg-gray-600'}`}
+                        >
+                          <span className={`inline-block h-4 w-4 rounded-full bg-white transition-transform ${u.estado ? 'translate-x-6' : 'translate-x-1'}`} />
+                        </button>
+                        <span className={u.estado ? 'text-emerald-400' : 'text-gray-400'}>
+                          {u.estado ? 'Activo' : 'Inactivo'}
+                        </span>
+                      </div>
+                    </td>
                     <td className="px-4 py-3.5 pr-8">
                       <div className="flex items-center gap-2 justify-end">
                         <button
@@ -187,13 +202,7 @@ export function UsuariosView() {
                         >
                           <Eye size={15} />
                         </button>
-                        <button
-                          onClick={() => setDeleteUser(u)}
-                          className="p-1.5 rounded-lg text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition-colors"
-                          title="Eliminar"
-                        >
-                          <Trash2 size={15} />
-                        </button>
+
                       </div>
                     </td>
                   </tr>
@@ -232,30 +241,27 @@ export function UsuariosView() {
         </Modal>
       )}
 
-      {/* Confirmación eliminar */}
-      {deleteUser && (
-        <Modal onClose={() => setDeleteUser(null)} title="Confirmar eliminación">
-          <p className="text-gray-300 text-sm">
-            ¿Está seguro de eliminar el usuario{' '}
-            <span className="text-white font-semibold">{deleteUser.nombre} {deleteUser.apellido}</span>{' '}
-            ({deleteUser.rut})?
-          </p>
-          <div className="mt-6 flex gap-3 justify-end">
-            <button
-              onClick={() => setDeleteUser(null)}
-              className="px-4 py-2.5 text-gray-300 border border-[#2a2a2a] rounded-lg hover:bg-[#252525] hover:text-white transition-colors"
-            >
-              Cancelar
-            </button>
-            <button
-              onClick={confirmDelete}
-              className="px-4 py-2.5 bg-red-600 hover:bg-red-500 text-white font-semibold rounded-lg transition-colors flex items-center gap-2"
-            >
-              <Trash2 size={15} />
-              Eliminar
-            </button>
+      {/* Confirmación de cambio de estado */}
+      {statusUser && (
+        <div className="fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4">
+          <div role="dialog" aria-modal="true" aria-labelledby="status-question" aria-busy={savingStatus} className="w-full max-w-lg bg-[#1a1a1a] border border-[#2a2a2a] rounded-2xl shadow-2xl overflow-hidden">
+            <div className="px-6 pt-8 pb-6 text-center">
+              <div className={`w-20 h-20 mx-auto mb-6 rounded-2xl flex items-center justify-center ${statusUser.estado ? 'bg-amber-600/20 text-amber-400' : 'bg-emerald-600/20 text-emerald-400'}`}>
+                {statusUser.estado ? <UserX size={40} /> : <UserCheck size={40} />}
+              </div>
+              <h2 id="status-question" className="text-white text-2xl sm:text-3xl font-semibold leading-snug">
+                ¿Seguro de {statusUser.estado ? 'desactivar' : 'activar'} el usuario {statusUser.nombre} {statusUser.apellido}?
+              </h2>
+              {statusError && <p role="alert" className="mt-4 text-red-400 text-sm">{statusError}</p>}
+            </div>
+            <div className="px-6 py-5 border-t border-[#2a2a2a] flex gap-3 justify-center">
+              <button autoFocus onClick={() => setStatusUser(null)} disabled={savingStatus} className="px-7 py-3.5 text-gray-300 border border-[#2a2a2a] rounded-xl hover:bg-[#252525] hover:text-white disabled:opacity-50">Cancelar</button>
+              <button onClick={confirmStatusChange} disabled={savingStatus} className="px-7 py-3.5 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-xl flex items-center gap-2 disabled:opacity-50">
+                {savingStatus && <Loader2 size={15} className="animate-spin" />}{savingStatus ? 'Guardando…' : 'Aceptar'}
+              </button>
+            </div>
           </div>
-        </Modal>
+        </div>
       )}
 
       {/* Crear usuario */}
@@ -264,7 +270,7 @@ export function UsuariosView() {
           onClose={() => setShowCreate(false)}
           onCreated={() => {
             setShowCreate(false);
-            setMessage('Usuario creado correctamente.');
+            notify.usuarioCreado();
             loadUsers();
           }}
         />
@@ -275,14 +281,14 @@ export function UsuariosView() {
 
 /* ── Sub-componentes ──────────────────────────────────────────────────────── */
 
-function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+function Modal({ title, onClose, children, busy = false }: { title: string; onClose: () => void; children: React.ReactNode; busy?: boolean }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <div className="relative bg-[#1a1a1a] border border-[#2a2a2a] rounded-2xl shadow-2xl w-full max-w-md p-6">
+      <div role="dialog" aria-modal="true" aria-label={title} aria-busy={busy} className="relative bg-[#1a1a1a] border border-[#2a2a2a] rounded-2xl shadow-2xl w-full max-w-md p-6">
         <div className="flex items-center justify-between mb-5">
           <h3 className="text-white text-lg font-semibold">{title}</h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-white transition-colors">
+          <button onClick={onClose} disabled={busy} aria-label="Cerrar" className="text-gray-400 hover:text-white transition-colors">
             <X size={18} />
           </button>
         </div>
@@ -308,108 +314,5 @@ function DetalleRow({ label, value }: { label: string; value: string }) {
       <p className="text-gray-500 text-xs uppercase tracking-wider mb-0.5">{label}</p>
       <p className="text-white">{value}</p>
     </div>
-  );
-}
-
-function CreateUserModal({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
-  const [form, setForm] = useState({
-    rut: '',
-    correo: '',
-    nombre: '',
-    apellido: '',
-    id_tipo_usuario: 'Operario',
-    telefono: '',
-  });
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-
-  const last5 = form.rut.replace(/\D/g, '').slice(-5);
-
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
-    setForm((f) => ({ ...f, [k]: e.target.value }));
-
-  const submit = async () => {
-    setError('');
-    setSaving(true);
-    try {
-      const res = await fetch('/api/users', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        setError(data.error ?? 'No se pudo crear el usuario.');
-        return;
-      }
-      onCreated();
-    } catch {
-      setError('Error de conexión.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const field = 'w-full px-3 py-2 rounded-lg bg-white text-black outline-none';
-  return (
-    <Modal onClose={onClose} title="Crear usuario">
-      <div className="space-y-4">
-        <div>
-          <label className="text-gray-400 text-sm mb-1.5 block">RUT</label>
-          <input type="text" value={form.rut} onChange={set('rut')} placeholder="123456789" className={field} />
-          <p className="text-gray-500 text-xs mt-1">
-            Contraseña inicial: {last5 ? `últimos 5 dígitos del RUT → ${last5}` : '(se asigna automáticamente)'}
-          </p>
-        </div>
-        <div>
-          <label className="text-gray-400 text-sm mb-1.5 block">Correo</label>
-          <input type="email" value={form.correo} onChange={set('correo')} placeholder="usuario@cuellonegro.cl" className={field} />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="text-gray-400 text-sm mb-1.5 block">Nombre</label>
-            <input type="text" value={form.nombre} onChange={set('nombre')} className={field} />
-          </div>
-          <div>
-            <label className="text-gray-400 text-sm mb-1.5 block">Apellido</label>
-            <input type="text" value={form.apellido} onChange={set('apellido')} className={field} />
-          </div>
-        </div>
-        <div>
-          <label className="text-gray-400 text-sm mb-1.5 block">Cargo</label>
-          <select value={form.id_tipo_usuario} onChange={set('id_tipo_usuario')} className={field}>
-            {TIPOS_USUARIO.map((t) => (
-              <option key={t} value={t}>{t}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="text-gray-400 text-sm mb-1.5 block">Teléfono</label>
-          <input type="tel" value={form.telefono} onChange={set('telefono')} className={field} />
-        </div>
-
-        {error && (
-          <p className="text-red-400 text-sm text-center bg-red-500/10 border border-red-500/30 rounded-lg py-2">{error}</p>
-        )}
-      </div>
-
-      <div className="mt-6 flex gap-3 justify-end">
-        <button
-          onClick={onClose}
-          className="px-4 py-2.5 text-gray-300 border border-[#2a2a2a] rounded-lg hover:bg-[#252525] hover:text-white transition-colors"
-        >
-          Cancelar
-        </button>
-        <button
-          onClick={submit}
-          disabled={saving}
-          className="px-4 py-2.5 bg-amber-600 hover:bg-amber-500 text-white font-semibold rounded-lg transition-colors flex items-center gap-2 disabled:opacity-60"
-        >
-          {saving && <Loader2 size={15} className="animate-spin" />}
-          <UserRound size={15} />
-          Crear
-        </button>
-      </div>
-    </Modal>
   );
 }

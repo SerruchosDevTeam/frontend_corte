@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import type { ChangeEvent } from 'react';
-import { Home, LayoutGrid, AlertTriangle, ClipboardList, Boxes, FileText, Settings, ChevronLeft, ChevronRight, LogOut, User, Users } from 'lucide-react';
+import { Home, LayoutGrid, AlertTriangle, ClipboardList, Boxes, FileText, Settings, ChevronLeft, ChevronRight, LogOut, User, Users, Fence, Warehouse } from 'lucide-react';
 import { useApp, AppRole } from './AppProvider';
 
 interface SidebarProps {
@@ -26,6 +26,8 @@ const menuItems: MenuItem[] = [
   { href: '/alertas', icon: AlertTriangle, label: 'Alertas FIFO', roles: ['JEFE_PLANTA', ...REPARTO] },
   { href: '/ingresos', icon: ClipboardList, label: 'Lista de Ingresos', roles: ['JEFE_PLANTA'] },
   { href: '/inventario', icon: Boxes, label: 'Inventario', roles: ['JEFE_PLANTA', ...REPARTO] },
+  { href: '/patio', icon: Fence, label: 'Patio', roles: ['JEFE_PLANTA', ...REPARTO] },
+  { href: '/bodega-2', icon: Warehouse, label: 'Bodega 2', roles: ['JEFE_PLANTA', ...REPARTO] },
   { href: '/registro', icon: FileText, label: 'Ingresos y Despachos', roles: ['JEFE_PLANTA'] },
   { href: '/config', icon: Settings, label: 'Configuración', roles: ['JEFE_PLANTA'] },
   { href: '/usuarios', icon: Users, label: 'Usuarios', roles: ['JEFE_PLANTA'] },
@@ -75,7 +77,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 p-2 space-y-1 overflow-hidden">
+      <nav className="flex-1 p-2 space-y-1 overflow-y-auto">
         {allowedItems.map((item) => {
           const Icon = item.icon;
           const isActive = pathname === item.href || pathname?.startsWith(item.href + '/');

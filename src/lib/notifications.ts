@@ -6,6 +6,11 @@ export const notify = {
   ingreso: (lote: string) =>
     toast.success('Ingreso registrado', { description: `Lote ${lote} ingresado a la cámara` }),
 
+  usuarioEstado: (nombre: string, activo: boolean) =>
+    toast.success(`Usuario ${activo ? 'activado' : 'desactivado'}`, { description: nombre, duration: 3000 }),
+
+  usuarioCreado: () => toast.success('Usuario creado correctamente', { duration: 3000 }),
+
   despacho: (lote: string, destino?: string) =>
     toast.success('Despacho registrado', {
       description: `Lote ${lote} marcado como En Camión${destino ? ` · Destino: ${destino}` : ''}`,
