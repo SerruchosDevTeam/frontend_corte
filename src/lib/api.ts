@@ -4,6 +4,8 @@ import { CreatePalletDTO, Pallet, UpdatePalletDTO } from './types';
 // (proxy/mock); en producción apunta directo al backend Express vía env var.
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
+interface PalletOperationResponse { success: boolean; data: { guardado: boolean } }
+
 interface CrearPalletResponse {
   success: boolean;
   data: {
@@ -17,11 +19,12 @@ interface CrearPalletResponse {
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json' },
     ...init,
+    headers: { 'Content-Type': 'application/json', ...(typeof window !== 'undefined' && localStorage.getItem('corte_token') ? { Authorization: `Bearer ${localStorage.getItem('corte_token')}` } : {}) },
   });
-  if (!res.ok) throw new Error(`API error ${res.status}: ${path}`);
-  return res.json();
+  const result = await res.json();
+  if (!res.ok || result.success === false) throw new Error(typeof result.error === 'string' ? result.error : 'No se pudo guardar la operación.');
+  return result;
 }
 
 export const fetcher = async <T,>(url: string): Promise<T> => {
@@ -65,8 +68,13 @@ export const api = {
       return response.data;
     },
     update: (id: string, data: UpdatePalletDTO) =>
-      request<Pallet>(`/pallets/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+      request<PalletOperationResponse>(`/pallets/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    reorganizar: (movimientos: Pallet[], esperado: Pallet[]) =>
+      request<PalletOperationResponse>('/pallets/reorganizar', { method: 'POST', body: JSON.stringify({
+        movimientos: movimientos.map(p => ({ id: Number(p.id), posicion: p.posicion })),
+        esperado: esperado.map(p => ({ id: Number(p.id), posicion: p.posicion })),
+      }) }),
     despachar: (id: string, destino?: string) =>
-      request<Pallet>(`/pallets/${id}/despacho`, { method: 'POST', body: JSON.stringify({ destino }) }),
+      request<PalletOperationResponse>(`/pallets/${id}/despacho`, { method: 'POST', body: JSON.stringify({ destino }) }),
   },
 };

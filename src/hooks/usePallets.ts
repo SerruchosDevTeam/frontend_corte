@@ -16,7 +16,11 @@ export function usePallets() {
 
   const crear = (dto: CreatePalletDTO) => api.pallets.create(dto).then(p => { mutate(); return p; });
   const actualizar = (id: string, dto: UpdatePalletDTO) => api.pallets.update(id, dto).then(p => { mutate(); return p; });
-  const despachar = (id: string, destino?: string) => api.pallets.despachar(id, destino).then(p => { mutate(); return p; });
+  const despachar = async (id: string, destino?: string) => {
+    const result = await api.pallets.despachar(id, destino);
+    await mutate(current => current?.filter(p => p.id !== id), { revalidate: false });
+    return result;
+  };
 
   return { pallets: data ?? [], error, mutate, crear, actualizar, despachar };
 }

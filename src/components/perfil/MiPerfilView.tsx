@@ -5,7 +5,7 @@ import { Loader2, Pencil, Save, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { profileApi, type Profile } from '@/lib/account-inventory-api';
 
-const field = 'w-full h-[50px] bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl px-4 text-white text-sm focus:border-amber-500 focus:outline-none disabled:text-gray-400';
+const field = 'w-full h-[50px] bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl px-4 text-white text-sm focus:border-amber-500 focus:outline-none disabled:text-gray-500 disabled:bg-[#242424] disabled:border-[#333333] disabled:cursor-not-allowed';
 export function MiPerfilView() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -51,8 +51,9 @@ export function MiPerfilView() {
           <div className="flex-1 p-5 sm:p-8 space-y-8">
             <section aria-labelledby="personal-heading">
               <h3 id="personal-heading" className="text-white text-base font-semibold mb-4">Datos personales</h3>
+              <p className="text-gray-500 text-xs mb-4">Solo lectura: estos datos no se pueden modificar desde tu perfil.</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
-              {[['RUT', profile.rut], ['Nombre', profile.nombre], ['Apellido paterno', profile.apellidoPaterno], ['Apellido materno', profile.apellidoMaterno], ['Tipo de usuario', profile.tipoUsuario.nombreTipo], ['Estado', profile.estado ? 'Activo' : 'Inactivo']].map(([label, value]) => <div key={label}><p className="text-gray-400 text-xs mb-1.5">{label}</p><div className={`${field} flex items-center`}>{value || '—'}</div></div>)}
+              {[['RUT', profile.rut], ['Nombre', profile.nombre], ['Apellido paterno', profile.apellidoPaterno], ['Apellido materno', profile.apellidoMaterno], ['Tipo de usuario', profile.tipoUsuario.nombreTipo], ['Estado', profile.estado ? 'Activo' : 'Inactivo']].map(([label, value]) => <div key={label}><p className="text-gray-400 text-xs mb-1.5">{label}</p><div className="w-full min-h-[50px] bg-[#242424] border border-[#333333] rounded-xl px-4 text-gray-500 text-sm flex items-center cursor-not-allowed" title="Dato de solo lectura">{value || '—'}</div></div>)}
             </div>
             </section>
             <section aria-labelledby="contact-heading" className="border-t border-[#2a2a2a] pt-6">

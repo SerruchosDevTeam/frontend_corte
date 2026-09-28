@@ -3,34 +3,12 @@
 import { useState } from 'react';
 import { PackagePlus, Truck, Move, CalendarOff } from 'lucide-react';
 import { useRequireRole } from '@/hooks/useRequireRole';
+import { useActividad } from '@/hooks/useActividad';
 
 type Tipo = 'Ingreso' | 'Despacho' | 'Movimiento';
 type Filter = 'todos' | Tipo;
 
-interface MovimientoDia {
-  id: number;
-  tipo: Tipo;
-  hora: string; // HH:mm
-  lote: string;
-  estilo: string;
-  cantidad: number;
-  usuario: string;
-}
-
-const hoy = new Date().toISOString().slice(0, 10);
-
-// ponytail: mock data solo para UI, reemplazar con datos reales cuando exista backend
-const MOCK: MovimientoDia[] = [
-  { id: 1, tipo: 'Ingreso',    hora: '07:15', lote: '26-036', estilo: 'IPA',           cantidad: 48, usuario: 'C. Rojas' },
-  { id: 2, tipo: 'Ingreso',    hora: '08:02', lote: '26-037', estilo: 'Stout',         cantidad: 36, usuario: 'C. Rojas' },
-  { id: 3, tipo: 'Despacho',   hora: '09:30', lote: '26-033', estilo: 'Lager',         cantidad: 60, usuario: 'M. Soto' },
-  { id: 4, tipo: 'Movimiento', hora: '10:12', lote: '26-030', estilo: 'Pale Ale',      cantidad: 24, usuario: 'J. Pérez' },
-  { id: 5, tipo: 'Ingreso',    hora: '11:05', lote: '26-038', estilo: 'Weizen',        cantidad: 42, usuario: 'C. Rojas' },
-  { id: 6, tipo: 'Despacho',   hora: '13:40', lote: '26-032', estilo: 'IPA',           cantidad: 30, usuario: 'M. Soto' },
-  { id: 7, tipo: 'Movimiento', hora: '15:20', lote: '26-036', estilo: 'IPA',           cantidad: 12, usuario: 'J. Pérez' },
-  { id: 8, tipo: 'Despacho',   hora: '16:55', lote: '26-029', estilo: 'Porter',        cantidad: 54, usuario: 'M. Soto' },
-  { id: 9, tipo: 'Ingreso',    hora: '17:30', lote: '26-039', estilo: 'Amber Ale',     cantidad: 40, usuario: 'C. Rojas' },
-];
+const localDate = (value: Date) => `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
 
 const tipoConfig: Record<Tipo, { icon: typeof PackagePlus; badge: string; text: string; dot: string }> = {
   Ingreso:    { icon: PackagePlus, badge: 'bg-emerald-500/15 border-emerald-500/30', text: 'text-emerald-400', dot: 'bg-emerald-500' },
@@ -47,13 +25,13 @@ const TABS: { id: Filter; label: string }[] = [
 
 export function RegistroActividad() {
   const { isAllowed } = useRequireRole(['JEFE_PLANTA']);
-  const [fecha, setFecha] = useState(hoy);
+  const [fecha, setFecha] = useState(() => localDate(new Date()));
+  const { actividad, error, isLoading } = useActividad(isAllowed);
   const [filter, setFilter] = useState<Filter>('todos');
 
   if (!isAllowed) return null;
 
-  // ponytail: mock solo tiene datos de "hoy"; otra fecha muestra el empty state
-  const delDia = fecha === hoy ? MOCK : [];
+  const delDia = actividad.filter(m => localDate(new Date(m.fechaHora)) === fecha && m.tipo !== 'Nota').map(m => ({ ...m, tipo: m.tipo as Tipo, hora: new Date(m.fechaHora).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }) }));
   const filtered = filter === 'todos' ? delDia : delDia.filter(m => m.tipo === filter);
 
   const count = (t: Tipo) => delDia.filter(m => m.tipo === t).length;
@@ -71,7 +49,7 @@ export function RegistroActividad() {
             <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>
               Ingreso y Despacho — {fechaLabel}
             </h2>
-            <p className="text-gray-400 text-sm">Movimientos del día en cámara de frío</p>
+            <p className="text-gray-400 text-sm">Historial real · Últimos 100 movimientos, filtrados por fecha</p>
           </div>
           <input
             type="date"
@@ -118,10 +96,10 @@ export function RegistroActividad() {
 
       {/* Timeline */}
       <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-6">
-        {filtered.length === 0 ? (
+        {error ? <p role="alert" className="text-red-400">No se pudo cargar el historial de movimientos.</p> : isLoading ? <p className="text-gray-400">Cargando movimientos…</p> : filtered.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center py-12">
             <CalendarOff size={40} className="text-gray-600 mb-3" />
-            <p className="text-gray-400 font-medium">Sin movimientos registrados hoy</p>
+            <p className="text-gray-400 font-medium">Sin movimientos para esta fecha en el historial reciente</p>
             <p className="text-gray-600 text-sm mt-1">Los ingresos y despachos del día aparecerán aquí</p>
           </div>
         ) : (
@@ -150,8 +128,9 @@ export function RegistroActividad() {
                       <div className="flex flex-wrap items-baseline gap-x-2">
                         <span className="text-white font-semibold text-sm">{m.lote}</span>
                         <span className="text-gray-400 text-xs">{m.estilo}</span>
-                        <span className="text-gray-500 text-xs">· {m.cantidad} cajas</span>
+                        <span className="text-gray-500 text-xs">· {m.cantidad ?? 0} cajas</span>
                       </div>
+                      <p className="text-gray-400 text-xs mt-2">{m.descripcion}</p>
                     </div>
                   </div>
                 );

@@ -4,6 +4,8 @@ import { createContext, useContext, useState, ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSWRConfig } from 'swr';
 import { ActivityEntry, CreatePalletDTO, Pallet } from '@/lib/types';
+import { api } from '@/lib/api';
+import { aplicarMovimiento } from '@/lib/apilado';
 import { notify } from '@/lib/notifications';
 import { usePallets, PALLETS_KEY } from '@/hooks/usePallets';
 import { useActividad, ACTIVIDAD_KEY } from '@/hooks/useActividad';
@@ -28,6 +30,7 @@ interface AppContextValue {
   openNuevoIngreso: () => void;
   closeNuevoIngreso: () => void;
   registrarIngreso: (data: CreatePalletDTO) => Promise<void>;
+  reorganizarPallets: (moves: Pallet[], esperado: Pallet[]) => Promise<void>;
   actualizarPallet: (pallet: Pallet, nota: string) => Promise<void>;
   /** US-R5/R7: no despacha directo — abre el RegistroDespachoForm global. */
   despacharPallet: (pallet: Pallet) => void;
@@ -79,8 +82,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const palletDespacho = pallets.find(p => p.id === palletDespachoId) ?? null;
 
   const revalidate = () => {
-    globalMutate(PALLETS_KEY);
-    globalMutate(ACTIVIDAD_KEY);
+    void globalMutate(PALLETS_KEY);
+    void globalMutate(ACTIVIDAD_KEY);
+    void globalMutate('/pallets/lista');
+    void globalMutate(key => Array.isArray(key) && key[0] === 'inventario-ubicacion');
   };
 
   const selectPallet = (pallet: Pallet | null) => {
@@ -114,8 +119,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (oldPallet && (oldPallet.posicion.row !== palletActualizado.posicion.row || oldPallet.posicion.col !== palletActualizado.posicion.col)) {
         notify.movimiento(palletActualizado.lote);
       }
-    } catch {
+    } catch (error) {
       notify.error('No se pudo actualizar el pallet');
+      throw error;
     }
     setSelectedPalletId(null);
   };
@@ -127,15 +133,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   const confirmarDespacho = async (destino: string) => {
-    if (!palletDespacho) return;
+    if (!palletDespacho) throw new Error('El pallet ya no está disponible. Actualiza la página.');
     try {
       await despachar(palletDespacho.id, destino);
       revalidate();
       notify.despacho(palletDespacho.lote, destino);
-    } catch {
+    } catch (error) {
       notify.error('No se pudo registrar el despacho');
+      throw error;
     }
     setPalletDespachoId(null);
+  };
+
+  const reorganizarPallets = async (moves: Pallet[], esperado: Pallet[]) => {
+    await api.pallets.reorganizar(moves, esperado);
+    const updated = moves.reduce((items, move) => aplicarMovimiento(items, move.id, move.posicion), esperado);
+    await globalMutate(PALLETS_KEY, updated, { revalidate: false });
+    revalidate();
+    notify.movimiento('Reorganización de cámara');
   };
 
   const cancelarDespacho = () => setPalletDespachoId(null);
@@ -159,6 +174,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         closeNuevoIngreso: () => setShowNuevoIngreso(false),
         registrarIngreso,
         actualizarPallet,
+        reorganizarPallets,
         despacharPallet,
         palletDespacho,
         confirmarDespacho,

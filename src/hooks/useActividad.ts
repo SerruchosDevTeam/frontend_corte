@@ -12,7 +12,7 @@ interface ActividadResponse {
 }
 
 export function useActividad(enabled: boolean = true) {
-  const { data, error, mutate } = useSWR<ActividadResponse>(
+  const { data, error, mutate, isLoading } = useSWR<ActividadResponse>(
     enabled ? ACTIVIDAD_KEY : null,
     fetcher,
   );
@@ -20,6 +20,7 @@ export function useActividad(enabled: boolean = true) {
   return {
     actividad: data?.data ?? [],
     error,
+    isLoading,
     mutate,
   };
 }

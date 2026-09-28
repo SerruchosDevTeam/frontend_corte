@@ -1,9 +1,11 @@
 'use client';
 
 import Link from 'next/link';
+import useSWR from 'swr';
+import { profileApi } from '@/lib/account-inventory-api';
 import { notify } from '@/lib/notifications';
 import { useCallback, useEffect, useState } from 'react';
-import { Search, Plus, Eye, X, Loader2, Pencil, UserCheck, UserX } from 'lucide-react';
+import { Search, Plus, Loader2, Pencil, UserCheck, UserX } from 'lucide-react';
 import { usuariosApi, type Usuario as User } from '@/lib/usuarios-api';
 import { CreateUserModal } from './CreateUserModal';
 
@@ -20,12 +22,12 @@ const TIPO_COLORS: Record<string, string> = {
 };
 
 export function UsuariosView() {
+  const { data: myProfile } = useSWR('mi-perfil', profileApi.get);
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [estadoFilter, setEstadoFilter] = useState('cualquiera');
 
-  const [detailUser, setDetailUser] = useState<User | null>(null);
   const [statusUser, setStatusUser] = useState<User | null>(null);
   const [savingStatus, setSavingStatus] = useState(false);
   const [statusError, setStatusError] = useState('');
@@ -66,7 +68,6 @@ export function UsuariosView() {
     try {
       const updated = await usuariosApi.setEstado(statusUser.id, !statusUser.estado);
       setUsers((current) => current.map((user) => user.id === updated.id ? updated : user));
-      setDetailUser((current) => current?.id === updated.id ? updated : current);
       setError('');
       notify.usuarioEstado(`${updated.nombre} ${updated.apellido}`, updated.estado);
       setStatusUser(null);
@@ -144,7 +145,7 @@ export function UsuariosView() {
             <table className="w-full">
               <thead className="sticky top-0 bg-[#141414] border-b border-[#2a2a2a] z-10">
                 <tr>
-                  {['Nombre', 'Apellido', 'Cargo', 'RUT', 'Editar', 'Estado', ''].map((h) => (
+                  {['Nombre', 'Apellido', 'Cargo', 'RUT', 'Correo', 'Teléfono', 'Editar', 'Estado'].map((h) => (
                     <th
                       key={h}
                       className="px-4 py-3 text-left text-xs text-gray-500 font-medium uppercase tracking-wider first:pl-8 last:pr-8"
@@ -174,12 +175,14 @@ export function UsuariosView() {
                       </span>
                     </td>
                     <td className="px-4 py-3.5 text-gray-300 text-sm">{u.rut}</td>
+                    <td className="px-4 py-3.5 text-gray-300 text-sm">{u.correo || '—'}</td>
+                    <td className="px-4 py-3.5 text-gray-300 text-sm whitespace-nowrap">{u.telefono || '—'}</td>
                     <td className="px-4 py-3.5">
                       <Link href={`/usuarios/${u.id}/editar`} aria-label={`Editar usuario ${u.nombre} ${u.apellido}`} title="Editar usuario" className="inline-flex p-2 rounded-lg text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 transition-colors"><Pencil size={18} /></Link>
                     </td>
                     <td className="px-4 py-3.5 text-sm">
                       <div className="flex items-center gap-2">
-                        <button
+                        {myProfile && myProfile.idUsuario !== u.id && <button
                           type="button"
                           role="switch"
                           aria-checked={u.estado}
@@ -189,22 +192,10 @@ export function UsuariosView() {
                           className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 disabled:opacity-50 ${u.estado ? 'bg-amber-600' : 'bg-gray-600'}`}
                         >
                           <span className={`inline-block h-4 w-4 rounded-full bg-white transition-transform ${u.estado ? 'translate-x-6' : 'translate-x-1'}`} />
-                        </button>
+                        </button>}
                         <span className={u.estado ? 'text-emerald-400' : 'text-gray-400'}>
                           {u.estado ? 'Activo' : 'Inactivo'}
                         </span>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 pr-8">
-                      <div className="flex items-center gap-2 justify-end">
-                        <button
-                          onClick={() => setDetailUser(u)}
-                          className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-[#2a2a2a] transition-colors"
-                          title="Ver detalle"
-                        >
-                          <Eye size={15} />
-                        </button>
-
                       </div>
                     </td>
                   </tr>
@@ -221,32 +212,10 @@ export function UsuariosView() {
         )}
       </div>
 
-      {/* Modal detalle */}
-      {detailUser && (
-        <Modal onClose={() => setDetailUser(null)} title="Detalle de usuario">
-          <div className="space-y-4">
-            <Avatar nombre={detailUser.nombre} apellido={detailUser.apellido} />
-            <DetalleRow label="Nombre" value={`${detailUser.nombre} ${detailUser.apellido}`} />
-            <DetalleRow label="Cargo" value={detailUser.id_tipo_usuario} />
-            <DetalleRow label="RUT" value={detailUser.rut} />
-            <DetalleRow label="Correo" value={detailUser.correo} />
-            <DetalleRow label="Teléfono" value={detailUser.telefono} />
-          </div>
-          <div className="mt-6 flex justify-end">
-            <button
-              onClick={() => setDetailUser(null)}
-              className="px-4 py-2.5 text-gray-300 border border-[#2a2a2a] rounded-lg hover:bg-[#252525] hover:text-white transition-colors"
-            >
-              Cerrar
-            </button>
-          </div>
-        </Modal>
-      )}
-
       {/* Confirmación de cambio de estado */}
       {statusUser && (
         <div className="fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4">
-          <div role="dialog" aria-modal="true" aria-labelledby="status-question" aria-busy={savingStatus} className="w-full max-w-lg bg-[#1a1a1a] border border-[#2a2a2a] rounded-2xl shadow-2xl overflow-hidden">
+          <div role="dialog" aria-modal="true" aria-labelledby="status-question" aria-describedby="status-description" aria-busy={savingStatus} className="w-full max-w-lg bg-[#1a1a1a] border border-[#2a2a2a] rounded-2xl shadow-2xl overflow-hidden">
             <div className="px-6 pt-8 pb-6 text-center">
               <div className={`w-20 h-20 mx-auto mb-6 rounded-2xl flex items-center justify-center ${statusUser.estado ? 'bg-amber-600/20 text-amber-400' : 'bg-emerald-600/20 text-emerald-400'}`}>
                 {statusUser.estado ? <UserX size={40} /> : <UserCheck size={40} />}
@@ -254,6 +223,11 @@ export function UsuariosView() {
               <h2 id="status-question" className="text-white text-2xl sm:text-3xl font-semibold leading-snug">
                 ¿Seguro de {statusUser.estado ? 'desactivar' : 'activar'} el usuario {statusUser.nombre} {statusUser.apellido}?
               </h2>
+              <p id="status-description" className="mt-4 text-gray-400 text-sm leading-relaxed">
+                {statusUser.estado
+                  ? 'Al desactivar esta cuenta, el usuario no podrá iniciar sesión. Sus datos y registros se conservarán y podrás volver a activarlo cuando lo necesites.'
+                  : 'Al activar esta cuenta, el usuario podrá volver a iniciar sesión con sus credenciales y acceder a las funciones de su cargo.'}
+              </p>
               {statusError && <p role="alert" className="mt-4 text-red-400 text-sm">{statusError}</p>}
             </div>
             <div className="px-6 py-5 border-t border-[#2a2a2a] flex gap-3 justify-center">
@@ -277,44 +251,6 @@ export function UsuariosView() {
           }}
         />
       )}
-    </div>
-  );
-}
-
-/* ── Sub-componentes ──────────────────────────────────────────────────────── */
-
-function Modal({ title, onClose, children, busy = false }: { title: string; onClose: () => void; children: React.ReactNode; busy?: boolean }) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-label={title} aria-busy={busy} className="relative bg-[#1a1a1a] border border-[#2a2a2a] rounded-2xl shadow-2xl w-full max-w-md p-6">
-        <div className="flex items-center justify-between mb-5">
-          <h3 className="text-white text-lg font-semibold">{title}</h3>
-          <button onClick={onClose} disabled={busy} aria-label="Cerrar" className="text-gray-400 hover:text-white transition-colors">
-            <X size={18} />
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
-
-function Avatar({ nombre, apellido }: { nombre: string; apellido: string }) {
-  return (
-    <div className="flex flex-col items-center mb-2">
-      <div className="w-16 h-16 bg-amber-600 rounded-full flex items-center justify-center">
-        <span className="text-white text-xl font-bold">{nombre[0]}{apellido[0]}</span>
-      </div>
-    </div>
-  );
-}
-
-function DetalleRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-gray-500 text-xs uppercase tracking-wider mb-0.5">{label}</p>
-      <p className="text-white">{value}</p>
     </div>
   );
 }

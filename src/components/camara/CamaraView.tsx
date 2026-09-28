@@ -11,7 +11,7 @@ import { maxNivelesPara } from '@/lib/constants';
 
 export function CamaraView() {
   const router = useRouter();
-  const { pallets, selectedPallet, selectPallet, openNuevoIngreso, actualizarPallet, currentRole } = useApp();
+  const { pallets, selectedPallet, selectPallet, openNuevoIngreso, reorganizarPallets, currentRole } = useApp();
 
   // US-R9 — modo Reorganizar: arrastra (o toca-toca) el pallet a la celda destino.
   // Los movimientos quedan pendientes hasta confirmar al salir ("¿Desea guardar los cambios?").
@@ -19,6 +19,9 @@ export function CamaraView() {
   const [movingPallet, setMovingPallet] = useState<Pallet | null>(null);
   const [previewDestino, setPreviewDestino] = useState<{ row: number; col: number; nivel: number } | null>(null);
   const [moves, setMoves] = useState<Pallet[]>([]);
+  const [base, setBase] = useState<Pallet[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
   // Acción a ejecutar tras responder el diálogo (salir del modo o navegar a otra página).
   const pendingActionRef = useRef<(() => void) | null>(null);
@@ -27,18 +30,12 @@ export function CamaraView() {
   // Cada movimiento se simula con la misma lógica del store: la celda de origen se compacta
   // (nivel 2 → 1) y la de destino se desplaza si entra en un nivel ocupado.
   const projected = useMemo(() => {
-    let next = pallets;
+    let next = modoReorganizar ? base : pallets;
     for (const m of moves) {
       next = aplicarMovimiento(next, m.id, m.posicion);
     }
     return next;
-  }, [pallets, moves]);
-
-  const aplicarMoves = async () => {
-    for (const m of moves) {
-      await actualizarPallet({ ...m, posicion: m.posicion }, 'Reorganización manual');
-    }
-  };
+  }, [pallets, moves, modoReorganizar, base]);
 
   const salirReorganizar = () => {
     if (moves.length > 0) {
@@ -59,6 +56,8 @@ export function CamaraView() {
     if (modoReorganizar) {
       salirReorganizar();
     } else {
+      setBase(pallets);
+      setSaveError('');
       setModoReorganizar(true);
       setMovingPallet(null);
       setPreviewDestino(null);
@@ -66,14 +65,21 @@ export function CamaraView() {
   };
 
   const handleConfirmAceptar = async () => {
-    await aplicarMoves();
-    setMoves([]);
-    setConfirmOpen(false);
-    pendingActionRef.current?.();
-    pendingActionRef.current = null;
+    if (saving) return;
+    setSaving(true); setSaveError('');
+    try {
+      await reorganizarPallets(moves, base);
+      setMoves([]);
+      setConfirmOpen(false);
+      pendingActionRef.current?.();
+      pendingActionRef.current = null;
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'No se pudo guardar la reorganización.');
+    } finally { setSaving(false); }
   };
 
   const handleConfirmCancelar = () => {
+    if (saving) return;
     setMoves([]);
     setConfirmOpen(false);
     pendingActionRef.current?.();
@@ -96,7 +102,7 @@ export function CamaraView() {
     const nivel = movingPallet.envase === 'Lata'
       ? nivelMax // la Lata siempre en el tope
       : Math.max(1, Math.min(nivelSolicitado ?? nivelMax, nivelMax));
-    setMoves(prev => [...prev.filter(m => m.id !== movingPallet.id), { ...movingPallet, posicion: { row, col, nivel } }]);
+    setMoves(prev => [...prev, { ...movingPallet, posicion: { row, col, nivel } }]);
     setMovingPallet(null);
   };
 
@@ -208,18 +214,21 @@ export function CamaraView() {
             <p className="text-gray-400 text-sm mb-5">
               Hay {moves.length} movimiento{moves.length !== 1 ? 's' : ''} de reorganización sin guardar.
             </p>
+            {saveError && <p role="alert" className="text-red-400 text-sm mb-4">{saveError}</p>}
             <div className="flex gap-3">
               <button
+                disabled={saving}
                 onClick={handleConfirmCancelar}
                 className="flex-1 py-3 border border-[#2a2a2a] text-gray-400 rounded-xl hover:bg-[#252525] hover:text-white transition-colors font-medium"
               >
-                Cancelar
+                Descartar
               </button>
               <button
+                disabled={saving}
                 onClick={handleConfirmAceptar}
                 className="flex-[2] py-3 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold transition-colors"
               >
-                Aceptar
+                {saving ? 'Guardando…' : 'Guardar cambios'}
               </button>
             </div>
           </div>
