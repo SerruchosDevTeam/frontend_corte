@@ -24,12 +24,26 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json();
 }
 
-export const fetcher = <T,>(url: string): Promise<T> =>
-    // Concatenamos API_BASE con la url que viene de SWR
-    fetch(`${API_BASE}${url}`).then(r => {
-      if (!r.ok) throw new Error(`API error ${r.status}: ${url}`);
-      return r.json();
-    });
+export const fetcher = async <T,>(url: string): Promise<T> => {
+  const token =
+    typeof window !== 'undefined'
+      ? localStorage.getItem('corte_token')
+      : null;
+
+  const response = await fetch(`${API_BASE}${url}`, {
+    headers: token
+      ? {
+        Authorization: `Bearer ${token}`,
+      }
+      : {},
+  });
+
+  if (!response.ok) {
+    throw new Error(`API error ${response.status}: ${url}`);
+  }
+
+  return response.json();
+};
 
 export const api = {
   pallets: {

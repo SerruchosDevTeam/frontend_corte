@@ -2,13 +2,24 @@
 
 import useSWR from 'swr';
 import { ActivityEntry } from '@/lib/types';
-import { API_BASE, fetcher } from '@/lib/api';
-export const ACTIVIDAD_KEY = `${API_BASE}/actividad`;
+import { fetcher } from '@/lib/api';
 
-// Registro de actividad (ingresos/despachos/movimientos/notas).
-// fallbackData: el frontend sigue siendo demostrable sin backend.
-export function useActividad() {
-  const { data, error, mutate } = useSWR<ActivityEntry[]>(ACTIVIDAD_KEY, fetcher);
+export const ACTIVIDAD_KEY = '/actividad';
 
-  return { actividad: data ?? [], error, mutate };
+interface ActividadResponse {
+  success: boolean;
+  data: ActivityEntry[];
+}
+
+export function useActividad(enabled: boolean = true) {
+  const { data, error, mutate } = useSWR<ActividadResponse>(
+    enabled ? ACTIVIDAD_KEY : null,
+    fetcher,
+  );
+
+  return {
+    actividad: data?.data ?? [],
+    error,
+    mutate,
+  };
 }

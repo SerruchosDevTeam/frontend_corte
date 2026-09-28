@@ -48,7 +48,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { mutate: globalMutate } = useSWRConfig();
   const { pallets, crear, actualizar, despachar } = usePallets();
-  const { actividad } = useActividad();
+  const { actividad } = useActividad(true);
 
   const [currentRole, setRole] = useState<AppRole>('JEFE_PLANTA');
   const [currentRut, setCurrentRut] = useState<string | null>(null);
