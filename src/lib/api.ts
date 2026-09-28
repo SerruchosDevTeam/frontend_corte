@@ -74,6 +74,8 @@ export const api = {
         movimientos: movimientos.map(p => ({ id: Number(p.id), posicion: p.posicion })),
         esperado: esperado.map(p => ({ id: Number(p.id), posicion: p.posicion })),
       }) }),
+    despacharVarios: (ids: string[], destino: string) =>
+      request<PalletOperationResponse>('/pallets/despachar-varios', { method: 'POST', body: JSON.stringify({ ids: ids.map(Number), destino }) }),
     despachar: (id: string, destino?: string) =>
       request<PalletOperationResponse>(`/pallets/${id}/despacho`, { method: 'POST', body: JSON.stringify({ destino }) }),
   },

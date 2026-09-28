@@ -1,6 +1,12 @@
 'use client';
 
-import { AlertTriangle, Clock, CheckCircle, MapPin, Truck } from 'lucide-react';
+import { AlertTriangle, Clock, CheckCircle, MapPin, Truck, ListChecks } from 'lucide-react';
+import { api } from '@/lib/api';
+import { useSWRConfig } from 'swr';
+import { PALLETS_KEY } from '@/hooks/usePallets';
+import { toast } from 'sonner';
+import { DespacharVarios } from '@/components/pallets/DespacharVarios';
+import { Pallet } from '@/lib/types';
 import { useState } from 'react';
 import { FIFOStatus } from '@/lib/types';
 import { calcularHorasRestantes, calcularEstadoFIFO } from '@/lib/fifo';
@@ -13,7 +19,22 @@ export function AlertasView() {
   const { pallets, verEnCamara, despacharPallet } = useApp();
   const [filter, setFilter] = useState<FilterTab>('todos');
 
-  const palletsActivos = pallets.filter(p => p.estado !== 'Entregado');
+  const { mutate } = useSWRConfig();
+  const [selecting, setSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [confirmation, setConfirmation] = useState<Pallet[] | null>(null);
+  const cancelSelection = () => { setSelecting(false); setSelectedIds([]); setConfirmation(null); };
+  const selected = pallets.filter(p => p.estado === 'En Cámara' && selectedIds.includes(p.id));
+  const confirmDispatch = async (destino: string) => {
+    if (!confirmation) return;
+    const ids = confirmation.map(p => p.id);
+    await api.pallets.despacharVarios(ids, destino);
+    await mutate(PALLETS_KEY, (current: Pallet[] | undefined) => current?.filter(p => !ids.includes(p.id)), { revalidate: false });
+    cancelSelection();
+    toast.success(`${ids.length} pallets despachados`, { description: destino, duration: 3000 });
+    void mutate(() => true).catch(() => undefined);
+  };
+  const palletsActivos = pallets.filter(p => p.estado === 'En Cámara');
   const enriched = palletsActivos
     .map(p => ({ ...p, fifo: calcularEstadoFIFO(p), horas: calcularHorasRestantes(p.fechaEnvasado, p.estilo) }))
     .sort((a, b) => a.horas - b.horas);
@@ -51,6 +72,7 @@ export function AlertasView() {
         {/* Fila top: lote + badge */}
         <div className="flex items-start justify-between gap-2 mb-3">
           <div className="flex items-center gap-2 min-w-0">
+            {selecting && <input type="checkbox" aria-label={`Seleccionar pallet ${p.id}, lote ${p.lote}`} checked={selectedIds.includes(p.id)} onChange={e => setSelectedIds(ids => e.target.checked ? [...ids, p.id] : ids.filter(id => id !== p.id))} className="w-5 h-5 accent-amber-600 shrink-0" />}
             <config.Icon size={15} className={`${config.text} shrink-0`} />
             <span className="text-white font-semibold truncate">{p.lote}</span>
             <span className="text-gray-400 text-sm shrink-0">· {p.estilo}</span>
@@ -85,7 +107,7 @@ export function AlertasView() {
         </div>
 
         {/* Acciones */}
-        <div className="flex gap-2">
+        {!selecting && <div className="flex gap-2">
           <button
             onClick={() => verEnCamara(p)}
             className="flex-1 py-2.5 text-xs text-gray-300 border border-[#3a3a3a] rounded-lg hover:bg-[#252525] hover:text-white transition-colors"
@@ -103,7 +125,7 @@ export function AlertasView() {
             <Truck size={12} />
             Despachar
           </button>
-        </div>
+        </div>}
       </div>
     );
   };
@@ -117,6 +139,7 @@ export function AlertasView() {
             <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>Alertas FIFO</h2>
             <p className="text-gray-400 text-sm">Prioridad de salida por criticidad y tolerancia</p>
           </div>
+          {!selecting && <button onClick={() => setSelecting(true)} disabled={!palletsActivos.length} className="flex items-center justify-center gap-2 px-4 py-2.5 text-white rounded-xl font-semibold text-sm transition-colors btn-golden disabled:opacity-40"><ListChecks size={18} />Seleccionar</button>}
         </div>
 
         {/* Summary pills — wrappable */}
@@ -209,6 +232,8 @@ export function AlertasView() {
           </div>
         )}
       </div>
+      {selecting && <div className="shrink-0 p-4 border-t border-[#2a2a2a] bg-[#1a1a1a] flex items-center justify-center gap-3"><button onClick={cancelSelection} className="px-6 py-3 rounded-xl text-gray-300 border border-[#3a3a3a] hover:bg-[#252525]">Cancelar</button><button disabled={!selected.length} onClick={() => setConfirmation(selected)} className="px-6 py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold disabled:opacity-40">Despachar {selected.length}</button></div>}
+      {confirmation && <DespacharVarios selected={confirmation} pallets={pallets} onCancel={cancelSelection} onConfirm={confirmDispatch} />}
     </div>
   );
 }
