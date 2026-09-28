@@ -1,0 +1,25 @@
+import { API_BASE } from './api';
+
+export interface Envase { idEnvase: number; nombreEnvase: string; activo: boolean }
+export interface Cerveza { idCerveza: number; nombreCerveza: string; vidaUtil: number; horasMaxFueraACamara: number; activo: boolean }
+export interface AlertaConfig { clave: string; nombre: string; tipo: 'STOCK_MINIMO' | 'STOCK_MAXIMO' | 'VENCIMIENTO' | 'ORDEN'; valor: number | null; orden: 'FEFO' | 'FIFO'; activo: boolean }
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = localStorage.getItem('corte_token');
+  if (!token) throw new Error('Inicie sesión nuevamente para administrar la configuración.');
+  const response = await fetch(`${API_BASE}/config/${path}`, {
+    ...init, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+  });
+  const result = await response.json();
+  if (!response.ok || !result.success) throw new Error(typeof result.error === 'string' ? result.error : 'No se pudo completar la operación.');
+  return result.data;
+}
+
+export const configApi = {
+  envases: () => request<Envase[]>('envases'),
+  cervezas: () => request<Cerveza[]>('cervezas'),
+  alertas: () => request<AlertaConfig[]>('alertas'),
+  guardarEnvase: (data: Omit<Envase, 'idEnvase'>, id?: number) => request<Envase>(`envases${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: JSON.stringify(data) }),
+  guardarCerveza: (data: Omit<Cerveza, 'idCerveza'>, id?: number) => request<Cerveza>(`cervezas${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: JSON.stringify(data) }),
+  guardarAlerta: (data: Omit<AlertaConfig, 'clave'>, clave?: string) => request<AlertaConfig>(`alertas${clave ? `/${encodeURIComponent(clave)}` : ''}`, { method: clave ? 'PUT' : 'POST', body: JSON.stringify(data) }),
+};

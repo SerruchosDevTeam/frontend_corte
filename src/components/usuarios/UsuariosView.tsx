@@ -110,11 +110,13 @@ export function UsuariosView() {
               className="w-full bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl pl-9 pr-3 py-3 text-white placeholder-gray-500 focus:border-amber-500 focus:outline-none text-sm"
             />
           </div>
-          <select aria-label="Filtrar por estado" value={estadoFilter} onChange={e => setEstadoFilter(e.target.value)} className="bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl px-3 py-3 text-white text-sm focus:border-amber-500 focus:outline-none">
+          <div className="flex items-center gap-1.5 bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl px-3 py-2.5 w-full sm:w-[160px] min-w-[130px] focus-within:border-amber-500">
+          <select aria-label="Filtrar por estado" value={estadoFilter} onChange={e => setEstadoFilter(e.target.value)} className="bg-transparent text-white text-sm focus:outline-none w-full">
             <option value="cualquiera">Cualquiera</option>
             <option value="activo">Activo</option>
             <option value="inactivo">Inactivo</option>
           </select>
+          </div>
           <span className="text-gray-500 text-sm shrink-0 sm:ml-auto">{filtered.length} usuarios</span>
         </div>
       </div>
