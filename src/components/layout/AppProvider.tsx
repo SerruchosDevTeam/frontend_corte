@@ -51,11 +51,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { mutate: globalMutate } = useSWRConfig();
   const { pallets, crear, actualizar, despachar } = usePallets();
-  const { actividad } = useActividad(true);
-
   const [currentRole, setRole] = useState<AppRole>('JEFE_PLANTA');
   const [currentRut, setCurrentRut] = useState<string | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+
+  // /api/actividad exige token: no se consulta hasta que haya sesión (evita 401 en /login).
+  const { actividad } = useActividad(isLoggedIn);
 
   const login = (rut: string, role: AppRole, token?: string) => {
     setIsLoggedIn(true);
