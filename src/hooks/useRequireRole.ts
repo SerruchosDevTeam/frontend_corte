@@ -3,10 +3,11 @@ import { useRouter } from 'next/navigation';
 import { useApp, AppRole } from '@/components/layout/AppProvider';
 
 export function useRequireRole(allowedRoles: AppRole[], redirectUrl: string = '/inventario') {
-  const { currentRole, isLoggedIn } = useApp();
+  const { currentRole, isLoggedIn, sessionReady } = useApp();
   const router = useRouter();
 
   useEffect(() => {
+    if (!sessionReady) return;
     if (!isLoggedIn) {
       router.push('/login');
       return;
@@ -14,7 +15,7 @@ export function useRequireRole(allowedRoles: AppRole[], redirectUrl: string = '/
     if (!allowedRoles.includes(currentRole)) {
       router.push(redirectUrl);
     }
-  }, [currentRole, allowedRoles, router, redirectUrl, isLoggedIn]);
+  }, [currentRole, allowedRoles, router, redirectUrl, isLoggedIn, sessionReady]);
 
-  return { isAllowed: isLoggedIn && allowedRoles.includes(currentRole), currentRole };
+  return { isAllowed: sessionReady && isLoggedIn && allowedRoles.includes(currentRole), currentRole };
 }
