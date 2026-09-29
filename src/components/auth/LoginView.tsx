@@ -3,6 +3,7 @@
 import { useState, FormEvent } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useApp } from '@/components/layout/AppProvider';
+import { API_BASE } from '@/lib/api';
 
 const TITLE_FONT = "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif";
 
@@ -16,22 +17,29 @@ export function LoginView() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
+    if (!rut.trim() || !password) {
+      setError('Ingrese RUT o correo y contraseña');
+      return;
+    }
     setLoading(true);
 
     try {
-      const res = await fetch('/api/auth/login', {
+      // Directo al backend, como el resto de la app: en producción Caddy enruta todo /api/* a Express,
+      // así que la ruta interna de Next /api/auth/login nunca se ejecuta allí.
+      const res = await fetch(`${API_BASE}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identificador: rut, password }),
       });
-      const data = await res.json();
+      const body = await res.json();
+      const sesion = body.data;
 
-      if (!res.ok || !data.success) {
-        setError(data.error ?? 'No se pudo iniciar sesión');
+      if (!res.ok || !body.success || !sesion?.token || !sesion?.role) {
+        setError(typeof body.error === 'string' ? body.error : 'No se pudo iniciar sesión');
         return;
       }
 
-      login(data.rut, data.role, data.token);
+      login(sesion.rut, sesion.role, sesion.token);
     } catch {
       setError('Error de conexión. Intente nuevamente.');
     } finally {
