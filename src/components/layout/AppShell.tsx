@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, ReactNode } from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Toaster } from 'sonner';
 import { Sidebar } from './Sidebar';
 import { AppProvider, useApp } from './AppProvider';
@@ -57,7 +57,8 @@ function GlobalOverlays() {
 // Shell interior: decide si mostrar la sidebar según la ruta y el estado de sesión.
 function ShellInner({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { isLoggedIn } = useApp();
+  const router = useRouter();
+  const { isLoggedIn, sessionReady } = useApp();
 
   // Colapsar sidebar por defecto en pantallas pequeñas.
   // Se inicializa en false (SSR) y se ajusta tras montar para evitar hydration mismatch.
@@ -66,6 +67,14 @@ function ShellInner({ children }: { children: ReactNode }) {
   useEffect(() => {
     setSidebarCollapsed(window.innerWidth < 768);
   }, []);
+
+  // Guardia central: sin sesión solo se puede estar en /login; con sesión, /login lleva al dashboard.
+  const enLogin = pathname === '/login';
+  useEffect(() => {
+    if (!sessionReady) return;
+    if (!isLoggedIn && !enLogin) router.replace('/login');
+    else if (isLoggedIn && enLogin) router.replace('/dashboard');
+  }, [sessionReady, isLoggedIn, enLogin, router]);
 
   // Se oculta la sidebar en /login (pantalla de acceso completa) y mientras no haya sesión.
   const esLogin = pathname === '/login' || !isLoggedIn;
@@ -83,7 +92,8 @@ function ShellInner({ children }: { children: ReactNode }) {
       )}
 
       <main className="flex-1 overflow-auto min-w-0">
-        {children}
+        {/* No renderizar páginas protegidas antes de saber si hay sesión (evita parpadeos y fetch sin token). */}
+        {enLogin || (sessionReady && isLoggedIn) ? children : null}
       </main>
 
       {showSidebar && <GlobalOverlays />}

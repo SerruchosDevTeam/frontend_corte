@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSWRConfig } from 'swr';
 import { ActivityEntry, CreatePalletDTO, Pallet } from '@/lib/types';
@@ -12,6 +12,30 @@ import { useActividad, ACTIVIDAD_KEY } from '@/hooks/useActividad';
 
 export type AppRole = 'JEFE_PLANTA' | 'PERSONAL_REPARTO' | 'OPERARIO' | 'ENCARGADO';
 
+const APP_ROLES: AppRole[] = ['JEFE_PLANTA', 'PERSONAL_REPARTO', 'OPERARIO', 'ENCARGADO'];
+const TOKEN_KEY = 'corte_token';
+
+interface SesionGuardada { rut: string | null; role: AppRole }
+
+// Lee la sesión desde el JWT guardado (payload: { rut, rol, exp }) para sobrevivir a un F5.
+// Solo decodifica: la firma la valida el backend en cada request.
+function leerSesionGuardada(): SesionGuardada | null {
+  try {
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (!token) return null;
+    const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(decodeURIComponent(escape(atob(base64))));
+    const expirado = typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now();
+    if (expirado || !APP_ROLES.includes(payload.rol)) {
+      localStorage.removeItem(TOKEN_KEY);
+      return null;
+    }
+    return { rut: payload.rut ?? null, role: payload.rol };
+  } catch {
+    return null;
+  }
+}
+
 // Estado global mínimo compartido entre páginas (React Context liviano):
 // pallet seleccionado, modal de nuevo ingreso, form de despacho, y los datos del API vía SWR.
 interface AppContextValue {
@@ -19,6 +43,8 @@ interface AppContextValue {
   setRole: (role: AppRole) => void;
   currentRut: string | null;
   isLoggedIn: boolean;
+  /** false hasta terminar de restaurar la sesión desde localStorage (no redirigir antes). */
+  sessionReady: boolean;
   login: (rut: string, role: AppRole, token?: string) => void;
   logout: () => void;
   pallets: Pallet[];
@@ -54,6 +80,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [currentRole, setRole] = useState<AppRole>('JEFE_PLANTA');
   const [currentRut, setCurrentRut] = useState<string | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [sessionReady, setSessionReady] = useState(false);
+
+  useEffect(() => {
+    const sesion = leerSesionGuardada();
+    if (sesion) {
+      setIsLoggedIn(true);
+      setCurrentRut(sesion.rut);
+      setRole(sesion.role);
+    }
+    setSessionReady(true);
+  }, []);
 
   // /api/actividad exige token: no se consulta hasta que haya sesión (evita 401 en /login).
   const { actividad } = useActividad(isLoggedIn);
@@ -62,14 +99,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setIsLoggedIn(true);
     setCurrentRut(rut);
     setRole(role);
-    if (token) localStorage.setItem('corte_token', token);
+    if (token) localStorage.setItem(TOKEN_KEY, token);
     router.push('/dashboard');
   };
 
   const logout = () => {
     setIsLoggedIn(false);
     setCurrentRut(null);
-    localStorage.removeItem('corte_token');
+    localStorage.removeItem(TOKEN_KEY);
     router.push('/login');
   };
 
@@ -163,6 +200,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setRole,
         currentRut,
         isLoggedIn,
+        sessionReady,
         login,
         logout,
         pallets,
