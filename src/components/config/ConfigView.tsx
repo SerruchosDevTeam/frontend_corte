@@ -2,7 +2,8 @@
 
 import { useState, type ReactNode, type FormEvent } from 'react';
 import useSWR from 'swr';
-import { Settings, ShieldCheck, Package, Beer, Bell, Plus, Pencil, Loader2 } from 'lucide-react';
+import { notify } from '@/lib/notifications';
+import { Settings, ShieldCheck, Package, Beer, Bell, BellOff, PackageCheck, PackageX, CircleCheck, CircleX, Plus, Pencil, Loader2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { configApi, type Envase, type Cerveza, type AlertaConfig } from '@/lib/config-api';
 
@@ -13,6 +14,9 @@ const cell = 'px-4 py-3.5 text-sm text-gray-300';
 const tipos = { STOCK_MINIMO: 'Stock mínimo', STOCK_MAXIMO: 'Stock máximo', VENCIMIENTO: 'Vencimiento', ORDEN: 'FEFO / Orden' };
 const permisos = ['Consultar inventario', 'Ver cámara y alertas', 'Ingresos y despachos', 'Administrar usuarios', 'Configuración'];
 const cargos = ['Jefe de planta', 'Ayudante', 'Calidad', 'Personal de reparto'];
+
+type StatusTarget = { tipo: 'envase'; row: Envase } | { tipo: 'cerveza'; row: Cerveza } | { tipo: 'alerta'; row: AlertaConfig };
+const labels = { envase: 'Envase', cerveza: 'Cerveza', alerta: 'Alerta' };
 
 type Editor = { tipo: 'envase'; row?: Envase } | { tipo: 'cerveza'; row?: Cerveza } | { tipo: 'alerta'; row?: AlertaConfig };
 
@@ -32,8 +36,13 @@ function State({ loading, error, empty, retry }: { loading: boolean; error: unkn
   if (empty) return <p className="p-4 text-gray-400 text-sm">Aún no hay registros. Agrega el primero con el botón superior.</p>;
   return null;
 }
-function Status({ active }: { active: boolean }) {
-  return <span className={`text-xs rounded-lg px-2 py-1 ${active ? 'bg-amber-500/10 text-amber-400' : 'bg-[#292929] text-gray-400'}`}>{active ? 'Activo' : 'Inactivo'}</span>;
+function Status({ active, label, onClick, disabled }: { active: boolean; label: string; onClick: () => void; disabled: boolean }) {
+  return <div className="flex items-center gap-2">
+    <button type="button" role="switch" aria-checked={active} aria-label={`Estado de ${label}`} disabled={disabled} onClick={onClick}
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 disabled:opacity-50 ${active ? 'bg-amber-600' : 'bg-gray-600'}`}>
+      <span className={`inline-block h-4 w-4 rounded-full bg-white transition-transform ${active ? 'translate-x-6' : 'translate-x-1'}`} />
+    </button><span className={active ? 'text-emerald-400' : 'text-gray-400'}>{active ? 'Activo' : 'Inactivo'}</span>
+  </div>;
 }
 function Edit({ label, onClick }: { label: string; onClick: () => void }) {
   return <button className={secondary} aria-label={`Editar ${label}`} onClick={onClick}><Pencil size={14} />Editar</button>;
@@ -44,21 +53,46 @@ export function ConfigView() {
   const cervezas = useSWR('config/cervezas', configApi.cervezas);
   const alertas = useSWR('config/alertas', configApi.alertas);
   const [editor, setEditor] = useState<Editor | null>(null);
-  const [notice, setNotice] = useState('');
-  const saved = async (kind: Editor['tipo']) => {
-    setEditor(null);
-    setNotice('Cambios guardados correctamente.');
+  const [statusTarget, setStatusTarget] = useState<StatusTarget | null>(null);
+  const [savingStatus, setSavingStatus] = useState(false);
+  const [statusError, setStatusError] = useState('');
+  const refresh = async (kind: Editor['tipo']) => {
     try {
       if (kind === 'envase') await envases.mutate();
       if (kind === 'cerveza') await cervezas.mutate();
       if (kind === 'alerta') await alertas.mutate();
     } catch {
-      setNotice('Los cambios se guardaron, pero no se pudo actualizar la lista. Usa Reintentar para recargarla.');
+      notify.error('Los cambios se guardaron, pero falló la actualización de la lista. Usa Reintentar.');
     }
+  };
+  const saved = async (kind: Editor['tipo']) => { setEditor(null); await refresh(kind); };
+  const openStatus = (target: StatusTarget) => { setStatusError(''); setStatusTarget(target); };
+  const confirmStatus = async () => {
+    if (!statusTarget || savingStatus) return;
+    setSavingStatus(true); setStatusError('');
+    const target = statusTarget;
+    const activo = !target.row.activo;
+    try {
+      if (target.tipo === 'envase') {
+        const updated = await configApi.estadoEnvase(target.row.idEnvase, activo);
+        await envases.mutate(rows => rows?.map(row => row.idEnvase === updated.idEnvase ? updated : row), { revalidate: false });
+      } else if (target.tipo === 'cerveza') {
+        const updated = await configApi.estadoCerveza(target.row.idCerveza, activo);
+        await cervezas.mutate(rows => rows?.map(row => row.idCerveza === updated.idCerveza ? updated : row), { revalidate: false });
+      } else {
+        const updated = await configApi.estadoAlerta(target.row.clave, activo);
+        await alertas.mutate(rows => rows?.map(row => row.clave === updated.clave ? updated : row), { revalidate: false });
+      }
+      const name = target.tipo === 'envase' ? target.row.nombreEnvase : target.tipo === 'cerveza' ? target.row.nombreCerveza : target.row.nombre;
+      notify.configuracion(`${labels[target.tipo]} ${activo ? 'activad' : 'desactivad'}${target.tipo === 'envase' ? 'o' : 'a'}`, name);
+      setStatusTarget(null);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'No se pudo cambiar el estado.';
+      setStatusError(message); notify.error(`Falló el cambio de estado: ${message}`);
+    } finally { setSavingStatus(false); }
   };
   return <div className="p-4 sm:p-8 max-w-7xl space-y-6">
     <div><h2 className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>Configuración</h2><p className="text-gray-400 text-sm">Permisos, catálogos y tipos de alertas del sistema</p></div>
-    {notice && <p role="status" className="text-amber-400 bg-amber-500/10 rounded-lg px-4 py-3 text-sm">{notice}</p>}
     <Section title="Permisos de usuarios" description="Accesos actuales a las secciones por cargo. Solo consulta por ahora." icon={<ShieldCheck size={18} />} action={<button disabled className={secondary} title="Los cargos son de solo consulta por ahora"><Plus size={16} />Nuevo cargo</button>}>
       <Table title="Permisos por cargo" headers={['Cargo', ...permisos, 'Editar']}>
         {cargos.map((cargo, index) => <tr key={cargo}><th scope="row" className={`${cell} font-medium whitespace-nowrap`}>{cargo}</th>{permisos.map((permiso, i) => <td key={permiso} className={cell}><input type="checkbox" checked={index === 0 || i < 2} disabled aria-label={`${cargo}: ${permiso}`} className="w-4 h-4 accent-amber-500" /></td>)}<td className={cell}><button disabled className={secondary} aria-label={`Editar permisos de ${cargo}`} title="Solo consulta por ahora"><Pencil size={14} />Editar</button></td></tr>)}
@@ -66,19 +100,37 @@ export function ConfigView() {
     </Section>
     <Section title="Tipos de envase" description="Administra los envases registrados en la base de datos." icon={<Package size={18} />} action={<button className={primary} onClick={() => setEditor({ tipo: 'envase' })}><Plus size={16} />Nuevo envase</button>}>
       <Table title="Tipos de envase" headers={['Envase', 'Estado', 'Editar']}>
-        {envases.data?.map(row => <tr key={row.idEnvase}><td className={cell}>{row.nombreEnvase}</td><td className={cell}><Status active={row.activo} /></td><td className={cell}><Edit label={row.nombreEnvase} onClick={() => setEditor({ tipo: 'envase', row })} /></td></tr>)}
+        {envases.data?.map(row => <tr key={row.idEnvase}><td className={cell}>{row.nombreEnvase}</td><td className={cell}><Status active={row.activo} label={row.nombreEnvase} disabled={savingStatus} onClick={() => openStatus({ tipo: 'envase', row })} /></td><td className={cell}><Edit label={row.nombreEnvase} onClick={() => setEditor({ tipo: 'envase', row })} /></td></tr>)}
       </Table><State loading={envases.isLoading} error={envases.error} empty={!envases.data?.length} retry={() => void envases.mutate()} />
     </Section>
     <Section title="Tipos de cerveza" description="Vida útil y tiempo máximo fuera de cámara para cada cerveza." icon={<Beer size={18} />} action={<button className={primary} onClick={() => setEditor({ tipo: 'cerveza' })}><Plus size={16} />Nueva cerveza</button>}>
       <Table title="Tipos de cerveza" headers={['Cerveza', 'Vida útil', 'Máx. fuera de cámara', 'Estado', 'Editar']}>
-        {cervezas.data?.map(row => <tr key={row.idCerveza}><td className={cell}>{row.nombreCerveza}</td><td className={cell}>{row.vidaUtil} días</td><td className={cell}>{row.horasMaxFueraACamara} horas</td><td className={cell}><Status active={row.activo} /></td><td className={cell}><Edit label={row.nombreCerveza} onClick={() => setEditor({ tipo: 'cerveza', row })} /></td></tr>)}
+        {cervezas.data?.map(row => <tr key={row.idCerveza}><td className={cell}>{row.nombreCerveza}</td><td className={cell}>{row.vidaUtil} días</td><td className={cell}>{row.horasMaxFueraACamara} horas</td><td className={cell}><Status active={row.activo} label={row.nombreCerveza} disabled={savingStatus} onClick={() => openStatus({ tipo: 'cerveza', row })} /></td><td className={cell}><Edit label={row.nombreCerveza} onClick={() => setEditor({ tipo: 'cerveza', row })} /></td></tr>)}
       </Table><State loading={cervezas.isLoading} error={cervezas.error} empty={!cervezas.data?.length} retry={() => void cervezas.mutate()} />
     </Section>
     <Section title="Tipos de alertas" description="Reglas guardadas para stock, vencimiento y orden de salida. Su aplicación automática está pendiente." icon={<Bell size={18} />} action={<button className={primary} onClick={() => setEditor({ tipo: 'alerta' })}><Plus size={16} />Nueva alerta</button>}>
       <Table title="Tipos de alertas" headers={['Alerta', 'Tipo', 'Umbral / Orden', 'Estado', 'Editar']}>
-        {alertas.data?.map(row => <tr key={row.clave}><td className={cell}>{row.nombre}</td><td className={cell}>{tipos[row.tipo]}</td><td className={cell}><span className="text-amber-400">{row.tipo === 'ORDEN' ? row.orden === 'FEFO' ? 'FEFO · Primero en vencer' : 'FIFO · Primero en ingresar' : row.valor === null ? 'Sin configurar' : `${row.valor} ${row.tipo === 'VENCIMIENTO' ? 'días antes' : 'unidades'}`}</span></td><td className={cell}><Status active={row.activo} /></td><td className={cell}><Edit label={row.nombre} onClick={() => setEditor({ tipo: 'alerta', row })} /></td></tr>)}
+        {alertas.data?.map(row => <tr key={row.clave}><td className={cell}>{row.nombre}</td><td className={cell}>{tipos[row.tipo]}</td><td className={cell}><span className="text-amber-400">{row.tipo === 'ORDEN' ? row.orden === 'FEFO' ? 'FEFO · Primero en vencer' : 'FIFO · Primero en ingresar' : row.valor === null ? 'Sin configurar' : `${row.valor} ${row.tipo === 'VENCIMIENTO' ? 'días antes' : 'unidades'}`}</span></td><td className={cell}><Status active={row.activo} label={row.nombre} disabled={savingStatus} onClick={() => openStatus({ tipo: 'alerta', row })} /></td><td className={cell}><Edit label={row.nombre} onClick={() => setEditor({ tipo: 'alerta', row })} /></td></tr>)}
       </Table><State loading={alertas.isLoading} error={alertas.error} empty={!alertas.data?.length} retry={() => void alertas.mutate()} />
     </Section>
+    {statusTarget && <Dialog open onOpenChange={open => { if (!open && !savingStatus) setStatusTarget(null); }}>
+      <DialogContent className="bg-[#1a1a1a] border-[#2a2a2a] text-white rounded-2xl sm:max-w-lg" aria-busy={savingStatus}>
+        <div className={`w-20 h-20 mx-auto mt-4 mb-2 rounded-2xl flex items-center justify-center ${statusTarget.row.activo ? 'bg-amber-600/20 text-amber-400' : 'bg-emerald-600/20 text-emerald-400'}`}>
+          {statusTarget.tipo === 'envase' ? (statusTarget.row.activo ? <PackageX size={40} /> : <PackageCheck size={40} />) : statusTarget.tipo === 'cerveza' ? <span className="relative"><Beer size={40} />{statusTarget.row.activo ? <CircleX size={20} className="absolute -bottom-2 -right-2" /> : <CircleCheck size={20} className="absolute -bottom-2 -right-2" />}</span> : statusTarget.row.activo ? <BellOff size={40} /> : <Bell size={40} />}
+        </div>
+        <DialogTitle className="text-center text-2xl leading-snug">¿Seguro de {statusTarget.row.activo ? 'desactivar' : 'activar'} {statusTarget.tipo === 'envase' ? 'el envase' : statusTarget.tipo === 'cerveza' ? 'la cerveza' : 'la alerta'} {statusTarget.tipo === 'envase' ? statusTarget.row.nombreEnvase : statusTarget.tipo === 'cerveza' ? statusTarget.row.nombreCerveza : statusTarget.row.nombre}?</DialogTitle>
+        <DialogDescription className="text-center text-gray-400 leading-relaxed">
+          {statusTarget.tipo === 'alerta'
+            ? `La regla de alerta quedará ${statusTarget.row.activo ? 'inactiva' : 'activa'} en la configuración. Sus parámetros se conservarán. La aplicación automática de estas reglas está pendiente.`
+            : `El tipo de ${statusTarget.tipo} quedará ${statusTarget.row.activo ? 'inactivo' : 'activo'} en el catálogo. Sus datos y los registros existentes se conservarán. Podrás cambiar su estado nuevamente cuando lo necesites.`}
+        </DialogDescription>
+        {statusError && <p role="alert" className="text-center text-red-400 text-sm">{statusError}</p>}
+        <div className="pt-5 mt-2 border-t border-[#2a2a2a] flex gap-3 justify-center">
+          <button autoFocus disabled={savingStatus} onClick={() => setStatusTarget(null)} className={`${secondary} px-7 py-3.5 rounded-xl`}>Cancelar</button>
+          <button disabled={savingStatus} onClick={confirmStatus} className={`${primary} px-7 py-3.5 rounded-xl`}>{savingStatus && <Loader2 size={15} className="animate-spin" />}{savingStatus ? 'Guardando…' : 'Aceptar'}</button>
+        </div>
+      </DialogContent>
+    </Dialog>}
     {editor && <ConfigEditor editor={editor} onClose={() => setEditor(null)} onSaved={() => saved(editor.tipo)} />}
   </div>;
 }
@@ -101,7 +153,8 @@ function ConfigEditor({ editor, onClose, onSaved }: { editor: Editor; onClose: (
       if (editor.tipo === 'envase') await configApi.guardarEnvase({ nombreEnvase: nombre.trim(), activo }, editor.row?.idEnvase);
       if (editor.tipo === 'cerveza') await configApi.guardarCerveza({ nombreCerveza: nombre.trim(), activo, vidaUtil: Number(vidaUtil), horasMaxFueraACamara: Number(horas) }, editor.row?.idCerveza);
       if (editor.tipo === 'alerta') await configApi.guardarAlerta({ nombre: nombre.trim(), activo, tipo, valor: tipo === 'ORDEN' ? null : Number(valor), orden }, editor.row?.clave);
-    } catch (err) { setError(err instanceof Error ? err.message : 'No se pudo guardar.'); setSaving(false); return; }
+    } catch (err) { const message = err instanceof Error ? err.message : 'No se pudo guardar.'; setError(message); notify.error(`Falló el guardado de ${editor.tipo}: ${message}`); setSaving(false); return; }
+    notify.configuracion(`${labels[editor.tipo]} ${editor.row ? 'actualizad' : 'cread'}${editor.tipo === 'envase' ? 'o' : 'a'}`, nombre.trim());
     setSaving(false);
     await onSaved();
   }
@@ -114,7 +167,7 @@ function ConfigEditor({ editor, onClose, onSaved }: { editor: Editor; onClose: (
         <fieldset disabled={saving} className="space-y-4">
           <label className="block text-sm text-gray-300">Nombre<input autoFocus required maxLength={100} value={nombre} onChange={e => setNombre(e.target.value)} className={input} /></label>
           {editor.tipo === 'cerveza' && <><label className="block text-sm text-gray-300">Vida útil (días)<input type="number" required min={1} max={2147483647} step={1} value={vidaUtil} onChange={e => setVidaUtil(e.target.value)} className={input} /></label><label className="block text-sm text-gray-300">Máximo fuera de cámara (horas)<input type="number" required min={1} max={2147483647} step={1} value={horas} onChange={e => setHoras(e.target.value)} className={input} /></label><p className="text-xs text-gray-400">Cambiar la vida útil no modifica las fechas de vencimiento de pallets ya registrados.</p></>}
-          {editor.tipo === 'alerta' && <><label className="block text-sm text-gray-300">Tipo de alerta<select value={tipo} onChange={e => setTipo(e.target.value as AlertaConfig['tipo'])} className={input}>{Object.entries(tipos).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{tipo === 'ORDEN' ? <label className="block text-sm text-gray-300">Orden de salida<select value={orden} onChange={e => setOrden(e.target.value as AlertaConfig['orden'])} className={input}><option value="FEFO">FEFO — Primero en vencer</option><option value="FIFO">FIFO — Primero en ingresar</option></select></label> : <label className="block text-sm text-gray-300">{tipo === 'VENCIMIENTO' ? 'Anticipación al vencimiento (días)' : 'Umbral de stock (unidades)'}<input type="number" required min={0} max={2147483647} step={1} value={valor} onChange={e => setValor(e.target.value)} className={input} /></label>}</>}
+          {editor.tipo === 'alerta' && <><label className="block text-sm text-gray-300">Tipo de alerta<span className="mt-2 flex items-center bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl px-3 py-2.5 focus-within:border-amber-500"><select value={tipo} onChange={e => setTipo(e.target.value as AlertaConfig['tipo'])} className="w-full bg-transparent text-white text-sm focus:outline-none">{Object.entries(tipos).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></span></label>{tipo === 'ORDEN' ? <label className="block text-sm text-gray-300">Orden de salida<select value={orden} onChange={e => setOrden(e.target.value as AlertaConfig['orden'])} className={input}><option value="FEFO">FEFO — Primero en vencer</option><option value="FIFO">FIFO — Primero en ingresar</option></select></label> : <label className="block text-sm text-gray-300">{tipo === 'VENCIMIENTO' ? 'Anticipación al vencimiento (días)' : 'Umbral de stock (unidades)'}<input type="number" required min={0} max={2147483647} step={1} value={valor} onChange={e => setValor(e.target.value)} className={input} /></label>}</>}
           <label className="flex items-center gap-2 text-sm text-gray-300"><input type="checkbox" checked={activo} onChange={e => setActivo(e.target.checked)} className="accent-amber-500 w-4 h-4" />Registro activo</label>
           {error && <p role="alert" className="text-red-400 text-sm">{error}</p>}
           <div className="flex justify-end gap-3 pt-4 border-t border-[#2a2a2a]"><button type="button" onClick={onClose} className={secondary}>Cancelar</button><button type="submit" className={primary}>{saving && <Loader2 size={16} className="animate-spin" />}{saving ? 'Guardando…' : 'Guardar cambios'}</button></div>

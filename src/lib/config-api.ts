@@ -16,6 +16,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const configApi = {
+  estadoEnvase: (id: number, activo: boolean) => request<Envase>(`envases/${id}/estado`, { method: 'PATCH', body: JSON.stringify({ activo }) }),
+  estadoCerveza: (id: number, activo: boolean) => request<Cerveza>(`cervezas/${id}/estado`, { method: 'PATCH', body: JSON.stringify({ activo }) }),
+  estadoAlerta: (clave: string, activo: boolean) => request<AlertaConfig>(`alertas/${encodeURIComponent(clave)}/estado`, { method: 'PATCH', body: JSON.stringify({ activo }) }),
   envases: () => request<Envase[]>('envases'),
   cervezas: () => request<Cerveza[]>('cervezas'),
   alertas: () => request<AlertaConfig[]>('alertas'),
