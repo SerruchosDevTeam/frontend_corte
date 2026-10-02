@@ -18,6 +18,9 @@ export const notify = {
       description: `Lote ${lote} marcado como En Camión${destino ? ` · Destino: ${destino}` : ''}`,
     }),
 
+  despachoVarios: (cantidad: number, destino: string) =>
+    toast.success(`${cantidad} pallets despachados`, { description: destino, duration: 3000 }),
+
   movimiento: (lote: string, destino?: string) =>
     toast.success('Ubicación actualizada', {
       description: `Lote ${lote} movido${destino ? ` a ${destino}` : ''}`,

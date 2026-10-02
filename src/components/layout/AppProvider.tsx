@@ -62,6 +62,7 @@ interface AppContextValue {
   palletDespacho: Pallet | null;
   confirmarDespacho: (destino: string) => Promise<void>;
   cancelarDespacho: () => void;
+  despacharVarios: (seleccion: Pallet[], destino: string) => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -184,6 +185,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPalletDespachoId(null);
   };
 
+  // Despacho múltiple (Alertas y Vista de Cámara): todo o nada en el backend.
+  // El error se propaga para que DespacharVarios lo muestre en el diálogo.
+  const despacharVarios = async (seleccion: Pallet[], destino: string) => {
+    const ids = seleccion.map(p => p.id);
+    await api.pallets.despacharVarios(ids, destino);
+    await globalMutate(PALLETS_KEY, (current: Pallet[] | undefined) => current?.filter(p => !ids.includes(p.id)), { revalidate: false });
+    revalidate();
+    notify.despachoVarios(ids.length, destino);
+  };
+
   const reorganizarPallets = async (moves: Pallet[], esperado: Pallet[]) => {
     await api.pallets.reorganizar(moves, esperado);
     const updated = moves.reduce((items, move) => aplicarMovimiento(items, move.id, move.posicion), esperado);
@@ -218,6 +229,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         palletDespacho,
         confirmarDespacho,
         cancelarDespacho,
+        despacharVarios,
       }}
     >
       {children}

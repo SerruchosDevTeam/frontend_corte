@@ -2,7 +2,7 @@
 
 import { useColoresCerveza } from '@/hooks/useColoresCerveza';
 
-import { AlertTriangle, Clock } from 'lucide-react';
+import { AlertTriangle, Check, Clock } from 'lucide-react';
 import { FIFOStatus, Pallet } from '@/lib/types';
 import { calcularEstadoFIFO } from '@/lib/fifo';
 import { PalletFIFOIndicator } from './PalletFIFOIndicator';
@@ -52,6 +52,8 @@ interface CamaraGridProps {
   pallets: Pallet[];
   onPalletClick: (pallet: Pallet) => void;
   selectedPallet?: Pallet | null;
+  /** Selección múltiple del modo Despachar: anillo rojo + ✓ (distinto del pallet seleccionado). */
+  selectedIds?: string[];
   showFIFOIndicator?: boolean;
   showLabels?: boolean;
   showZoneNames?: boolean;
@@ -73,6 +75,7 @@ export function CamaraGrid({
   pallets,
   onPalletClick,
   selectedPallet,
+  selectedIds,
   showFIFOIndicator = true,
   showLabels = false,
   showZoneNames = false,
@@ -90,6 +93,7 @@ export function CamaraGrid({
   onCellDrop,
 }: CamaraGridProps) {
   const { color, rgb, estilos } = useColoresCerveza();
+  const enDespacho = (p: Pallet) => !!selectedIds?.includes(p.id);
   const getStackAt = (row: number, col: number) =>
     pallets
       .filter(p => p.estado === 'En Cámara' && p.posicion.row === row && p.posicion.col === col)
@@ -230,6 +234,7 @@ export function CamaraGrid({
             }
             const estadoNivel = calcularEstadoFIFO(p);
             const nivelSeleccionado = selectedPallet?.id === p.id;
+            const nivelEnDespacho = enDespacho(p);
             const estaArrastrandose = draggingPallet?.id === p.id;
             return (
               <button
@@ -247,13 +252,14 @@ export function CamaraGrid({
                 }}
                 onDragEnd={() => onCellDragLeave?.()}
                 className={`relative flex-1 min-h-0 min-w-0 rounded-[4px] border flex flex-col items-center justify-center transition-all hover:scale-[1.03] hover:z-10 active:scale-95 ${
-                  nivelSeleccionado ? 'ring-2 ring-white ring-offset-1 ring-offset-[#1a1a1a]' : ''
+                  nivelSeleccionado ? 'ring-2 ring-white ring-offset-1 ring-offset-[#1a1a1a]' : nivelEnDespacho ? 'ring-[3px] ring-red-500 ring-offset-1 ring-offset-[#1a1a1a] z-10' : ''
                 } ${estaArrastrandose ? 'opacity-40' : ''}`}
               >
                 <span style={{ backgroundColor: color(p.estilo) }} className={`absolute top-0.5 left-0.5 z-10 px-1 rounded-sm text-[10px] font-bold leading-tight text-black`}>N{p.posicion.nivel ?? i + 1}</span>
                  <img draggable={false} src={p.envase === 'Lata' ? '/lata.svg' : '/barril.svg'} alt={p.envase === 'Lata' ? 'Lata de cerveza' : 'Barril de cerveza'} className={`object-contain shrink-0 min-h-0 ${p.envase === 'Lata' ? 'w-[40%] h-[40%]' : 'w-[55%] h-[55%]'}`} />
                 <span className="text-[9px] text-gray-400 font-semibold leading-none truncate max-w-full px-0.5">{p.lote}</span>
                 {showFIFOIndicator && <PalletFIFOIndicator estado={estadoNivel} />}
+                {nivelEnDespacho && <span className="absolute bottom-0.5 right-0.5 z-10 w-4 h-4 rounded-full bg-red-500 text-white flex items-center justify-center"><Check size={11} strokeWidth={3} /></span>}
               </button>
             );
           })}
@@ -274,7 +280,7 @@ export function CamaraGrid({
           requestAnimationFrame(() => ghost.remove());
         }}
         onDragEnd={() => onCellDragLeave?.()}
-        className={`${cellClassName} ${draggingPallet?.id === palletTope.id ? 'opacity-40' : ''}`}
+        className={`${cellClassName} ${draggingPallet?.id === palletTope.id ? 'opacity-40' : ''} ${enDespacho(palletTope) ? 'ring-[3px] ring-red-500 ring-offset-2 ring-offset-[#1a1a1a]' : ''}`}
         {...dropHandlers}
       >
         {showFIFOIndicator && <PalletFIFOIndicator estado={estado} grande={alertasGrandes} />}
@@ -283,6 +289,7 @@ export function CamaraGrid({
             className={`object-contain shrink-0 min-h-0 max-w-[96px] max-h-[112px] ${alertasGrandes ? (palletTope.envase === 'Lata' ? 'w-[55%] h-[55%]' : 'w-[65%] h-[65%]') : (palletTope.envase === 'Lata' ? 'w-[45%] h-[45%]' : 'w-[55%] h-[55%]')}`} />
           <span className="text-[10px] text-gray-400 font-semibold leading-none truncate max-w-full px-0.5">{palletTope.lote}</span>
         </div>
+        {enDespacho(palletTope) && <span className="absolute bottom-1 right-1 z-10 w-6 h-6 rounded-full bg-red-500 text-white flex items-center justify-center"><Check size={15} strokeWidth={3} /></span>}
       </button>
     );
   };
