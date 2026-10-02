@@ -40,7 +40,6 @@ function leerSesionGuardada(): SesionGuardada | null {
 // pallet seleccionado, modal de nuevo ingreso, form de despacho, y los datos del API vía SWR.
 interface AppContextValue {
   currentRole: AppRole;
-  setRole: (role: AppRole) => void;
   currentRut: string | null;
   isLoggedIn: boolean;
   /** false hasta terminar de restaurar la sesión desde localStorage (no redirigir antes). */
@@ -199,7 +198,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     <AppContext.Provider
       value={{
         currentRole,
-        setRole,
         currentRut,
         isLoggedIn,
         sessionReady,

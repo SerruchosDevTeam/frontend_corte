@@ -1,8 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import type { ChangeEvent } from 'react';
+import { usePathname } from 'next/navigation';
 import { Home, LayoutGrid, AlertTriangle, ClipboardList, Boxes, FileText, Settings, ChevronLeft, ChevronRight, LogOut, User, Users, Fence, Warehouse } from 'lucide-react';
 import { useApp, AppRole } from './AppProvider';
 
@@ -34,10 +33,10 @@ const menuItems: MenuItem[] = [
   { href: '/mi-perfil', icon: User, label: 'Mi perfil', roles: ['JEFE_PLANTA', ...REPARTO] },
 ];
 
-const PROFILE_LABEL: Record<AppRole, string> = {
-  JEFE_PLANTA: 'Yanet C. (Jefe)',
-  PERSONAL_REPARTO: 'Repartidor (User)',
-  OPERARIO: 'Operario (User)',
+const ROLE_LABEL: Record<AppRole, string> = {
+  JEFE_PLANTA: 'Jefe de planta',
+  PERSONAL_REPARTO: 'Personal de reparto',
+  OPERARIO: 'Operario',
   ENCARGADO: 'Encargado',
 };
 
@@ -50,15 +49,9 @@ const PROFILE_INITIALS: Record<AppRole, string> = {
 
 export function Sidebar({ collapsed, onToggle }: SidebarProps) {
   const pathname = usePathname();
-  const router = useRouter();
-  const { selectPallet, currentRole, setRole, logout } = useApp();
+  const { selectPallet, currentRole, logout } = useApp();
 
   const allowedItems = menuItems.filter(item => item.roles.includes(currentRole));
-
-  const handleSelect = (e: ChangeEvent<HTMLSelectElement>) => {
-    setRole(e.target.value as AppRole);
-    router.push('/dashboard');
-  };
 
   return (
     <aside
@@ -97,10 +90,10 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
         })}
       </nav>
 
-      {/* User / Profile Switcher */}
+      {/* Perfil autenticado */}
       <div className={`border-t border-[#2a2a2a] p-3 ${collapsed ? 'flex flex-col items-center gap-2' : ''}`}>
         {collapsed ? (
-          <div className="w-8 h-8 bg-amber-600 rounded-full flex items-center justify-center flex-shrink-0" title={PROFILE_LABEL[currentRole]}>
+          <div className="w-8 h-8 bg-amber-600 rounded-full flex items-center justify-center flex-shrink-0" title={ROLE_LABEL[currentRole]}>
             <span className="text-white text-xs font-bold">{PROFILE_INITIALS[currentRole]}</span>
           </div>
         ) : (
@@ -110,15 +103,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
                 <span className="text-white text-xs font-bold">{PROFILE_INITIALS[currentRole]}</span>
               </div>
               <div className="overflow-hidden flex-1">
-                <select
-                  value={currentRole}
-                  onChange={handleSelect}
-                  className="bg-transparent text-white text-sm font-semibold focus:outline-none w-full cursor-pointer appearance-none truncate"
-                >
-                  {Object.entries(PROFILE_LABEL).map(([value, label]) => (
-                    <option key={value} value={value} className="bg-[#1a1a1a]">{label}</option>
-                  ))}
-                </select>
+                <p className="text-white text-sm font-semibold truncate">{ROLE_LABEL[currentRole]}</p>
                 <p className="text-gray-500 text-[10px] uppercase font-bold tracking-wider mt-0.5">Perfil</p>
               </div>
               <button
