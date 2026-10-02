@@ -1,28 +1,22 @@
 'use client';
 
+import { useColoresCerveza } from '@/hooks/useColoresCerveza';
+
 import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
-import { Pallet, EstiloCerveza } from '@/lib/types';
+import { Pallet } from '@/lib/types';
 
-// Colores por estilo de cerveza (consistentes con CamaraGrid/fifo).
-const ESTILO_COLORS: Record<EstiloCerveza, string> = {
-  Lager: '#3b82f6',
-  IPA: '#22c55e',
-  'Ámbar': '#f59e0b',
-  Stout: '#a855f7',
-};
-
-const RUTA_ESTILOS: EstiloCerveza[] = ['Lager', 'IPA', 'Ámbar', 'Stout'];
 
 export function DashboardPieChart({ pallets }: { pallets: Pallet[] }) {
+  const { color } = useColoresCerveza();
   const enCamara = pallets.filter(p => p.estado === 'En Cámara');
   const total = enCamara.length;
 
-  const data = RUTA_ESTILOS.map((estilo) => {
+  const data = Array.from(new Set(enCamara.map(p => p.estilo))).map((estilo) => {
     const count = enCamara.filter(p => p.estilo === estilo).length;
     return {
       name: estilo,
       value: count,
-      color: ESTILO_COLORS[estilo],
+      color: color(estilo),
     };
   }).filter(d => d.value > 0);
 

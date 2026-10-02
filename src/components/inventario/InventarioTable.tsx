@@ -1,9 +1,11 @@
 'use client';
 
+import { useColoresCerveza } from '@/hooks/useColoresCerveza';
+
 import { useState } from 'react';
 import { Search, MapPin, Truck, Eye, Filter, SlidersHorizontal, ChevronDown, X } from 'lucide-react';
 import { calcularHorasRestantes, calcularEstadoFIFO, fifoLabel } from '@/lib/fifo';
-import { ROW_LABELS } from '@/lib/constants';
+import { describirPosicionCamara } from '@/lib/posiciones-camara';
 import { FIFOStatus } from '@/lib/types';
 import { useApp } from '@/components/layout/AppProvider';
 
@@ -11,6 +13,7 @@ type FilterEstilo = 'todos' | 'Lager' | 'IPA' | 'Ámbar' | 'Stout';
 type FilterEstado = 'todos' | 'En Cámara' | 'En Camión' | 'Reservado' | 'Entregado';
 
 export function InventarioTable() {
+  const { badge } = useColoresCerveza();
   const { pallets, verEnCamara, despacharPallet } = useApp();
   const [search, setSearch] = useState('');
   const [filterEstilo, setFilterEstilo] = useState<FilterEstilo>('todos');
@@ -57,12 +60,6 @@ export function InventarioTable() {
     totalCajas: pallets.reduce((acc, p) => acc + p.cantidad, 0),
   };
 
-  const estiloTagColor: Record<string, string> = {
-    Lager: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
-    IPA:   'bg-green-500/20 text-green-300 border-green-500/30',
-    Ámbar: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
-    Stout: 'bg-purple-500/20 text-purple-300 border-purple-500/30',
-  };
 
   const fifoBadge = (fifo: ReturnType<typeof calcularEstadoFIFO>, horas: number) => {
     const cfg = {
@@ -240,7 +237,7 @@ export function InventarioTable() {
                 <div>
                   <p className="text-white font-semibold">{p.lote}</p>
                   <div className="flex items-center gap-2 mt-1 flex-wrap">
-                    <span className={`px-2 py-0.5 rounded-lg border text-xs ${estiloTagColor[p.estilo]}`}>{p.estilo}</span>
+                    <span style={badge(p.estilo)} className={`px-2 py-0.5 rounded-lg border text-xs `}>{p.estilo}</span>
                     {estadoBadge(p.estado)}
                   </div>
                 </div>
@@ -249,7 +246,7 @@ export function InventarioTable() {
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-400 mb-3">
                 <div className="flex items-center gap-1">
                   <MapPin size={11} />
-                  Fila {ROW_LABELS[p.posicion.row]}{p.posicion.col + 1}
+                  {p.estado === 'En Cámara' ? describirPosicionCamara(p.posicion) : 'Fuera de Cámara'}
                 </div>
                 <span className="flex items-center gap-1">
                   <img src={p.envase === 'Lata' ? '/lata.png' : '/barril.png'} alt={p.envase} className="w-4 h-4 object-contain" />
@@ -297,7 +294,7 @@ export function InventarioTable() {
                 <tr key={p.id} className="hover:bg-[#1e1e1e] transition-colors group">
                   <td className="px-4 py-3.5 pl-8"><span className="text-white font-semibold text-sm">{p.lote}</span></td>
                   <td className="px-4 py-3.5">
-                    <span className={`px-2.5 py-1 rounded-lg border text-xs font-medium ${estiloTagColor[p.estilo]}`}>{p.estilo}</span>
+                    <span style={badge(p.estilo)} className={`px-2.5 py-1 rounded-lg border text-xs font-medium `}>{p.estilo}</span>
                   </td>
                   <td className="px-4 py-3.5">
                     <div className="flex items-center gap-1.5 text-gray-300 text-sm">
@@ -308,7 +305,7 @@ export function InventarioTable() {
                   <td className="px-4 py-3.5">
                     <div className="flex items-center gap-1.5 text-gray-300 text-sm">
                       <MapPin size={11} className="text-gray-500" />
-                      {ROW_LABELS[p.posicion.row]}{p.posicion.col + 1}
+                      {p.estado === 'En Cámara' ? describirPosicionCamara(p.posicion) : 'Fuera de Cámara'}
                     </div>
                   </td>
                   <td className="px-4 py-3.5 text-gray-300 text-sm">

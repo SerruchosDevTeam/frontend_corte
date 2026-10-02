@@ -1,19 +1,34 @@
 'use client';
 
 import { X, FileText, Calendar, Package, Truck, AlertTriangle, Clock, CheckCircle } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pallet } from '@/lib/types';
 import { calcularHorasRestantes, calcularEstadoFIFO } from '@/lib/fifo';
+import { describirPosicionCamara } from '@/lib/posiciones-camara';
 
 interface PalletDetailPanelProps {
   pallet: Pallet | null;
   onClose: () => void;
-  onUpdate: (pallet: Pallet, nota: string) => void;
+  onUpdate: (pallet: Pallet, nota: string) => Promise<void>;
   onDespacho: (pallet: Pallet) => void;
 }
 
 export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: PalletDetailPanelProps) {
   const [nota, setNota] = useState('');
+  const [editandoNota, setEditandoNota] = useState(false);
+  const [guardandoNota, setGuardandoNota] = useState(false);
+  const [errorNota, setErrorNota] = useState('');
+  useEffect(() => { setNota(''); setEditandoNota(false); setErrorNota(''); }, [pallet?.id]);
+  const guardarNota = async () => {
+    if (!pallet || !nota.trim() || guardandoNota) return;
+    setGuardandoNota(true); setErrorNota('');
+    try {
+      await onUpdate(pallet, nota.trim());
+      setNota(''); setEditandoNota(false);
+    } catch (error) {
+      setErrorNota(error instanceof Error ? error.message : 'No se pudo guardar la nota. Inténtalo nuevamente.');
+    } finally { setGuardandoNota(false); }
+  };
 
   if (!pallet) return null;
 
@@ -36,7 +51,8 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: Pal
     'Reservado': 'bg-purple-500/20 text-purple-400',
   }[pallet.estado] ?? '';
 
-  const limiteHoras = { 'Lager': 24, 'IPA': 24, 'Ámbar': 72, 'Stout': 72 }[pallet.estilo] ?? 72;
+  const limitesHoras: Record<string, number> = { 'Lager': 24, 'IPA': 24, 'Ámbar': 72, 'Stout': 72 };
+  const limiteHoras = limitesHoras[pallet.estilo] ?? 72;
   const progressPct = Math.min(100, ((limiteHoras - horasRestantes) / limiteHoras) * 100);
 
 
@@ -45,7 +61,7 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: Pal
     <>
       {/* Backdrop — solo en móvil */}
       <div
-        className="fixed inset-0 bg-black/50 z-40 sm:hidden"
+        className="fixed inset-0 bg-black/50 z-40 lg:hidden"
         onClick={onClose}
       />
 
@@ -56,10 +72,10 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: Pal
       <div className="
         fixed z-50 flex flex-col bg-[#1a1a1a] border-[#2a2a2a] shadow-2xl
         bottom-0 left-0 right-0 max-h-[90vh] rounded-t-2xl border-t border-l border-r
-        sm:bottom-auto sm:left-auto sm:top-0 sm:right-0 sm:h-screen sm:w-[380px] sm:max-h-none sm:rounded-none sm:border-l sm:border-t-0 sm:border-r-0
+        lg:bottom-auto lg:left-auto lg:top-0 lg:right-0 lg:h-screen lg:w-[380px] lg:max-h-none lg:rounded-none lg:border-l lg:border-t-0 lg:border-r-0
       ">
         {/* Drag handle — solo visible en móvil */}
-        <div className="flex justify-center pt-3 pb-1 sm:hidden">
+        <div className="flex justify-center pt-3 pb-1 lg:hidden">
           <div className="w-10 h-1 bg-[#3a3a3a] rounded-full" />
         </div>
 
@@ -111,7 +127,8 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: Pal
                 <div className="grid grid-cols-2 gap-3">
                   <div><p className="text-gray-500 text-xs mb-0.5">ID Lote</p><p className="text-white font-semibold text-sm">{pallet.lote}</p></div>
                   <div><p className="text-gray-500 text-xs mb-0.5">Estilo</p><p className="text-white text-sm">{pallet.estilo}</p></div>
-                  <div><p className="text-gray-500 text-xs mb-0.5">Cantidad</p><p className="text-white text-sm">{pallet.cantidad} cajas</p></div>
+                  {pallet.estado === 'En Cámara' && <div className="col-span-2"><p className="text-gray-500 text-xs mb-0.5">Posición en Cámara</p><p className="text-white text-sm">{describirPosicionCamara(pallet.posicion)}</p></div>}
+                  <div><p className="text-gray-500 text-xs mb-0.5">Cantidad</p><p className="text-white text-sm">{pallet.cantidad} {pallet.envase === 'Barril' ? 'barriles' : 'cajas'}</p></div>
                   <div><p className="text-gray-500 text-xs mb-0.5">Estado</p><span className={`inline-block px-2 py-0.5 rounded text-xs ${estadoColor}`}>{pallet.estado}</span></div>
                 </div>
                 <div className="mt-3 flex items-center gap-2 border-t border-[#2a2a2a] pt-3">
@@ -162,25 +179,32 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: Pal
             )}
 
             {/* Nueva nota */}
-            <div>
+            {editandoNota && <div>
               <div className="flex items-center gap-2 mb-2">
                 <FileText className="text-amber-400" size={15} />
-                <label className="text-gray-400 text-sm font-medium">Nueva Nota de Calidad</label>
+                <label htmlFor="detalle-nota-calidad" className="text-gray-400 text-sm font-medium">Nueva Nota de Calidad</label>
               </div>
               <textarea
+                id="detalle-nota-calidad" autoFocus maxLength={2000} disabled={guardandoNota}
                 value={nota}
                 onChange={(e) => setNota(e.target.value)}
                 placeholder="Temperatura, estado etiquetado, observaciones…"
                 className="w-full h-20 bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl p-3 text-white placeholder-gray-600 resize-none focus:border-amber-500 focus:outline-none text-sm"
               />
-            </div>
+            </div>}
+            {errorNota && <p role="alert" className="text-red-400 text-sm">{errorNota}</p>}
 
           </div>
         </div>
 
         {/* Footer */}
         <div className="px-5 py-4 border-t border-[#2a2a2a] space-y-2 flex-shrink-0">
+          {editandoNota ? <div className="flex gap-2">
+            <button disabled={guardandoNota} onClick={() => { setNota(''); setErrorNota(''); setEditandoNota(false); }} className="flex-1 py-3 border border-[#363636] text-gray-300 rounded-xl disabled:opacity-40">Cancelar</button>
+            <button disabled={guardandoNota || !nota.trim()} onClick={guardarNota} className="flex-1 py-3 bg-amber-600 text-white rounded-xl disabled:opacity-40">{guardandoNota ? 'Guardando…' : 'Guardar nueva nota'}</button>
+          </div> : <button onClick={() => setEditandoNota(true)} className="w-full py-3 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-medium flex items-center justify-center gap-2"><FileText size={16} />Agregar nota de calidad</button>}
           <button
+            disabled={guardandoNota}
             onClick={() => onDespacho(pallet)}
             className="w-full py-3 border border-amber-600/50 text-amber-400 rounded-xl hover:bg-amber-600/10 transition-colors font-medium flex items-center justify-center gap-2"
           >

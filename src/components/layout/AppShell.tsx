@@ -58,7 +58,7 @@ function GlobalOverlays() {
 function ShellInner({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { isLoggedIn, sessionReady } = useApp();
+  const { isLoggedIn, sessionReady, selectedPallet } = useApp();
 
   // Colapsar sidebar por defecto en pantallas pequeñas.
   // Se inicializa en false (SSR) y se ajusta tras montar para evitar hydration mismatch.
@@ -91,7 +91,7 @@ function ShellInner({ children }: { children: ReactNode }) {
         />
       )}
 
-      <main className="flex-1 overflow-auto min-w-0">
+      <main className={`flex-1 overflow-auto min-w-0 ${selectedPallet && pathname === '/camara' ? 'lg:mr-[380px]' : ''}`}>
         {/* No renderizar páginas protegidas antes de saber si hay sesión (evita parpadeos y fetch sin token). */}
         {enLogin || (sessionReady && isLoggedIn) ? children : null}
       </main>

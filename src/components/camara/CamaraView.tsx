@@ -192,6 +192,7 @@ export function CamaraView() {
         onPalletClick={handlePalletClick}
         selectedPallet={modoReorganizar ? movingPallet : selectedPallet}
         showLabels
+        showZoneNames
         modoReorganizar={modoReorganizar}
         onEmptyCellClick={applyDrop}
         alertasGrandes

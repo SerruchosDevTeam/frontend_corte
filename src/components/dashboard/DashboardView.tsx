@@ -95,12 +95,14 @@ export function DashboardView() {
       </div>
 
       {/* Cámara de Frío + Lotes Para Despachar — lado a lado */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
-        <div className="lg:col-span-2" ref={camaraColRef}>
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_340px] gap-5 items-start">
+        <div className="min-w-0" ref={camaraColRef}>
           <CamaraGrid
             pallets={pallets}
             onPalletClick={(p) => selectPallet(p)}
             selectedPallet={selectedPallet}
+            showLabels
+            showEntrance
           />
           <Link
             href="/camara"

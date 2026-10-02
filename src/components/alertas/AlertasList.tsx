@@ -34,7 +34,7 @@ export function AlertasList({ pallets, onPalletClick, maxHeight }: AlertasListPr
   };
 
   const palletsConAlertas = pallets
-    .filter(p => (p.estado === 'En Cámara' || p.estado === 'En Camión') && calcularTiempoRestante(p.fechaEnvasado, p.estilo).status !== 'optimo')
+    .filter(p => p.estado === 'En Cámara' && calcularTiempoRestante(p.fechaEnvasado, p.estilo).status !== 'optimo')
     .map(p => ({
       ...p,
       tiempoRestante: calcularTiempoRestante(p.fechaEnvasado, p.estilo),
@@ -77,10 +77,10 @@ export function AlertasList({ pallets, onPalletClick, maxHeight }: AlertasListPr
             className={`w-full border rounded-lg p-2.5 transition-all hover:scale-[1.02] text-left ${getStatusColor(pallet.tiempoRestante.status)}`}
           >
             <div className="flex items-center justify-between gap-2 mb-1.5">
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 min-w-0">
                 {getStatusIcon(pallet.tiempoRestante.status)}
                 <span className="text-white font-semibold text-sm truncate">{pallet.lote}</span>
-                <span className="text-gray-400 text-sm shrink-0">• {pallet.estilo}</span>
+                <span className="text-gray-400 text-sm shrink-0">• {pallet.estilo} · {pallet.envase}</span>
               </div>
               <span className={`px-2 py-0.5 rounded text-[10px] shrink-0 font-semibold ${
                 pallet.tiempoRestante.status === 'critico' ? 'bg-red-500 text-white' : 'bg-amber-500 text-black'
@@ -96,10 +96,6 @@ export function AlertasList({ pallets, onPalletClick, maxHeight }: AlertasListPr
               <div className="flex-1 flex flex-col items-center">
                 <span className="text-gray-500">Tiempo restante:</span>
                 <span className="text-gray-300 font-medium">{pallet.tiempoRestante.horas}h</span>
-              </div>
-              <div className="flex-1 flex flex-col items-center">
-                <span className="text-gray-500">Estado:</span>
-                <span className="text-gray-300 font-medium">{pallet.estado}</span>
               </div>
             </div>
           </button>

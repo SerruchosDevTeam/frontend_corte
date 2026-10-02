@@ -3,6 +3,7 @@
 import useSWR from 'swr';
 import { CreatePalletDTO, Pallet, UpdatePalletDTO } from '@/lib/types';
 import { api, fetcher } from '@/lib/api';
+import { notify } from '@/lib/notifications';
 // La cámara principal se resuelve por tipo en el backend, sin depender del autoincremento.
 export const PALLETS_KEY = '/warehouses/main/grid';
 
@@ -15,12 +16,20 @@ export function usePallets() {
   const { data, error, mutate } = useSWR<Pallet[]>(PALLETS_KEY, gridFetcher);
 
   const crear = (dto: CreatePalletDTO) => api.pallets.create(dto).then(p => { mutate(); return p; });
-  const actualizar = (id: string, dto: UpdatePalletDTO) => api.pallets.update(id, dto).then(p => { mutate(); return p; });
+  const actualizar = async (id: string, dto: UpdatePalletDTO) => { const result = await api.pallets.update(id, dto); await mutate(); return result; };
+  const agregarNota = async (id: string, nota: string) => {
+    const result = await api.pallets.agregarNota(id, nota);
+    // Una lectura fallida después del guardado no debe invitar a duplicar la nota.
+    await mutate(current => current?.map(p => p.id === id ? { ...p, notasCalidad: [nota.trim(), ...(p.notasCalidad ?? [])] } : p), { revalidate: false });
+    try { await mutate(); }
+    catch { notify.error('La nota se guardó, pero falló la actualización de los datos.'); }
+    return result;
+  };
   const despachar = async (id: string, destino?: string) => {
     const result = await api.pallets.despachar(id, destino);
     await mutate(current => current?.filter(p => p.id !== id), { revalidate: false });
     return result;
   };
 
-  return { pallets: data ?? [], error, mutate, crear, actualizar, despachar };
+  return { pallets: data ?? [], error, mutate, crear, actualizar, agregarNota, despachar };
 }

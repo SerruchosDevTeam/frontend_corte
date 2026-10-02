@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { X, Truck, MapPin } from 'lucide-react';
 import { Pallet } from '@/lib/types';
-import { ROW_LABELS } from '@/lib/constants';
+import { describirPosicionCamara } from '@/lib/posiciones-camara';
 import { AlertaFIFODialog } from './AlertaFIFODialog';
 
 interface RegistroDespachoFormProps {
@@ -90,7 +90,7 @@ export function RegistroDespachoForm({ pallet, pallets, onClose, onConfirm }: Re
                 <span>{pallet.cantidad} cajas</span>
                 <span className="flex items-center gap-1">
                   <MapPin size={11} />
-                  Fila {ROW_LABELS[pallet.posicion.row]}{pallet.posicion.col + 1}
+                  {pallet.estado === 'En Cámara' ? describirPosicionCamara(pallet.posicion) : 'Fuera de Cámara'}
                 </span>
                 <span>Envasado {new Date(pallet.fechaEnvasado).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' })}</span>
               </div>

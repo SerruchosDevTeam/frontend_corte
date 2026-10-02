@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Truck, Loader2 } from 'lucide-react';
 import { Pallet } from '@/lib/types';
 import { calcularEstadoFIFO, calcularHorasRestantes } from '@/lib/fifo';
-import { ROW_LABELS } from '@/lib/constants';
+import { describirPosicionCamara } from '@/lib/posiciones-camara';
 
 export function DespacharVarios({ selected, pallets, onCancel, onConfirm }: {
   selected: Pallet[]; pallets: Pallet[]; onCancel: () => void; onConfirm: (destino: string) => Promise<void>;
@@ -30,7 +30,7 @@ export function DespacharVarios({ selected, pallets, onCancel, onConfirm }: {
           <ul className="space-y-3">{selected.map(p => {
             const fifo = calcularEstadoFIFO(p);
             const color = fifo === 'critico' ? 'border-red-500/30 bg-red-500/5' : fifo === 'preventivo' ? 'border-amber-500/30 bg-amber-500/5' : 'border-emerald-500/30 bg-emerald-500/5';
-            return <li key={p.id} className={`rounded-xl border p-4 ${color}`}><div className="flex flex-wrap justify-between gap-2 mb-3"><span className="font-semibold text-white">{p.lote} · {p.estilo}</span><span className="text-xs text-gray-400">Pallet #{p.id} · {fifo === 'activo' ? 'ÓPTIMO' : fifo.toUpperCase()}</span></div><div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs text-gray-400"><span>Envase: {p.envase}</span><span>Cantidad: {p.cantidad}</span><span>Fila {ROW_LABELS[p.posicion.row]}{p.posicion.col + 1} · Nivel {p.posicion.nivel ?? 1}</span><span>Envasado: {new Date(p.fechaEnvasado).toLocaleDateString('es-CL')}</span><span>Tiempo restante: {Math.round(calcularHorasRestantes(p.fechaEnvasado, p.estilo))}h</span><span>{p.estado}</span></div></li>;
+            return <li key={p.id} className={`rounded-xl border p-4 ${color}`}><div className="flex flex-wrap justify-between gap-2 mb-3"><span className="font-semibold text-white">{p.lote} · {p.estilo}</span><span className="text-xs text-gray-400">Pallet #{p.id} · {fifo === 'activo' ? 'ÓPTIMO' : fifo.toUpperCase()}</span></div><div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs text-gray-400"><span>Envase: {p.envase}</span><span>Cantidad: {p.cantidad}</span><span>{describirPosicionCamara(p.posicion)}</span><span>Envasado: {new Date(p.fechaEnvasado).toLocaleDateString('es-CL')}</span><span>Tiempo restante: {Math.round(calcularHorasRestantes(p.fechaEnvasado, p.estilo))}h</span><span>{p.estado}</span></div></li>;
           })}</ul>
           <label className="block text-sm text-gray-400">Destino / Pedido <span className="text-red-400">*</span><input autoFocus required maxLength={150} disabled={saving} value={destino} onChange={e => setDestino(e.target.value)} placeholder="Ej. Camión Norte · Distribuidora Sur" className="mt-2 w-full bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl px-4 py-3.5 text-white focus:border-amber-500 focus:outline-none" /></label><p className="text-xs text-gray-500">Camión, cliente o pedido al que se asignan los pallets.</p>
           {omittedOlder && <label className="flex gap-3 p-3 text-sm text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl"><input type="checkbox" checked={fifoAccepted} disabled={saving} onChange={e => setFifoAccepted(e.target.checked)} />Hay lotes más antiguos del mismo estilo sin seleccionar. Confirmo que deseo continuar con este despacho.</label>}

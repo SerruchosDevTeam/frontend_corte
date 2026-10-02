@@ -1,10 +1,13 @@
 'use client';
 
+import { useColoresCerveza } from '@/hooks/useColoresCerveza';
+
 import useSWR from 'swr';
 import { fetcher } from '@/lib/api'; // Ajusta la ruta a tu cliente de API
 import { useMemo, useState } from 'react';
 import { Search, Eye, Pencil, Trash2, ChevronLeft, ChevronRight, PackageOpen, Loader2 } from 'lucide-react';
 import { useRequireRole } from '@/hooks/useRequireRole';
+import { describirCodigoPosicionCamara } from '@/lib/posiciones-camara';
 
 type Fifo = 'Crítico' | 'Preventivo' | 'Óptimo';
 
@@ -19,15 +22,6 @@ interface Ingreso {
 }
 
 
-const ESTILO_COLORS: Record<string, string> = {
-  Lager:      'bg-blue-500/15 border-blue-500/30 text-blue-400',
-  IPA:        'bg-green-500/15 border-green-500/30 text-green-400',
-  Stout:      'bg-purple-500/15 border-purple-500/30 text-purple-400',
-  'Ámbar':    'bg-amber-500/15 border-amber-500/30 text-amber-400',
-  Porter:     'bg-[#6b4f3a]/15 border-[#6b4f3a]/40 text-[#c89b7b]',
-  'Pale Ale': 'bg-lime-500/15 border-lime-500/30 text-lime-400',
-  Weizen:     'bg-sky-500/15 border-sky-500/30 text-sky-400',
-};
 
 const FIFO_CONFIG: Record<Fifo, string> = {
   'Crítico':    'bg-red-500/15 border-red-500/30 text-red-400',
@@ -42,6 +36,7 @@ type Sort = 'reciente' | 'antiguo' | 'estilo' | 'fifo';
 const PAGE_SIZE = 6;
 
 export function ListaIngresosView() {
+  const { badge } = useColoresCerveza();
   const { isAllowed } = useRequireRole(['JEFE_PLANTA']);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>('reciente');
@@ -51,7 +46,7 @@ export function ListaIngresosView() {
       '/pallets/lista', // Asumiendo que tu fetcher ya antepone http://localhost:3001/api
       fetcher
   );
-  const listaingresos = useMemo(() => apiResponse?.data ?? [], [apiResponse]);
+  const listaingresos = useMemo(() => (apiResponse?.data ?? []).map(i => ({ ...i, posicion: describirCodigoPosicionCamara(i.posicion) })), [apiResponse]);
 
   if (!isAllowed) return null;
 
@@ -140,10 +135,10 @@ export function ListaIngresosView() {
             {visible.map(i => (
               <div key={i.id} className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl p-4 hover:border-[#3a3a3a] transition-colors">
                 <div className="flex flex-wrap items-center gap-2 mb-3">
-                  <span className={`px-2 py-0.5 rounded text-[11px] font-bold border ${ESTILO_COLORS[i.estilo] ?? 'bg-gray-500/15 border-gray-500/30 text-gray-400'}`}>
+                  <span style={badge(i.estilo)} className={`px-2 py-0.5 rounded text-[11px] font-bold border `}>
                     {i.estilo}
                   </span>
-                  <span className={`px-2 py-0.5 rounded text-[11px] font-bold border ${FIFO_CONFIG[i.fifo]}`}>
+                  <span style={badge(i.estilo)} className={`px-2 py-0.5 rounded text-[11px] font-bold border ${FIFO_CONFIG[i.fifo]}`}>
                     {i.fifo}
                   </span>
                   <span className="ml-auto text-gray-500 text-xs font-mono">Pos. {i.posicion}</span>

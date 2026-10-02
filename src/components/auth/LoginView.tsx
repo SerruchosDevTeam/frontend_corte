@@ -65,7 +65,7 @@ export function LoginView() {
       {/* Cuadro centrado — mismo estilo que el cuadro de la cámara de frío */}
       <div className="relative z-10 flex items-center justify-center h-full min-h-screen p-4">
         <div className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-2xl shadow-2xl px-10 py-9 w-full max-w-sm text-center">
-          <img src="/logo.png" alt="Logo" className="w-24 h-24 object-cover rounded-xl mx-auto mb-5" />
+          <img src="/logo_cuellonegro.svg" alt="Logo" className="w-24 h-24 object-cover rounded-xl mx-auto mb-5" />
           <h1
             className="text-white text-3xl font-semibold mb-6 uppercase tracking-wider"
             style={{ fontFamily: TITLE_FONT }}

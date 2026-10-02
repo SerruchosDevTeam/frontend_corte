@@ -1,7 +1,8 @@
 // Tipos TypeScript compartidos con el backend Express.
 // Estos contratos deben coincidir con los modelos del API REST.
 
-export type EstiloCerveza = 'Lager' | 'IPA' | 'Ámbar' | 'Stout';
+// Los estilos provienen del catálogo de cervezas, que puede crecer desde Configuración.
+export type EstiloCerveza = string;
 
 // Nota: el wireframe usa 'En Camión' para pallets despachados en tránsito.
 // 'Despachado' queda reservado para el cierre del ciclo en el backend.

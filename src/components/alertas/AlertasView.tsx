@@ -10,13 +10,13 @@ import { Pallet } from '@/lib/types';
 import { useState } from 'react';
 import { FIFOStatus } from '@/lib/types';
 import { calcularHorasRestantes, calcularEstadoFIFO } from '@/lib/fifo';
-import { ROW_LABELS } from '@/lib/constants';
+import { describirPosicionCamara } from '@/lib/posiciones-camara';
 import { useApp } from '@/components/layout/AppProvider';
 
 type FilterTab = 'todos' | FIFOStatus;
 
 export function AlertasView() {
-  const { pallets, verEnCamara, despacharPallet } = useApp();
+  const { pallets, verEnCamara, despacharPallet, selectPallet } = useApp();
   const [filter, setFilter] = useState<FilterTab>('todos');
 
   const { mutate } = useSWRConfig();
@@ -68,14 +68,16 @@ export function AlertasView() {
     const progressColor = p.fifo === 'critico' ? 'bg-red-500' : p.fifo === 'preventivo' ? 'bg-amber-500' : 'bg-emerald-500';
 
     return (
-      <div key={p.id} className={`${config.bg} border ${config.border} rounded-xl p-4`}>
+      <div key={p.id} onClick={() => { if (!selecting) selectPallet(p); }} className={`${config.bg} border ${config.border} rounded-xl p-4 ${selecting ? '' : 'cursor-pointer'}`}>
         {/* Fila top: lote + badge */}
         <div className="flex items-start justify-between gap-2 mb-3">
           <div className="flex items-center gap-2 min-w-0">
             {selecting && <input type="checkbox" aria-label={`Seleccionar pallet ${p.id}, lote ${p.lote}`} checked={selectedIds.includes(p.id)} onChange={e => setSelectedIds(ids => e.target.checked ? [...ids, p.id] : ids.filter(id => id !== p.id))} className="w-5 h-5 accent-amber-600 shrink-0" />}
             <config.Icon size={15} className={`${config.text} shrink-0`} />
-            <span className="text-white font-semibold truncate">{p.lote}</span>
-            <span className="text-gray-400 text-sm shrink-0">· {p.estilo}</span>
+            <button type="button" onClick={() => selectPallet(p)} disabled={selecting} className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0 text-left disabled:cursor-default" aria-label={`Ver detalles del pallet ${p.lote}, ${p.estilo}, ${p.envase}`}>
+              <span className="text-white font-semibold">{p.lote}</span>
+              <span className="text-gray-400 text-sm">· {p.estilo} · {p.envase}</span>
+            </button>
           </div>
           <span className={`px-2 py-0.5 rounded text-xs font-bold shrink-0 ${config.badge}`}>
             {p.fifo === 'critico' ? 'CRÍTICO' : p.fifo === 'preventivo' ? 'PREVENTIVO' : 'ÓPTIMO'}
@@ -97,7 +99,7 @@ export function AlertasView() {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-400 mb-3">
           <div className="flex items-center gap-1">
             <MapPin size={11} />
-            <span>Fila {ROW_LABELS[p.posicion.row]}{p.posicion.col + 1}</span>
+            <span>{describirPosicionCamara(p.posicion)}</span>
           </div>
           <span>Envasado: <span className="text-gray-300">{new Date(p.fechaEnvasado).toLocaleDateString('es-ES')}</span></span>
           <span className={`px-1.5 py-0.5 rounded text-[10px] ${
@@ -109,13 +111,13 @@ export function AlertasView() {
         {/* Acciones */}
         {!selecting && <div className="flex gap-2">
           <button
-            onClick={() => verEnCamara(p)}
+            onClick={(e) => { e.stopPropagation(); verEnCamara(p); }}
             className="flex-1 py-2.5 text-xs text-gray-300 border border-[#3a3a3a] rounded-lg hover:bg-[#252525] hover:text-white transition-colors"
           >
             Ver en Cámara
           </button>
           <button
-            onClick={() => despacharPallet(p)}
+            onClick={(e) => { e.stopPropagation(); despacharPallet(p); }}
             className={`flex-1 py-2.5 text-xs rounded-lg font-semibold transition-colors flex items-center justify-center gap-1.5 ${
               p.fifo === 'critico'
                 ? 'bg-red-600 hover:bg-red-700 text-white'

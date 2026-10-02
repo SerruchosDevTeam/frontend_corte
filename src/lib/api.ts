@@ -67,6 +67,8 @@ export const api = {
 
       return response.data;
     },
+    agregarNota: (id: string, nota: string) =>
+      request<PalletOperationResponse>(`/pallets/${id}/notas`, { method: 'POST', body: JSON.stringify({ nota }) }),
     update: (id: string, data: UpdatePalletDTO) =>
       request<PalletOperationResponse>(`/pallets/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
     reorganizar: (movimientos: Pallet[], esperado: Pallet[]) =>

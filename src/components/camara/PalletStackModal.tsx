@@ -1,23 +1,14 @@
 'use client';
 
+import { useColoresCerveza } from '@/hooks/useColoresCerveza';
+
 import { X, AlertTriangle, Clock } from 'lucide-react';
 import { Pallet } from '@/lib/types';
 import { calcularEstadoFIFO } from '@/lib/fifo';
-import { ROW_LABELS, MAX_NIVELES } from '@/lib/constants';
+import { MAX_NIVELES } from '@/lib/constants';
+import { posicionVisibleCamara } from '@/lib/posiciones-camara';
 
-const estiloDotColor: Record<Pallet['estilo'], string> = {
-  Lager: 'bg-blue-400',
-  IPA: 'bg-green-400',
-  Ámbar: 'bg-amber-400',
-  Stout: 'bg-purple-400',
-};
 
-const estiloBorderColor: Record<Pallet['estilo'], string> = {
-  Lager: 'border-blue-400',
-  IPA: 'border-green-400',
-  Ámbar: 'border-amber-400',
-  Stout: 'border-purple-400',
-};
 
 interface PalletStackModalProps {
   /** Pallets de una misma celda, en cualquier orden */
@@ -29,6 +20,8 @@ interface PalletStackModalProps {
 }
 
 export function PalletStackModal({ pallets, row, col, onClose, onSelectPallet }: PalletStackModalProps) {
+  const { color } = useColoresCerveza();
+  const posicion = posicionVisibleCamara({ row, col });
   // Niveles de arriba (MAX_NIVELES) hacia abajo (1), para que la lista se vea como la torre real
   const niveles = Array.from({ length: MAX_NIVELES }, (_, i) => MAX_NIVELES - i);
 
@@ -43,7 +36,7 @@ export function PalletStackModal({ pallets, row, col, onClose, onSelectPallet }:
       >
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h3 className="text-white font-semibold">Posición {ROW_LABELS[row]}{col + 1}</h3>
+            <h3 className="text-white font-semibold">{posicion.zona} · Posición {posicion.fila}{posicion.columna}</h3>
             <p className="text-gray-400 text-sm">{pallets.length} de {MAX_NIVELES} niveles ocupados</p>
           </div>
           <button onClick={onClose} className="text-gray-400 hover:text-white p-1 rounded-lg hover:bg-white/5">
@@ -73,10 +66,11 @@ export function PalletStackModal({ pallets, row, col, onClose, onSelectPallet }:
               <button
                 key={nivel}
                 onClick={() => onSelectPallet(pallet)}
-                className={`rounded-lg border-2 ${estiloBorderColor[pallet.estilo]} bg-[#0f0f0f] px-3 py-3 flex items-center gap-3 text-left transition-colors hover:bg-[#161616]`}
+                style={{ borderColor: color(pallet.estilo) }}
+                className={`rounded-lg border-2 bg-[#0f0f0f] px-3 py-3 flex items-center gap-3 text-left transition-colors hover:bg-[#161616]`}
               >
                 <span className="text-gray-500 text-[10px] font-semibold w-14 shrink-0">NIVEL {nivel}</span>
-                <div className={`w-2 h-2 rounded-full shrink-0 ${estiloDotColor[pallet.estilo]}`} />
+                <div style={{ backgroundColor: color(pallet.estilo) }} className={`w-2 h-2 rounded-full shrink-0 `} />
                 <img
                   src={pallet.envase === 'Lata' ? '/lata.png' : '/barril.png'}
                   alt={pallet.envase}

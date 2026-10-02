@@ -76,7 +76,7 @@ export function useApp(): AppContextValue {
 export function AppProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { mutate: globalMutate } = useSWRConfig();
-  const { pallets, crear, actualizar, despachar } = usePallets();
+  const { pallets, crear, actualizar, agregarNota, despachar } = usePallets();
   const [currentRole, setRole] = useState<AppRole>('JEFE_PLANTA');
   const [currentRut, setCurrentRut] = useState<string | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -149,7 +149,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const actualizarPallet = async (palletActualizado: Pallet, nota: string) => {
     const oldPallet = pallets.find(p => p.id === palletActualizado.id);
     try {
-      await actualizar(palletActualizado.id, { posicion: palletActualizado.posicion, nota });
+      const movido = oldPallet && (oldPallet.posicion.row !== palletActualizado.posicion.row || oldPallet.posicion.col !== palletActualizado.posicion.col || oldPallet.posicion.nivel !== palletActualizado.posicion.nivel);
+      if (nota.trim() && !movido) await agregarNota(palletActualizado.id, nota);
+      else await actualizar(palletActualizado.id, { posicion: palletActualizado.posicion, nota });
       revalidate();
       if (nota.trim()) {
         notify.nota(palletActualizado.lote);
@@ -161,7 +163,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       notify.error('No se pudo actualizar el pallet');
       throw error;
     }
-    setSelectedPalletId(null);
+    if (!nota.trim()) setSelectedPalletId(null);
   };
 
   // US-R5: toda salida pasa por el RegistroDespachoForm (destino + guarda FIFO).
