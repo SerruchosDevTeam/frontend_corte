@@ -61,7 +61,7 @@ export const api = {
           estilo: data.estilo,
           envase: data.envase,
           posicion: data.posicion,
-          notaCalidad: data.notasCalidad?.[0],
+          nota: data.notasCalidad?.[0],
         }),
       });
 

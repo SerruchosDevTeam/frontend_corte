@@ -3,11 +3,11 @@
 import useSWR from 'swr';
 import { configApi, type Cerveza } from '@/lib/config-api';
 import { normalizarCerveza } from '@/lib/colores-cerveza';
-import { useState, useRef, useCallback } from 'react';
-import { X, CheckCircle, Minus, Plus, ArrowRight, Package, MapPin, Camera, ImagePlus, Trash2 } from 'lucide-react';
+import { useState, useRef } from 'react';
+import { X, CheckCircle, Minus, Plus, ArrowRight, Package, MapPin } from 'lucide-react';
 import { Pallet, TipoEnvase } from '@/lib/types';
 import { useColoresCerveza } from '@/hooks/useColoresCerveza';
-import { GRID_COLS, GRID_ROWS, MAX_NIVELES, maxNivelesPara } from '@/lib/constants';
+import { GRID_COLS, GRID_ROWS, maxNivelesPara } from '@/lib/constants';
 import { puedeApilar, esPosicionValida } from '@/lib/apilado';
 import { useApp } from '@/components/layout/AppProvider';
 import { UbicacionIngresoGrid } from '@/components/camara/UbicacionIngresoGrid';
@@ -50,14 +50,14 @@ const sugerirUbicacion = (estilo: string, envase: TipoEnvase, pallets: Pallet[])
   return candidates.sort((a, b) => b.score - a.score)[0];
 };
 
-const generarLote = (): string => {
-  const now = new Date();
-  const yy = String(now.getFullYear()).slice(2);
-  const seq = String(Math.floor(Math.random() * 900 + 100));
-  return `${yy}-${seq}`;
-};
+/** Código de lote AA-NNN: año de producción y número de cocción (DPO-007). */
+const FORMATO_LOTE = /^\d{2}-\d{3}$/;
 
-const FOTOS_MAX = 5;
+/** Fecha local de hoy como YYYY-MM-DD (valor del input date). */
+const hoyLocal = (): string => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+};
 
 export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoModalProps) {
   const { color, rgb } = useColoresCerveza();
@@ -68,85 +68,51 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
   const [envase, setEnvase] = useState<'Barril' | 'Lata' | null>(null);
   const [lote, setLote] = useState('');
   const [cantidad, setCantidad] = useState<number | ''>(48);
+  const [fechaEnvasado, setFechaEnvasado] = useState(hoyLocal);
   const [nota, setNota] = useState('');
-  const [fotos, setFotos] = useState<File[]>([]);
-  const [isDragging, setIsDragging] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [posicionManual, setPosicionManual] = useState<{ row: number; col: number } | null>(null);
   const [eligiendoUbicacion, setEligiendoUbicacion] = useState(false);
-  const [nivelElegido, setNivelElegido] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const cervezaSeleccionada = cervezasActivas.find(cerveza => cerveza.nombreCerveza === estilo);
-  const seleccionAnterior = useRef<{ posicion: { row: number; col: number } | null; nivel: number | null }>({ posicion: null, nivel: null });
+  const seleccionAnterior = useRef<{ row: number; col: number } | null>(null);
   const sugerencia = cervezaSeleccionada && estilo && envase ? sugerirUbicacion(estilo, envase, pallets) : null;
   const posicionFinal = posicionManual ?? sugerencia;
   const stackFinal = posicionFinal
     ? pallets.filter(p => p.estado === 'En Cámara' && p.posicion.row === posicionFinal.row && p.posicion.col === posicionFinal.col)
     : [];
-  const nivelMax = envase === 'Lata' ? 1 : Math.min(stackFinal.length + 1, posicionFinal ? maxNivelesPara(posicionFinal.row, posicionFinal.col) : MAX_NIVELES);
-  const nivelEfectivo = envase === 'Lata' ? 1 : Math.min(nivelElegido ?? nivelMax, nivelMax);
-  const opcionesNivel = envase === 'Lata' ? [1] : Array.from({ length: nivelMax }, (_, i) => i + 1);
+  // El pallet siempre va al primer nivel libre de la torre (DPO-014); el backend lo vuelve a verificar.
+  const nivelEfectivo = envase === 'Lata' ? 1 : stackFinal.length + 1;
 
   const cantidadInvalida = cantidad === '' || !Number.isInteger(cantidad) || cantidad < CANTIDAD_MIN || cantidad > CANTIDAD_MAX;
+  const loteInvalido = !FORMATO_LOTE.test(lote.trim());
+  const fechaInvalida = !/^\d{4}-\d{2}-\d{2}$/.test(fechaEnvasado) || fechaEnvasado > hoyLocal();
   const posicionDisponible = !!envase && !!posicionFinal && esPosicionValida(posicionFinal.row, posicionFinal.col, envase) && puedeApilar(stackFinal, { envase }, posicionFinal.row, posicionFinal.col);
   const unidad = envase === 'Barril' ? 'barriles' : 'cajas';
 
   const handleSelectEstilo = (cerveza: Cerveza) => {
     setEstilo(cerveza.nombreCerveza);
     setEnvase(null);
-    setLote(generarLote());
     setCantidad(cantidadesIniciales[normalizarCerveza(cerveza.nombreCerveza)] ?? 48);
     setPosicionManual(null);
     setEligiendoUbicacion(false);
-    setNivelElegido(null);
   };
 
   const handleSelectEnvase = (e: 'Barril' | 'Lata') => {
     setEnvase(e);
     setPosicionManual(null);
     setEligiendoUbicacion(false);
-    setNivelElegido(null);
   };
-
-  const agregarFotos = useCallback((archivos: FileList | File[]) => {
-    const nuevas = Array.from(archivos).filter(f => f.type.startsWith('image/'));
-    setFotos(prev => {
-      const disponible = FOTOS_MAX - prev.length;
-      return [...prev, ...nuevas.slice(0, disponible)];
-    });
-  }, []);
-
-  const eliminarFoto = useCallback((index: number) => {
-    setFotos(prev => prev.filter((_, i) => i !== index));
-  }, []);
-
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-    if (e.dataTransfer.files.length) agregarFotos(e.dataTransfer.files);
-  }, [agregarFotos]);
-
-  const handleDragOver = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(true);
-  }, []);
-
-  const handleDragLeave = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-  }, []);
 
   const handleSelectCelda = (row: number, col: number) => {
     if (!envase || !esPosicionValida(row, col, envase)) return;
     const stack = pallets.filter(p => p.estado === 'En Cámara' && p.posicion.row === row && p.posicion.col === col);
     if (!puedeApilar(stack, { envase }, row, col)) return;
     setPosicionManual({ row, col });
-    setNivelElegido(null);
   };
 
 const handleConfirm = async () => {
-  if (!cervezaSeleccionada || !estilo || !envase || !posicionFinal || !posicionDisponible || cantidadInvalida || eligiendoUbicacion || !lote.trim() || isSubmitting) return;
+  if (!cervezaSeleccionada || !estilo || !envase || !posicionFinal || !posicionDisponible || cantidadInvalida || loteInvalido || fechaInvalida || eligiendoUbicacion || isSubmitting) return;
 
   setIsSubmitting(true);
   setSubmitError(null);
@@ -156,7 +122,7 @@ const handleConfirm = async () => {
       lote: lote.trim(),
       estilo,
       envase,
-      fechaEnvasado: new Date().toISOString(),
+      fechaEnvasado,
       posicion: { ...posicionFinal, nivel: nivelEfectivo },
       estado: 'En Cámara',
       cantidad: Number(cantidad),
@@ -287,12 +253,38 @@ const handleConfirm = async () => {
                     </div>
                     <div className="space-y-3">
                       <div>
-                        <label htmlFor="ingreso-lote" className="text-gray-400 text-xs mb-1.5 block">ID de Lote</label>
+                        <label htmlFor="ingreso-lote" className="text-gray-400 text-xs mb-1.5 block">Código de lote</label>
                         <input
+                          id="ingreso-lote"
                           value={lote}
-                          onChange={(e) => setLote(e.target.value)}
-                          className="w-full bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl px-4 py-3.5 text-white focus:border-amber-500 focus:outline-none text-sm"
+                          maxLength={6}
+                          placeholder="26-001"
+                          aria-invalid={!!lote && loteInvalido}
+                          onChange={(e) => setLote(e.target.value.toUpperCase())}
+                          className={`w-full bg-[#0f0f0f] border rounded-xl px-4 py-3.5 text-white placeholder-gray-600 focus:border-amber-500 focus:outline-none text-sm ${
+                            lote && loteInvalido ? 'border-red-500/50' : 'border-[#2a2a2a]'
+                          }`}
                         />
+                        {lote && loteInvalido ? (
+                          <p className="text-red-400 text-xs mt-1.5">Usa el formato AA-NNN: año de producción y número de cocción (por ejemplo, 26-001).</p>
+                        ) : (
+                          <p className="text-gray-600 text-xs mt-1.5">Si el lote ya existe, el pallet se agrega a ese lote.</p>
+                        )}
+                      </div>
+                      <div>
+                        <label htmlFor="ingreso-fecha" className="text-gray-400 text-xs mb-1.5 block">Fecha de envasado</label>
+                        <input
+                          id="ingreso-fecha"
+                          type="date"
+                          value={fechaEnvasado}
+                          max={hoyLocal()}
+                          aria-invalid={fechaInvalida}
+                          onChange={(e) => setFechaEnvasado(e.target.value)}
+                          className={`w-full bg-[#0f0f0f] border rounded-xl px-4 py-3.5 text-white focus:border-amber-500 focus:outline-none text-sm [color-scheme:dark] ${
+                            fechaInvalida ? 'border-red-500/50' : 'border-[#2a2a2a]'
+                          }`}
+                        />
+                        {fechaInvalida && <p className="text-red-400 text-xs mt-1.5">Ingresa una fecha válida que no sea futura.</p>}
                       </div>
                       <div>
                         <label className="text-gray-400 text-xs mb-1.5 block" htmlFor="ingreso-cantidad">{envase === 'Barril' ? 'Número de barriles' : 'Cantidad (cajas)'}</label>
@@ -330,91 +322,10 @@ const handleConfirm = async () => {
                     </div>
                   </div>
 
-                  {/* PASO 4: Fotos del pallet */}
+                  {/* PASO 4: Ubicación sugerida (las fotos quedan para el Sprint 2, DPO-026) */}
                   <div>
                     <div className="flex items-center gap-2 mb-3">
                       <span className="w-6 h-6 rounded-full bg-amber-600 text-white text-xs flex items-center justify-center font-bold">4</span>
-                      <span className="text-white font-medium text-sm">Fotos del pallet</span>
-                      <span className="text-gray-600 text-xs">(opcional)</span>
-                      {fotos.length > 0 && (
-                        <span className="ml-auto text-gray-400 text-xs">{fotos.length}/{FOTOS_MAX}</span>
-                      )}
-                    </div>
-
-                    {fotos.length > 0 && (
-                      <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mb-3">
-                        {fotos.map((foto, i) => (
-                          <div key={`${foto.name}-${i}`} className="relative group aspect-square rounded-xl overflow-hidden border border-[#2a2a2a]">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={URL.createObjectURL(foto)}
-                              alt={`Foto ${i + 1}`}
-                              className="w-full h-full object-cover"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => eliminarFoto(i)}
-                              className="absolute top-1 right-1 w-6 h-6 bg-black/70 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-red-400 hover:text-red-300"
-                            >
-                              <Trash2 size={12} />
-                            </button>
-                            <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/60 to-transparent p-1">
-                              <p className="text-white text-[8px] truncate text-center">{foto.name}</p>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {fotos.length < FOTOS_MAX && (
-                      <div
-                        onDrop={handleDrop}
-                        onDragOver={handleDragOver}
-                        onDragLeave={handleDragLeave}
-                        onClick={() => fileInputRef.current?.click()}
-                        className={`border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-all ${
-                          isDragging
-                            ? 'border-amber-400 bg-amber-500/10'
-                            : 'border-[#2a2a2a] hover:border-amber-600/50 hover:bg-[#0f0f0f]'
-                        }`}
-                      >
-                        <input
-                          ref={fileInputRef}
-                          type="file"
-                          accept="image/*"
-                          multiple
-                          className="hidden"
-                          onChange={(e) => {
-                            if (e.target.files) agregarFotos(e.target.files);
-                            e.target.value = '';
-                          }}
-                        />
-                        <div className="flex flex-col items-center gap-2">
-                          <div className={`w-12 h-12 rounded-xl flex items-center justify-center transition-colors ${
-                            isDragging ? 'bg-amber-600/20' : 'bg-[#252525]'
-                          }`}>
-                            {isDragging
-                              ? <ImagePlus size={22} className="text-amber-400" />
-                              : <Camera size={22} className="text-gray-400" />
-                            }
-                          </div>
-                          <div>
-                            <p className={`text-sm font-medium ${isDragging ? 'text-amber-400' : 'text-gray-300'}`}>
-                              {isDragging ? 'Soltar fotos aquí' : 'Adjuntar fotos'}
-                            </p>
-                            <p className="text-gray-600 text-xs mt-0.5">
-                              Arrastrá o tocá para sacar foto · Máx. {FOTOS_MAX} imágenes
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* PASO 5: Ubicación sugerida */}
-                  <div>
-                    <div className="flex items-center gap-2 mb-3">
-                      <span className="w-6 h-6 rounded-full bg-amber-600 text-white text-xs flex items-center justify-center font-bold">5</span>
                       <span className="text-white font-medium text-sm">{posicionManual ? 'Ubicación elegida' : 'Ubicación sugerida'}</span>
                       {posicionFinal && (
                         <span className="ml-auto flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 text-xs rounded-full">
@@ -432,44 +343,18 @@ const handleConfirm = async () => {
 
                         <UbicacionIngresoGrid pallets={pallets} envase={envase} posicion={posicionFinal} nivel={nivelEfectivo} editable={eligiendoUbicacion} manual={!!posicionManual} onSelect={handleSelectCelda} />
 
-                        {envase !== 'Lata' && (
-                          <div className="mb-4">
-                            <p className="text-gray-400 text-xs mb-1.5">
-                              Nivel de apilado{stackFinal.length > 0 && (
-                                <span className="text-gray-600"> · torre con {stackFinal.length} pallet{stackFinal.length !== 1 ? 's' : ''}</span>
-                              )}
-                            </p>
-                            <div className="flex gap-2">
-                              {opcionesNivel.map(n => (
-                                <button
-                                  key={n}
-                                  type="button"
-                                  onClick={() => setNivelElegido(n)}
-                                  className={`flex-1 py-2 rounded-lg border text-sm font-medium transition-colors ${
-                                    nivelEfectivo === n
-                                      ? 'border-amber-400 bg-amber-500/15 text-amber-300'
-                                      : 'border-[#2a2a2a] text-gray-400 hover:border-[#3a3a3a]'
-                                  }`}
-                                >
-                                  Nivel {n}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
                         <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg px-4 py-3 mb-3">
                           <p className="text-amber-400 font-semibold">{describirPosicionCamara({ ...posicionFinal, nivel: nivelEfectivo })}</p>
                           <p className="text-gray-400 text-xs mt-0.5">
                             {posicionManual ? `Ubicación elegida manualmente para ${estilo}` : `Mejor posición disponible para ${estilo}`}
-                            {nivelEfectivo > 1 && ' (apilado)'}
+                            {nivelEfectivo > 1 && ` · primer nivel libre de la torre (${stackFinal.length} pallet${stackFinal.length !== 1 ? 's' : ''} debajo)`}
                           </p>
                         </div>
 
                         {currentRole === 'JEFE_PLANTA' && !eligiendoUbicacion && (
                           <button
                             type="button"
-                            onClick={() => { seleccionAnterior.current = { posicion: posicionManual, nivel: nivelElegido }; setEligiendoUbicacion(true); }}
+                            onClick={() => { seleccionAnterior.current = posicionManual; setEligiendoUbicacion(true); }}
                             className="w-full mb-3 py-2.5 border border-amber-600/50 text-amber-400 rounded-lg text-sm font-medium hover:bg-amber-600/10 transition-colors flex items-center justify-center gap-2"
                           >
                             <MapPin size={14} />
@@ -477,13 +362,13 @@ const handleConfirm = async () => {
                           </button>
                         )}
                         {eligiendoUbicacion && <div className="flex gap-2 mb-3">
-                          <button type="button" onClick={() => { setPosicionManual(seleccionAnterior.current.posicion); setNivelElegido(seleccionAnterior.current.nivel); setEligiendoUbicacion(false); }} className="flex-1 py-2 border border-[#363636] text-gray-300 rounded-lg text-sm">Cancelar selección</button>
+                          <button type="button" onClick={() => { setPosicionManual(seleccionAnterior.current); setEligiendoUbicacion(false); }} className="flex-1 py-2 border border-[#363636] text-gray-300 rounded-lg text-sm">Cancelar selección</button>
                           <button type="button" disabled={!posicionDisponible} onClick={() => setEligiendoUbicacion(false)} className="flex-1 py-2 bg-amber-600 text-white rounded-lg text-sm disabled:opacity-40">Confirmar ubicación escogida</button>
                         </div>}
                         {posicionManual && !eligiendoUbicacion && (
                           <button
                             type="button"
-                            onClick={() => { setPosicionManual(null); setNivelElegido(null); }}
+                            onClick={() => setPosicionManual(null)}
                             className="w-full mb-3 py-2 text-gray-400 text-xs hover:text-white transition-colors"
                           >
                             Volver a la sugerencia del sistema
@@ -496,7 +381,7 @@ const handleConfirm = async () => {
                             <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />Agrupa con otros pallets {estilo}</li>
                             <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />Compatible con flujo FIFO</li>
                             {nivelEfectivo > 1 && (
-                              <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />Apila en nivel {nivelEfectivo} de {MAX_NIVELES}</li>
+                              <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />Apila en nivel {nivelEfectivo} de {maxNivelesPara(posicionFinal.row, posicionFinal.col)}</li>
                             )}
                             {envase === 'Lata' && (
                               <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />La Lata no se apila, siempre nivel 1</li>
@@ -517,6 +402,7 @@ const handleConfirm = async () => {
                     <label className="text-gray-400 text-sm block mb-2">Nota de calidad <span className="text-gray-600">(opcional)</span></label>
                     <textarea
                       value={nota}
+                      maxLength={2000}
                       onChange={(e) => setNota(e.target.value)}
                       placeholder="Temperatura al ingreso, observaciones del lote…"
                       className="w-full h-20 bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl p-3 text-white placeholder-gray-600 resize-none focus:border-amber-500 focus:outline-none text-sm"
@@ -542,7 +428,7 @@ const handleConfirm = async () => {
           </button>
           <button
             onClick={handleConfirm}
-            disabled={!cervezaSeleccionada || !envase || !posicionDisponible || cantidadInvalida || eligiendoUbicacion || !lote.trim() || isSubmitting}
+            disabled={!cervezaSeleccionada || !envase || !posicionDisponible || cantidadInvalida || loteInvalido || fechaInvalida || eligiendoUbicacion || isSubmitting}
             className="flex-[2] py-3.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {isSubmitting ? 'Guardando...' : 'Confirmar Ingreso'}
