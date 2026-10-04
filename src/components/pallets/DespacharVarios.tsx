@@ -3,9 +3,9 @@
 import { useState } from 'react';
 import { Truck, Loader2 } from 'lucide-react';
 import { Pallet } from '@/lib/types';
-import { calcularEstadoFIFO, calcularHorasRestantes } from '@/lib/fifo';
+import { calcularEstadoFIFO, calcularHorasRestantes, lotesMasAntiguosQue } from '@/lib/fifo';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
-import { AlertaFIFODialog, lotesMasAntiguosQue } from './AlertaFIFODialog';
+import { AlertaFIFODialog } from './AlertaFIFODialog';
 
 export function DespacharVarios({ selected, pallets, onCancel, onConfirm }: {
   selected: Pallet[]; pallets: Pallet[]; onCancel: () => void; onConfirm: (destino: string) => Promise<void>;

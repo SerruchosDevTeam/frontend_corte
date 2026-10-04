@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { X, Truck, MapPin } from 'lucide-react';
 import { Pallet } from '@/lib/types';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
-import { AlertaFIFODialog, lotesMasAntiguosQue } from './AlertaFIFODialog';
+import { AlertaFIFODialog } from './AlertaFIFODialog';
+import { lotesMasAntiguosQue } from '@/lib/fifo';
 
 interface RegistroDespachoFormProps {
   pallet: Pallet;

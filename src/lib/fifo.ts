@@ -15,3 +15,17 @@ export const calcularEstadoFIFO = (pallet: Pallet): FIFOStatus => {
 
 export const fifoLabel = (status: FIFOStatus): string =>
   ({ critico: 'CRÍTICO', preventivo: 'PREVENTIVO', activo: 'ÓPTIMO' })[status];
+
+/**
+ * US-R11 — Lotes en cámara del mismo estilo y más antiguos que alguno de `despachados`,
+ * que no van en el despacho. Si hay alguno, el despacho rompe el orden FIFO.
+ */
+export function lotesMasAntiguosQue(despachados: Pallet[], pallets: Pallet[]): Pallet[] {
+  return pallets
+    .filter(p =>
+      p.estado === 'En Cámara' &&
+      !despachados.some(d => d.id === p.id) &&
+      despachados.some(d => d.estilo === p.estilo && new Date(p.fechaEnvasado).getTime() < new Date(d.fechaEnvasado).getTime())
+    )
+    .sort((a, b) => new Date(a.fechaEnvasado).getTime() - new Date(b.fechaEnvasado).getTime());
+}

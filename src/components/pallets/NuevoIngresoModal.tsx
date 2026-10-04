@@ -5,13 +5,14 @@ import { configApi, type Cerveza } from '@/lib/config-api';
 import { normalizarCerveza } from '@/lib/colores-cerveza';
 import { useState, useRef } from 'react';
 import { X, CheckCircle, Minus, Plus, ArrowRight, Package, MapPin } from 'lucide-react';
-import { Pallet, TipoEnvase } from '@/lib/types';
+import { Pallet } from '@/lib/types';
 import { useColoresCerveza } from '@/hooks/useColoresCerveza';
-import { GRID_COLS, GRID_ROWS, maxNivelesPara } from '@/lib/constants';
+import { maxNivelesPara } from '@/lib/constants';
 import { puedeApilar, esPosicionValida } from '@/lib/apilado';
 import { useApp } from '@/components/layout/AppProvider';
 import { UbicacionIngresoGrid } from '@/components/camara/UbicacionIngresoGrid';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
+import { esFechaEnvasadoValida, esLoteValido, hoyLocal, sugerirUbicacion } from '@/lib/ingreso';
 
 interface NuevoIngresoModalProps {
   pallets: Pallet[];
@@ -24,40 +25,6 @@ const CANTIDAD_MIN = 1;
 const CANTIDAD_MAX = 60;
 
 const cantidadesIniciales: Record<string, number> = { lager: 48, ipa: 36, ambar: 40, stout: 32 };
-
-const sugerirUbicacion = (estilo: string, envase: TipoEnvase, pallets: Pallet[]): { row: number; col: number } | null => {
-  const candidates: Array<{ row: number; col: number; score: number }> = [];
-  for (let row = 0; row < GRID_ROWS; row++) {
-    for (let col = 0; col < GRID_COLS; col++) {
-      if (!esPosicionValida(row, col, envase)) continue;
-      const stack = pallets.filter(p => p.estado === 'En Cámara' && p.posicion.row === row && p.posicion.col === col);
-      if (!puedeApilar(stack, { envase }, row, col)) continue;
-      let score = 0;
-      if (stack.length === 0) score += 20;
-      for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
-        const nr = row + dr, nc = col + dc;
-        if (nr >= 0 && nr < GRID_ROWS && nc >= 0 && nc < GRID_COLS) {
-          const neighbor = pallets.find(p => p.posicion.row === nr && p.posicion.col === nc);
-          if (neighbor?.estilo === estilo) score += 10;
-        }
-      }
-      score += (GRID_ROWS - 1 - row) * 3;
-      score += (2 - Math.abs(col - 2));
-      candidates.push({ row, col, score });
-    }
-  }
-  if (!candidates.length) return null;
-  return candidates.sort((a, b) => b.score - a.score)[0];
-};
-
-/** Código de lote AA-NNN: año de producción y número de cocción (DPO-007). */
-const FORMATO_LOTE = /^\d{2}-\d{3}$/;
-
-/** Fecha local de hoy como YYYY-MM-DD (valor del input date). */
-const hoyLocal = (): string => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-};
 
 export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoModalProps) {
   const { color, rgb } = useColoresCerveza();
@@ -85,8 +52,8 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
   const nivelEfectivo = envase === 'Lata' ? 1 : stackFinal.length + 1;
 
   const cantidadInvalida = cantidad === '' || !Number.isInteger(cantidad) || cantidad < CANTIDAD_MIN || cantidad > CANTIDAD_MAX;
-  const loteInvalido = !FORMATO_LOTE.test(lote.trim());
-  const fechaInvalida = !/^\d{4}-\d{2}-\d{2}$/.test(fechaEnvasado) || fechaEnvasado > hoyLocal();
+  const loteInvalido = !esLoteValido(lote);
+  const fechaInvalida = !esFechaEnvasadoValida(fechaEnvasado);
   const posicionDisponible = !!envase && !!posicionFinal && esPosicionValida(posicionFinal.row, posicionFinal.col, envase) && puedeApilar(stackFinal, { envase }, posicionFinal.row, posicionFinal.col);
   const unidad = envase === 'Barril' ? 'barriles' : 'cajas';
 
