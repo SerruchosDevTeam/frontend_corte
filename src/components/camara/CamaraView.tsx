@@ -2,9 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Plus, Move, X, Truck } from 'lucide-react';
+import { Plus, Move, X } from 'lucide-react';
 import { CamaraGrid } from './CamaraGrid';
-import { DespacharVarios } from '@/components/pallets/DespacharVarios';
 import { useApp } from '@/components/layout/AppProvider';
 import { Pallet } from '@/lib/types';
 import { puedeApilar, aplicarMovimiento, esPosicionValida } from '@/lib/apilado';
@@ -12,7 +11,7 @@ import { maxNivelesPara } from '@/lib/constants';
 
 export function CamaraView() {
   const router = useRouter();
-  const { pallets, selectedPallet, selectPallet, openNuevoIngreso, reorganizarPallets, despacharVarios, currentRole } = useApp();
+  const { pallets, selectedPallet, selectPallet, openNuevoIngreso, reorganizarPallets, currentRole } = useApp();
 
   // US-R9 — modo Reorganizar: arrastra (o toca-toca) el pallet a la celda destino.
   // Los movimientos quedan pendientes hasta confirmar al salir ("¿Desea guardar los cambios?").
@@ -26,24 +25,6 @@ export function CamaraView() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   // Acción a ejecutar tras responder el diálogo (salir del modo o navegar a otra página).
   const pendingActionRef = useRef<(() => void) | null>(null);
-
-  // Modo Despachar: toca uno o más pallets y confírmalos en el mismo diálogo de Alertas.
-  // Solo el Jefe de Planta y el Personal de reparto despachan desde la cámara.
-  const puedeDespachar = currentRole === 'JEFE_PLANTA' || currentRole === 'PERSONAL_REPARTO';
-  const [modoDespacho, setModoDespacho] = useState(false);
-  const [despachoIds, setDespachoIds] = useState<string[]>([]);
-  const [confirmacionDespacho, setConfirmacionDespacho] = useState<Pallet[] | null>(null);
-  const seleccionDespacho = pallets.filter(p => p.estado === 'En Cámara' && despachoIds.includes(p.id));
-  const salirDespacho = () => { setModoDespacho(false); setDespachoIds([]); setConfirmacionDespacho(null); };
-  const toggleDespacho = () => {
-    if (modoDespacho) salirDespacho();
-    else { selectPallet(null); setModoDespacho(true); }
-  };
-  const confirmarDespacho = async (destino: string) => {
-    if (!confirmacionDespacho) return;
-    await despacharVarios(confirmacionDespacho, destino);
-    salirDespacho();
-  };
 
   // Pallets con los movimientos pendientes ya aplicados → el grid previsualiza en vivo cómo quedaría.
   // Cada movimiento se simula con la misma lógica del store: la celda de origen se compacta
@@ -126,9 +107,7 @@ export function CamaraView() {
   };
 
   const handlePalletClick = (pallet: Pallet) => {
-    if (modoDespacho) {
-      setDespachoIds(ids => ids.includes(pallet.id) ? ids.filter(id => id !== pallet.id) : [...ids, pallet.id]);
-    } else if (modoReorganizar) {
+    if (modoReorganizar) {
       setMovingPallet(pallet);
     } else {
       // El mover de posición se hace desde Reorganizar, no desde el detalle.
@@ -168,11 +147,7 @@ export function CamaraView() {
         <div>
           <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>Vista de Cámara</h2>
           <p className="text-gray-400 text-sm">
-            {modoDespacho
-              ? despachoIds.length > 0
-                ? `Despachar · ${despachoIds.length} pallet${despachoIds.length !== 1 ? 's' : ''} seleccionado${despachoIds.length !== 1 ? 's' : ''} · toca para agregar o quitar`
-                : 'Modo despacho — toca los pallets que quieres despachar'
-              : modoReorganizar
+            {modoReorganizar
               ? movingPallet
                 ? `Moviendo ${movingPallet.lote} — arrastra a la celda destino · puntero arriba = nivel superior, abajo = inferior`
                 : moves.length > 0
@@ -182,20 +157,7 @@ export function CamaraView() {
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-            {puedeDespachar && !modoReorganizar && (
-              <button
-                onClick={toggleDespacho}
-                className={`flex-1 sm:flex-none px-4 py-2.5 rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2 ${
-                  modoDespacho
-                    ? 'bg-[#3a3a3a] text-white border border-[#4a4a4a]'
-                    : 'bg-red-600 hover:bg-red-700 text-white border border-red-600'
-                }`}
-              >
-                {modoDespacho ? <X size={16} /> : <Truck size={16} />}
-                {modoDespacho ? 'Salir de Despachar' : 'Despachar'}
-              </button>
-            )}
-            {currentRole === 'JEFE_PLANTA' && !modoDespacho && (
+            {currentRole === 'JEFE_PLANTA' && (
               <button
                 onClick={toggleReorganizar}
                 className={`flex-1 sm:flex-none px-4 py-2.5 rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2 ${
@@ -208,13 +170,13 @@ export function CamaraView() {
               {modoReorganizar ? 'Salir de Reorganizar' : 'Reorganizar'}
             </button>
           )}
-          {!modoDespacho && <button
+          <button
             onClick={openNuevoIngreso}
             className="flex-1 sm:flex-none px-4 py-2.5 text-white rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2 btn-golden"
           >
             <Plus size={16} />
             Nuevo Ingreso
-          </button>}
+          </button>
         </div>
       </div>
 
@@ -228,8 +190,7 @@ export function CamaraView() {
       <CamaraGrid
         pallets={projectedEnCamara}
         onPalletClick={handlePalletClick}
-        selectedPallet={modoReorganizar ? movingPallet : modoDespacho ? null : selectedPallet}
-        selectedIds={modoDespacho ? despachoIds : undefined}
+        selectedPallet={modoReorganizar ? movingPallet : selectedPallet}
         showLabels
         showZoneNames
         modoReorganizar={modoReorganizar}
@@ -242,16 +203,6 @@ export function CamaraView() {
         onCellDragLeave={handleCellDragLeave}
         onCellDrop={applyDrop}
       />
-
-      {modoDespacho && (
-        <div className="sticky bottom-0 z-20 mt-4 -mx-4 sm:mx-0 p-4 sm:rounded-xl border-t sm:border border-[#2a2a2a] bg-[#1a1a1a] flex items-center justify-center gap-3">
-          <button onClick={salirDespacho} className="px-6 py-3 rounded-xl text-gray-300 border border-[#3a3a3a] hover:bg-[#252525]">Cancelar</button>
-          <button disabled={!seleccionDespacho.length} onClick={() => setConfirmacionDespacho(seleccionDespacho)} className="px-6 py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold disabled:opacity-40">Despachar {seleccionDespacho.length}</button>
-        </div>
-      )}
-      {confirmacionDespacho && (
-        <DespacharVarios selected={confirmacionDespacho} pallets={pallets} onCancel={() => setConfirmacionDespacho(null)} onConfirm={confirmarDespacho} />
-      )}
 
       {/* Diálogo: ¿Desea guardar los cambios? */}
       {confirmOpen && (
