@@ -1,6 +1,10 @@
 'use client';
 
 import { AlertTriangle, Clock, CheckCircle, MapPin, Truck, ListChecks } from 'lucide-react';
+import { api } from '@/lib/api';
+import { useSWRConfig } from 'swr';
+import { PALLETS_KEY } from '@/hooks/usePallets';
+import { toast } from 'sonner';
 import { DespacharVarios } from '@/components/pallets/DespacharVarios';
 import { Pallet } from '@/lib/types';
 import { useState } from 'react';
@@ -12,9 +16,10 @@ import { useApp } from '@/components/layout/AppProvider';
 type FilterTab = 'todos' | FIFOStatus;
 
 export function AlertasView() {
-  const { pallets, verEnCamara, despacharPallet, selectPallet, despacharVarios } = useApp();
+  const { pallets, verEnCamara, despacharPallet, selectPallet } = useApp();
   const [filter, setFilter] = useState<FilterTab>('todos');
 
+  const { mutate } = useSWRConfig();
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [confirmation, setConfirmation] = useState<Pallet[] | null>(null);
@@ -22,8 +27,12 @@ export function AlertasView() {
   const selected = pallets.filter(p => p.estado === 'En Cámara' && selectedIds.includes(p.id));
   const confirmDispatch = async (destino: string) => {
     if (!confirmation) return;
-    await despacharVarios(confirmation, destino);
+    const ids = confirmation.map(p => p.id);
+    await api.pallets.despacharVarios(ids, destino);
+    await mutate(PALLETS_KEY, (current: Pallet[] | undefined) => current?.filter(p => !ids.includes(p.id)), { revalidate: false });
     cancelSelection();
+    toast.success(`${ids.length} pallets despachados`, { description: destino, duration: 3000 });
+    void mutate(() => true).catch(() => undefined);
   };
   const palletsActivos = pallets.filter(p => p.estado === 'En Cámara');
   const enriched = palletsActivos

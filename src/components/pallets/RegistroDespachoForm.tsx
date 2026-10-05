@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { X, Truck, MapPin } from 'lucide-react';
 import { Pallet } from '@/lib/types';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
-import { AlertaFIFODialog, lotesMasAntiguosQue } from './AlertaFIFODialog';
+import { AlertaFIFODialog } from './AlertaFIFODialog';
 
 interface RegistroDespachoFormProps {
   pallet: Pallet;
@@ -31,7 +31,14 @@ export function RegistroDespachoForm({ pallet, pallets, onClose, onConfirm }: Re
 
   // US-R11: violación FIFO = despachar este lote habiendo en cámara
   // otro más antiguo del mismo estilo.
-  const lotesMasAntiguos = lotesMasAntiguosQue([pallet], pallets);
+  const lotesMasAntiguos = pallets
+    .filter(p =>
+      p.id !== pallet.id &&
+      p.estado === 'En Cámara' &&
+      p.estilo === pallet.estilo &&
+      new Date(p.fechaEnvasado).getTime() < new Date(pallet.fechaEnvasado).getTime()
+    )
+    .sort((a, b) => new Date(a.fechaEnvasado).getTime() - new Date(b.fechaEnvasado).getTime());
 
   const destinoValido = destino.trim().length > 0;
 
@@ -136,7 +143,7 @@ export function RegistroDespachoForm({ pallet, pallets, onClose, onConfirm }: Re
 
       {showFifoAlert && (
         <AlertaFIFODialog
-          pallets={[pallet]}
+          pallet={pallet}
           lotesMasAntiguos={lotesMasAntiguos}
           onCancel={() => setShowFifoAlert(false)}
           onConfirm={() => void save()}
