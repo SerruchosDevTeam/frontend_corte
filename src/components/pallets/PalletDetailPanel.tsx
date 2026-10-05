@@ -3,6 +3,7 @@
 import { X, FileText, Calendar, Package, Truck, AlertTriangle, Clock, CheckCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Pallet } from '@/lib/types';
+import { formatearFechaCalendario } from '@/lib/ingreso';
 import { calcularHorasRestantes, calcularEstadoFIFO } from '@/lib/fifo';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
 
@@ -153,10 +154,7 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: Pal
               </div>
               <div className="bg-[#0f0f0f] rounded-xl p-4">
                 <p className="text-white text-sm">
-                  {new Date(pallet.fechaEnvasado).toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-                </p>
-                <p className="text-gray-500 text-xs mt-0.5">
-                  {new Date(pallet.fechaEnvasado).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })} hrs
+                  {formatearFechaCalendario(pallet.fechaEnvasado, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
                 </p>
               </div>
             </div>

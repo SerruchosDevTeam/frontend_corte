@@ -2,6 +2,7 @@
 
 import { AlertTriangle, Clock } from 'lucide-react';
 import { Pallet } from '@/lib/types';
+import { formatearFechaCalendario } from '@/lib/ingreso';
 
 interface AlertasListProps {
   pallets: Pallet[];
@@ -91,7 +92,7 @@ export function AlertasList({ pallets, onPalletClick, maxHeight }: AlertasListPr
             <div className="flex items-stretch gap-3 text-[10px] pl-6 mt-1">
               <div className="flex-1 flex flex-col items-center">
                 <span className="text-gray-500">Envasado:</span>
-                <span className="text-gray-300 font-medium">{new Date(pallet.fechaEnvasado).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: '2-digit' })}</span>
+                <span className="text-gray-300 font-medium">{formatearFechaCalendario(pallet.fechaEnvasado, { day: '2-digit', month: '2-digit', year: '2-digit' })}</span>
               </div>
               <div className="flex-1 flex flex-col items-center">
                 <span className="text-gray-500">Tiempo restante:</span>
