@@ -1,8 +1,15 @@
 import { API_BASE } from './api';
 
-export interface Envase { idEnvase: number; nombreEnvase: string; activo: boolean }
+export interface Envase { idEnvase: number; nombreEnvase: string; cantidadMaxima: number; activo: boolean }
 export interface Cerveza { idCerveza: number; nombreCerveza: string; vidaUtil: number; horasMaxFueraACamara: number; color: string; activo: boolean }
 export interface AlertaConfig { clave: string; nombre: string; tipo: 'STOCK_MINIMO' | 'STOCK_MAXIMO' | 'VENCIMIENTO' | 'ORDEN'; valor: number | null; orden: 'FEFO' | 'FIFO'; activo: boolean }
+/** Umbrales y capacidades editables en Configuración (DPO-010). */
+export interface Parametros { vencimientoCriticoDias: number; vencimientoPreventivoDias: number; maxNivelesTorre: number; capacidadCamara: number }
+/** Lo que usan las alertas y el ingreso: parámetros, cantidad máxima por envase y reglas activas. */
+export interface ParametrosOperacion extends Parametros {
+  cantidadMaximaPorEnvase: Record<string, number | null>;
+  reglas: AlertaConfig[];
+}
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const token = localStorage.getItem('corte_token');
@@ -26,5 +33,7 @@ export const configApi = {
   alertas: () => request<AlertaConfig[]>('alertas'),
   guardarEnvase: (data: Omit<Envase, 'idEnvase'>, id?: number) => request<Envase>(`envases${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: JSON.stringify(data) }),
   guardarCerveza: (data: Omit<Cerveza, 'idCerveza'>, id?: number) => request<Cerveza>(`cervezas${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: JSON.stringify(data) }),
+  parametros: () => request<ParametrosOperacion>('parametros'),
+  guardarParametros: (data: Parametros) => request<Parametros>('parametros', { method: 'PUT', body: JSON.stringify(data) }),
   guardarAlerta: (data: Omit<AlertaConfig, 'clave'>, clave?: string) => request<AlertaConfig>(`alertas${clave ? `/${encodeURIComponent(clave)}` : ''}`, { method: clave ? 'PUT' : 'POST', body: JSON.stringify(data) }),
 };

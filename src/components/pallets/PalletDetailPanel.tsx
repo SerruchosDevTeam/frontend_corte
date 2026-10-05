@@ -4,7 +4,8 @@ import { X, FileText, Calendar, Package, Truck, AlertTriangle, Clock, CheckCircl
 import { useEffect, useState } from 'react';
 import { Pallet } from '@/lib/types';
 import { formatearFechaCalendario } from '@/lib/ingreso';
-import { calcularHorasRestantes, calcularEstadoFIFO } from '@/lib/fifo';
+import { calcularEstadoFIFO, diasParaVencer, textoDiasParaVencer, vidaConsumidaPct } from '@/lib/fifo';
+import { useParametros } from '@/hooks/useParametros';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
 
 interface PalletDetailPanelProps {
@@ -15,6 +16,7 @@ interface PalletDetailPanelProps {
 }
 
 export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: PalletDetailPanelProps) {
+  const { parametros } = useParametros();
   const [nota, setNota] = useState('');
   const [editandoNota, setEditandoNota] = useState(false);
   const [guardandoNota, setGuardandoNota] = useState(false);
@@ -33,8 +35,8 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: Pal
 
   if (!pallet) return null;
 
-  const fifoStatus = calcularEstadoFIFO(pallet);
-  const horasRestantes = calcularHorasRestantes(pallet.fechaEnvasado, pallet.estilo);
+  const fifoStatus = calcularEstadoFIFO(pallet, parametros);
+  const diasRestantes = diasParaVencer(pallet);
 
   const fifoStatusConfig = {
     critico:    { label: 'CRÍTICO',    bg: 'bg-red-500/20',     border: 'border-red-500/40',     text: 'text-red-400',     icon: AlertTriangle },
@@ -52,9 +54,7 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: Pal
     'Reservado': 'bg-purple-500/20 text-purple-400',
   }[pallet.estado] ?? '';
 
-  const limitesHoras: Record<string, number> = { 'Lager': 24, 'IPA': 24, 'Ámbar': 72, 'Stout': 72 };
-  const limiteHoras = limitesHoras[pallet.estilo] ?? 72;
-  const progressPct = Math.min(100, ((limiteHoras - horasRestantes) / limiteHoras) * 100);
+  const progressPct = vidaConsumidaPct(pallet);
 
 
 
@@ -104,7 +104,7 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: Pal
                   <FifoIcon size={16} className={fc.text} />
                   <span className={`${fc.text} font-semibold text-sm`}>{fc.label}</span>
                 </div>
-                <span className="text-white font-bold">{Math.round(horasRestantes)}h restantes</span>
+                <span className="text-white font-bold">{textoDiasParaVencer(diasRestantes)}</span>
               </div>
               <div className="w-full bg-black/30 rounded-full h-1.5">
                 <div
@@ -114,7 +114,7 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: Pal
               </div>
               <div className="flex justify-between text-xs text-gray-500 mt-1">
                 <span>Envasado</span>
-                <span>Límite {limiteHoras}h</span>
+                <span>{pallet.fechaVencimiento ? `Vence ${formatearFechaCalendario(pallet.fechaVencimiento)}` : 'Sin vencimiento'}</span>
               </div>
             </div>
 

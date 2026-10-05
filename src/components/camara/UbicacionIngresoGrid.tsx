@@ -5,6 +5,7 @@ import { useColoresCerveza } from '@/hooks/useColoresCerveza';
 import type { Pallet, Posicion, TipoEnvase } from '@/lib/types';
 import { EXTRA_ZONE_LABEL, MULTI_USO_ROW, POSICIONES_BLOQUEADAS, maxNivelesPara } from '@/lib/constants';
 import { esPosicionValida, puedeApilar } from '@/lib/apilado';
+import { useParametros } from '@/hooks/useParametros';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
 
 interface UbicacionIngresoGridProps {
@@ -20,6 +21,7 @@ interface UbicacionIngresoGridProps {
 
 export function UbicacionIngresoGrid({ pallets, envase, posicion, nivel, editable, manual, onSelect }: UbicacionIngresoGridProps) {
   const { color } = useColoresCerveza();
+  const { parametros: { maxNivelesTorre } } = useParametros();
   const renderCell = (row: number, col: number) => {
     const bloqueada = POSICIONES_BLOQUEADAS.some(p => p.row === row && p.col === col);
     const label = describirPosicionCamara({ row, col });
@@ -30,9 +32,9 @@ export function UbicacionIngresoGrid({ pallets, envase, posicion, nivel, editabl
     );
     const stack = pallets.filter(p => p.estado === 'En Cámara' && p.posicion.row === row && p.posicion.col === col);
     const compatible = esPosicionValida(row, col, envase);
-    const disponible = compatible && puedeApilar(stack, { envase }, row, col);
+    const disponible = compatible && puedeApilar(stack, { envase }, row, col, maxNivelesTorre);
     const elegida = posicion.row === row && posicion.col === col;
-    const niveles = envase === 'Lata' ? 1 : Math.min(stack.length + 1, maxNivelesPara(row, col));
+    const niveles = envase === 'Lata' ? 1 : Math.min(stack.length + 1, maxNivelesPara(row, col, maxNivelesTorre));
     const content = (
       <>
         <div className="absolute inset-0 flex flex-col-reverse gap-px p-0.5">
@@ -54,7 +56,7 @@ export function UbicacionIngresoGrid({ pallets, envase, posicion, nivel, editabl
     ? { nombre: 'Zona Latas', cols: [0, 1, 2], classes: 'border-green-500/30 bg-green-500/5', text: 'text-green-400' }
     : { nombre: 'Zona Barriles', cols: [3, 4, 5], classes: 'border-blue-500/30 bg-blue-500/5', text: 'text-blue-400' };
 
-  const extraDisponible = [0, 1, 2].some(col => esPosicionValida(MULTI_USO_ROW, col, envase) && puedeApilar(pallets.filter(p => p.estado === 'En Cámara' && p.posicion.row === MULTI_USO_ROW && p.posicion.col === col), { envase }, MULTI_USO_ROW, col));
+  const extraDisponible = [0, 1, 2].some(col => esPosicionValida(MULTI_USO_ROW, col, envase) && puedeApilar(pallets.filter(p => p.estado === 'En Cámara' && p.posicion.row === MULTI_USO_ROW && p.posicion.col === col), { envase }, MULTI_USO_ROW, col, maxNivelesTorre));
   const extra = { nombre: 'Zona Extra', cols: [0, 1, 2], rows: [MULTI_USO_ROW], classes: 'border-amber-500/30 bg-amber-500/5', text: 'text-amber-400' };
   const zonaPrincipal = { ...principal, rows: [0, 1, 2] };
   const zonas = envase === 'Lata' ? [zonaPrincipal, ...(extraDisponible ? [extra] : [])] : [...(extraDisponible ? [extra] : []), zonaPrincipal];

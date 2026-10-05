@@ -13,7 +13,7 @@ export type TipoEnvase = 'Barril' | 'Lata';
 export interface Posicion {
   row: number;
   col: number;
-  /** Nivel de apilado 1..MAX_NIVELES (1 = base); sin él se asume nivel 1. */
+  /** Nivel de apilado desde 1 (base); sin él se asume nivel 1. */
   nivel?: number;
 }
 
@@ -22,6 +22,8 @@ export interface Pallet {
   lote: string;
   estilo: EstiloCerveza;
   fechaEnvasado: string; // ISO 8601
+  /** Envasado + vida útil del estilo al registrar (RN-010); sin hora. */
+  fechaVencimiento?: string;
   posicion: Posicion;
   estado: EstadoPallet;
   cantidad: number;
@@ -40,12 +42,6 @@ export interface ActivityEntry {
   descripcion: string;
   usuario: string;
   cantidad?: number;
-}
-
-export interface ConfigFIFO {
-  temperatura: { min: number; max: number; alerta: number };
-  limitesPorEstilo: Record<string, number>; // horas máx fuera de cámara
-  alertas: { critico: number; preventivo: number }; // horas restantes
 }
 
 export type FIFOStatus = 'critico' | 'preventivo' | 'activo';

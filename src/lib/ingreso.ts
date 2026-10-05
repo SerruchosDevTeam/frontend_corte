@@ -25,14 +25,14 @@ export const esFechaEnvasadoValida = (fecha: string, hoy = hoyLocal()) => {
  * Sugiere la celda para un pallet nuevo: prefiere torres vacías, vecinas del mismo
  * estilo, las filas del fondo y las columnas centrales. Solo cuenta pallets en cámara.
  */
-export const sugerirUbicacion = (estilo: string, envase: TipoEnvase, pallets: Pallet[]): { row: number; col: number } | null => {
+export const sugerirUbicacion = (estilo: string, envase: TipoEnvase, pallets: Pallet[], maxNiveles?: number): { row: number; col: number } | null => {
   const enCamara = pallets.filter(p => p.estado === 'En Cámara');
   const candidates: Array<{ row: number; col: number; score: number }> = [];
   for (let row = 0; row < GRID_ROWS; row++) {
     for (let col = 0; col < GRID_COLS; col++) {
       if (!esPosicionValida(row, col, envase)) continue;
       const stack = enCamara.filter(p => p.posicion.row === row && p.posicion.col === col);
-      if (!puedeApilar(stack, { envase }, row, col)) continue;
+      if (!puedeApilar(stack, { envase }, row, col, maxNiveles)) continue;
       let score = 0;
       if (stack.length === 0) score += 20;
       for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {

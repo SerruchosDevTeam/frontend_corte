@@ -9,15 +9,17 @@ import { CamaraGrid } from '@/components/camara/CamaraGrid';
 import { AlertasList } from '@/components/alertas/AlertasList';
 import { useApp } from '@/components/layout/AppProvider';
 import { useRequireRole } from '@/hooks/useRequireRole';
-import { calcularHorasRestantes } from '@/lib/fifo';
-import { ALERTA_CRITICA_HORAS, CAMARA_CAPACIDAD } from '@/lib/constants';
+import { calcularEstadoFIFO } from '@/lib/fifo';
+import { useParametros } from '@/hooks/useParametros';
 
 export function DashboardView() {
   const { isAllowed, currentRole } = useRequireRole(['JEFE_PLANTA', 'PERSONAL_REPARTO', 'OPERARIO', 'ENCARGADO']);
   const { pallets, selectedPallet, selectPallet, openNuevoIngreso } = useApp();
 
-  const capacidadPct = Math.round((pallets.filter(p => p.estado === 'En Cámara').length / CAMARA_CAPACIDAD) * 100);
-  const alertasCriticas = pallets.filter(p => calcularHorasRestantes(p.fechaEnvasado, p.estilo) < ALERTA_CRITICA_HORAS).length;
+  const { parametros } = useParametros();
+  const enCamara = pallets.filter(p => p.estado === 'En Cámara');
+  const capacidadPct = Math.round((enCamara.length / parametros.capacidadCamara) * 100);
+  const alertasCriticas = enCamara.filter(p => calcularEstadoFIFO(p, parametros) === 'critico').length;
   const stockTransito = pallets.filter(p => p.estado === 'En Camión').length;
 
   const camaraColRef = useRef<HTMLDivElement>(null);
@@ -74,7 +76,7 @@ export function DashboardView() {
             title="Capacidad de Cámara"
             value={`${capacidadPct}%`}
             icon={Package}
-            trend={`${pallets.filter(p => p.estado === 'En Cámara').length}/${CAMARA_CAPACIDAD} posiciones`}
+            trend={`${enCamara.length}/${parametros.capacidadCamara} pallets`}
             status={capacidadPct > 85 ? 'warning' : 'normal'}
           />
         )}

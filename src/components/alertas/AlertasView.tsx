@@ -1,12 +1,13 @@
 'use client';
 
-import { AlertTriangle, Clock, CheckCircle, MapPin, Truck, ListChecks } from 'lucide-react';
+import { AlertTriangle, Bell, Clock, CheckCircle, MapPin, Truck, ListChecks } from 'lucide-react';
 import { DespacharVarios } from '@/components/pallets/DespacharVarios';
 import { Pallet } from '@/lib/types';
 import { formatearFechaCalendario } from '@/lib/ingreso';
 import { useState } from 'react';
 import { FIFOStatus } from '@/lib/types';
-import { calcularHorasRestantes, calcularEstadoFIFO } from '@/lib/fifo';
+import { calcularEstadoFIFO, diasParaVencer, evaluarReglas, textoDiasParaVencer, vidaConsumidaPct } from '@/lib/fifo';
+import { useParametros } from '@/hooks/useParametros';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
 import { useApp } from '@/components/layout/AppProvider';
 
@@ -14,6 +15,7 @@ type FilterTab = 'todos' | FIFOStatus;
 
 export function AlertasView() {
   const { pallets, verEnCamara, despacharPallet, selectPallet, despacharVarios } = useApp();
+  const { parametros } = useParametros();
   const [filter, setFilter] = useState<FilterTab>('todos');
 
   const [selecting, setSelecting] = useState(false);
@@ -28,8 +30,10 @@ export function AlertasView() {
   };
   const palletsActivos = pallets.filter(p => p.estado === 'En Cámara');
   const enriched = palletsActivos
-    .map(p => ({ ...p, fifo: calcularEstadoFIFO(p), horas: calcularHorasRestantes(p.fechaEnvasado, p.estilo) }))
-    .sort((a, b) => a.horas - b.horas);
+    .map(p => ({ ...p, fifo: calcularEstadoFIFO(p, parametros), dias: diasParaVencer(p) }))
+    .sort((a, b) => a.dias - b.dias);
+  // Reglas activas de Configuración → Tipos de alertas (stock mínimo/máximo y vencimiento).
+  const avisos = evaluarReglas(parametros.reglas, pallets);
 
   const criticos    = enriched.filter(p => p.fifo === 'critico');
   const preventivos = enriched.filter(p => p.fifo === 'preventivo');
@@ -48,8 +52,7 @@ export function AlertasView() {
   ];
 
   const renderCard = (p: (typeof enriched)[0]) => {
-    const limiteHoras = { 'Lager': 24, 'IPA': 24, 'Ámbar': 72, 'Stout': 72 }[p.estilo] ?? 72;
-    const progressPct = Math.min(100, ((limiteHoras - p.horas) / limiteHoras) * 100);
+    const progressPct = vidaConsumidaPct(p);
 
     const config = {
       critico:    { bg: 'bg-[#1a1a1a]',    border: 'border-[#2a2a2a]',    text: 'text-red-400',    badge: 'bg-red-500 text-white',    Icon: AlertTriangle },
@@ -79,8 +82,8 @@ export function AlertasView() {
         {/* Timer bar */}
         <div className="mb-3">
           <div className="flex justify-between text-xs text-gray-500 mb-1">
-            <span>Tiempo consumido</span>
-            <span className={`font-semibold ${config.text}`}>{Math.round(p.horas)}h / {limiteHoras}h</span>
+            <span>Vida útil consumida</span>
+            <span className={`font-semibold ${config.text}`}>{textoDiasParaVencer(p.dias)}{p.fechaVencimiento && ` · vence ${formatearFechaCalendario(p.fechaVencimiento)}`}</span>
           </div>
           <div className="w-full bg-black/30 rounded-full h-2">
             <div className={`h-2 rounded-full ${progressColor}`} style={{ width: `${progressPct}%` }} />
@@ -130,11 +133,22 @@ export function AlertasView() {
       <div className="px-4 sm:px-8 pt-5 sm:pt-8 pb-4 border-b border-[#2a2a2a] flex-shrink-0">
         <div className="flex flex-col gap-3 mb-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>Alertas FIFO</h2>
-            <p className="text-gray-400 text-sm">Prioridad de salida por criticidad y tolerancia</p>
+            <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>Alertas de vencimiento</h2>
+            <p className="text-gray-400 text-sm">Prioridad de salida por días para vencer: Crítico con {parametros.vencimientoCriticoDias} días o menos, Preventivo con {parametros.vencimientoPreventivoDias} o menos</p>
           </div>
           {!selecting && <button onClick={() => setSelecting(true)} disabled={!palletsActivos.length} className="flex items-center justify-center gap-2 px-4 py-2.5 text-white rounded-xl font-semibold text-sm transition-colors btn-golden disabled:opacity-40"><ListChecks size={18} />Seleccionar</button>}
         </div>
+
+        {avisos.length > 0 && (
+          <ul aria-label="Reglas de alerta activas" className="mb-4 space-y-2">
+            {avisos.map(aviso => (
+              <li key={aviso.clave} className="flex items-start gap-2 px-3 py-2 bg-amber-500/10 border border-amber-500/30 rounded-lg text-sm">
+                <Bell size={14} className="text-amber-400 mt-0.5 shrink-0" />
+                <span><span className="text-amber-300 font-semibold">{aviso.nombre}:</span> <span className="text-gray-300">{aviso.mensaje}</span></span>
+              </li>
+            ))}
+          </ul>
+        )}
 
         {/* Summary pills — wrappable */}
         <div className="flex flex-wrap gap-2 mb-4">

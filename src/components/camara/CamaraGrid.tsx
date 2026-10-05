@@ -5,8 +5,9 @@ import { useColoresCerveza } from '@/hooks/useColoresCerveza';
 import { AlertTriangle, Check, Clock } from 'lucide-react';
 import { FIFOStatus, Pallet } from '@/lib/types';
 import { calcularEstadoFIFO } from '@/lib/fifo';
+import { useParametros } from '@/hooks/useParametros';
 import { PalletFIFOIndicator } from './PalletFIFOIndicator';
-import { ROW_LABELS, CAMARA_CAPACIDAD, LATAS_COL_MIN, LATAS_COL_MAX, LATAS_ROW_MAX, BARRILES_COL_MIN, BARRILES_COL_MAX, MULTI_USO_ROW, MULTI_USO_COL_MIN, MULTI_USO_COL_MAX, POSICIONES_BLOQUEADAS, POSICION_LABELS, EXTRA_ZONE_LABEL, maxNivelesPara } from '@/lib/constants';
+import { ROW_LABELS, LATAS_COL_MIN, LATAS_COL_MAX, LATAS_ROW_MAX, BARRILES_COL_MIN, BARRILES_COL_MAX, MULTI_USO_ROW, MULTI_USO_COL_MIN, MULTI_USO_COL_MAX, POSICIONES_BLOQUEADAS, POSICION_LABELS, EXTRA_ZONE_LABEL, maxNivelesPara } from '@/lib/constants';
 import { puedeApilar, esPosicionValida } from '@/lib/apilado';
 import { posicionVisibleCamara } from '@/lib/posiciones-camara';
 
@@ -93,6 +94,7 @@ export function CamaraGrid({
   onCellDrop,
 }: CamaraGridProps) {
   const { color, rgb, estilos } = useColoresCerveza();
+  const { parametros } = useParametros();
   const enDespacho = (p: Pallet) => !!selectedIds?.includes(p.id);
   const getStackAt = (row: number, col: number) =>
     pallets
@@ -101,7 +103,7 @@ export function CamaraGrid({
 
   const peorEstado = (stack: Pallet[]): FIFOStatus =>
     stack.reduce<FIFOStatus>((peor, p) => {
-      const s = calcularEstadoFIFO(p);
+      const s = calcularEstadoFIFO(p, parametros);
       if (peor === 'critico' || s === 'critico') return 'critico';
       if (peor === 'preventivo' || s === 'preventivo') return 'preventivo';
       return 'activo';
@@ -128,14 +130,14 @@ export function CamaraGrid({
       );
     }
 
-    const nivelMaxPosicion = maxNivelesPara(realRow, realCol);
+    const nivelMaxPosicion = maxNivelesPara(realRow, realCol, parametros.maxNivelesTorre);
     const palletEnMano = modoReorganizar && !!selectedPallet;
     const destinoValido = palletEnMano ? esPosicionValida(realRow, realCol, selectedPallet!.envase) : true;
-    const hayEspacio = stack.length < nivelMaxPosicion && (!palletEnMano || (puedeApilar(stack, selectedPallet!, realRow, realCol) && destinoValido));
+    const hayEspacio = stack.length < nivelMaxPosicion && (!palletEnMano || (puedeApilar(stack, selectedPallet!, realRow, realCol, parametros.maxNivelesTorre) && destinoValido));
 
     const esGhostTarget = modoReorganizar && !!draggingPallet && !!dragPreviewDestino &&
       dragPreviewDestino.row === realRow && dragPreviewDestino.col === realCol &&
-      !stack.some(p => p.id === draggingPallet!.id) && puedeApilar(stack, draggingPallet!, realRow, realCol) &&
+      !stack.some(p => p.id === draggingPallet!.id) && puedeApilar(stack, draggingPallet!, realRow, realCol, parametros.maxNivelesTorre) &&
       esPosicionValida(realRow, realCol, draggingPallet!.envase);
     const ghostNivel = esGhostTarget
       ? Math.min(dragPreviewDestino!.nivel, stack.length + 1)
@@ -232,7 +234,7 @@ export function CamaraGrid({
                 </div>
               );
             }
-            const estadoNivel = calcularEstadoFIFO(p);
+            const estadoNivel = calcularEstadoFIFO(p, parametros);
             const nivelSeleccionado = selectedPallet?.id === p.id;
             const nivelEnDespacho = enDespacho(p);
             const estaArrastrandose = draggingPallet?.id === p.id;
@@ -300,7 +302,7 @@ export function CamaraGrid({
         <div>
           <h3 className="text-white font-semibold mb-0.5">Distribución de Cámara de Frío</h3>
           <p className="text-gray-400 text-sm">
-            Vista en tiempo real · {enCamara.length}/{CAMARA_CAPACIDAD} pallets
+            Vista en tiempo real · {enCamara.length}/{parametros.capacidadCamara} pallets
             {hayApilados && ` · ${celdasOcupadas} posiciones ocupadas`}
           </p>
         </div>

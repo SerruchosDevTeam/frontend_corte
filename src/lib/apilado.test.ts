@@ -53,4 +53,9 @@ const sucia = [p('a', 'Barril', 1), p('b', 'Barril', 1), p('c', 'Barril', 3)];
 const compacta = compactarCelda(sucia, 0, 0);
 assert.deepEqual(compacta.map(x => [x.id, x.posicion.nivel]).sort((a: (string | number | undefined)[], b: (string | number | undefined)[]) => ((a[1] as number) ?? 0) - ((b[1] as number) ?? 0)), [['a', 1], ['b', 2], ['c', 3]]);
 
+// US-15: los niveles configurados limitan la torre, sin pasar el techo físico de B4 (3).
+assert.equal(puedeApilar([p('b1', 'Barril', 1)], { envase: 'Barril' }, 0, 3, 2), true);
+assert.equal(puedeApilar([1, 2].map(n => p(`b${n}`, 'Barril', n)), { envase: 'Barril' }, 0, 3, 2), false);
+assert.equal(puedeApilar([1, 2, 3].map(n => p(`b${n}`, 'Barril', n)), { envase: 'Barril' }, 1, 3, 4), false);
+
 console.log('apilado OK');

@@ -3,6 +3,8 @@
 import { AlertTriangle, Clock } from 'lucide-react';
 import { Pallet } from '@/lib/types';
 import { formatearFechaCalendario } from '@/lib/ingreso';
+import { calcularEstadoFIFO, diasParaVencer, textoDiasParaVencer } from '@/lib/fifo';
+import { useParametros } from '@/hooks/useParametros';
 
 interface AlertasListProps {
   pallets: Pallet[];
@@ -12,35 +14,12 @@ interface AlertasListProps {
 }
 
 export function AlertasList({ pallets, onPalletClick, maxHeight }: AlertasListProps) {
-  const calcularTiempoRestante = (fechaEnvasado: string, estilo: string): { horas: number; status: 'critico' | 'preventivo' | 'optimo' } => {
-    const envasado = new Date(fechaEnvasado);
-    const ahora = new Date();
-    const horasTranscurridas = (ahora.getTime() - envasado.getTime()) / (1000 * 60 * 60);
-
-    const limites: Record<string, number> = {
-      'Lager': 24,
-      'IPA': 24,
-      'Ámbar': 72,
-      'Stout': 72,
-    };
-
-    const limite = limites[estilo] || 72;
-    const horasRestantes = limite - horasTranscurridas;
-
-    let status: 'critico' | 'preventivo' | 'optimo' = 'optimo';
-    if (horasRestantes < 6) status = 'critico';
-    else if (horasRestantes < 12) status = 'preventivo';
-
-    return { horas: Math.max(0, Math.round(horasRestantes)), status };
-  };
-
+  const { parametros } = useParametros();
   const palletsConAlertas = pallets
-    .filter(p => p.estado === 'En Cámara' && calcularTiempoRestante(p.fechaEnvasado, p.estilo).status !== 'optimo')
-    .map(p => ({
-      ...p,
-      tiempoRestante: calcularTiempoRestante(p.fechaEnvasado, p.estilo),
-    }))
-    .sort((a, b) => a.tiempoRestante.horas - b.tiempoRestante.horas);
+    .filter(p => p.estado === 'En Cámara')
+    .map(p => ({ ...p, tiempoRestante: { dias: diasParaVencer(p), status: calcularEstadoFIFO(p, parametros) } }))
+    .filter(p => p.tiempoRestante.status !== 'activo')
+    .sort((a, b) => a.tiempoRestante.dias - b.tiempoRestante.dias);
 
   const getStatusIcon = (status: string) => {
     switch (status) {
@@ -67,7 +46,7 @@ export function AlertasList({ pallets, onPalletClick, maxHeight }: AlertasListPr
     >
       <div className="mb-3 flex-shrink-0">
         <h3 className="text-white font-semibold mb-1">Lotes Para Despachar</h3>
-        <p className="text-gray-400 text-sm">Prioridad por criticidad y tipo de cerveza</p>
+        <p className="text-gray-400 text-sm">Prioridad por días para vencer</p>
       </div>
 
       <div className="flex-1 overflow-y-auto overflow-x-hidden space-y-2 min-h-0">
@@ -95,8 +74,8 @@ export function AlertasList({ pallets, onPalletClick, maxHeight }: AlertasListPr
                 <span className="text-gray-300 font-medium">{formatearFechaCalendario(pallet.fechaEnvasado, { day: '2-digit', month: '2-digit', year: '2-digit' })}</span>
               </div>
               <div className="flex-1 flex flex-col items-center">
-                <span className="text-gray-500">Tiempo restante:</span>
-                <span className="text-gray-300 font-medium">{pallet.tiempoRestante.horas}h</span>
+                <span className="text-gray-500">Vence en:</span>
+                <span className="text-gray-300 font-medium">{textoDiasParaVencer(pallet.tiempoRestante.dias)}</span>
               </div>
             </div>
           </button>

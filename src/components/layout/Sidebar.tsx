@@ -22,7 +22,7 @@ const REPARTO: AppRole[] = ['PERSONAL_REPARTO', 'OPERARIO', 'ENCARGADO'];
 const menuItems: MenuItem[] = [
   { href: '/dashboard', icon: Home, label: 'Panel principal', roles: ['JEFE_PLANTA', ...REPARTO] },
   { href: '/camara', icon: LayoutGrid, label: 'Vista de Cámara', roles: ['JEFE_PLANTA', ...REPARTO] },
-  { href: '/alertas', icon: AlertTriangle, label: 'Alertas FIFO', roles: ['JEFE_PLANTA', ...REPARTO] },
+  { href: '/alertas', icon: AlertTriangle, label: 'Alertas', roles: ['JEFE_PLANTA', ...REPARTO] },
   { href: '/ingresos', icon: ClipboardList, label: 'Lista de Ingresos', roles: ['JEFE_PLANTA'] },
   { href: '/inventario', icon: Boxes, label: 'Inventario', roles: ['JEFE_PLANTA', ...REPARTO] },
   { href: '/patio', icon: Fence, label: 'Patio', roles: ['JEFE_PLANTA', ...REPARTO] },

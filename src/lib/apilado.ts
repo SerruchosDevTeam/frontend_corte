@@ -2,7 +2,7 @@ import { MAX_NIVELES, LATAS_COL_MIN, LATAS_COL_MAX, LATAS_ROW_MAX, BARRILES_COL_
 import { Pallet, Posicion, TipoEnvase } from './types';
 
 // Regla de apilado de la cámara:
-// - Máximo MAX_NIVELES pallets por torre (con overrides por posición).
+// - Máximo de pallets por torre: el configurado, con los techos físicos por posición.
 // - La Lata nunca se apila: solo puede estar en nivel 1, sin nada encima.
 // - Un pallet de Lata no puede ir encima de un Barril.
 export const puedeApilar = (
@@ -10,8 +10,9 @@ export const puedeApilar = (
   nuevo: Pick<Pallet, 'envase'>,
   row?: number,
   col?: number,
+  maxConfigurado = MAX_NIVELES,
 ): boolean => {
-  const max = (row !== undefined && col !== undefined) ? maxNivelesPara(row, col) : MAX_NIVELES;
+  const max = (row !== undefined && col !== undefined) ? maxNivelesPara(row, col, maxConfigurado) : Math.min(maxConfigurado, MAX_NIVELES);
   if (nuevo.envase === 'Lata' && stack.length > 0) return false;
   if (stack.length >= max) return false;
   return !stack.some(p => p.envase === 'Lata');

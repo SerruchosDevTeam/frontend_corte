@@ -2,12 +2,12 @@
 
 import useSWR from 'swr';
 import { configApi, type Cerveza } from '@/lib/config-api';
-import { normalizarCerveza } from '@/lib/colores-cerveza';
 import { useState, useRef } from 'react';
 import { X, CheckCircle, Minus, Plus, ArrowRight, Package, MapPin } from 'lucide-react';
 import { Pallet } from '@/lib/types';
 import { useColoresCerveza } from '@/hooks/useColoresCerveza';
 import { maxNivelesPara } from '@/lib/constants';
+import { useParametros } from '@/hooks/useParametros';
 import { puedeApilar, esPosicionValida } from '@/lib/apilado';
 import { useApp } from '@/components/layout/AppProvider';
 import { UbicacionIngresoGrid } from '@/components/camara/UbicacionIngresoGrid';
@@ -22,19 +22,19 @@ interface NuevoIngresoModalProps {
 }
 
 const CANTIDAD_MIN = 1;
-const CANTIDAD_MAX = 60;
-
-const cantidadesIniciales: Record<string, number> = { lager: 48, ipa: 36, ambar: 40, stout: 32 };
 
 export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoModalProps) {
   const { color, rgb } = useColoresCerveza();
   const { currentRole } = useApp();
   const catalogo = useSWR('config/cervezas-activas', configApi.cervezasActivas, { refreshInterval: 30000 });
   const cervezasActivas = (catalogo.data ?? []).filter(cerveza => cerveza.activo);
+  // Cantidad máxima por pallet y niveles por torre vienen de Configuración (DPO-009, US-15).
+  const { parametros } = useParametros();
+  const maxNiveles = parametros.maxNivelesTorre;
   const [estilo, setEstilo] = useState<string | null>(null);
   const [envase, setEnvase] = useState<'Barril' | 'Lata' | null>(null);
   const [lote, setLote] = useState('');
-  const [cantidad, setCantidad] = useState<number | ''>(48);
+  const [cantidad, setCantidad] = useState<number | ''>('');
   const [fechaEnvasado, setFechaEnvasado] = useState(hoyLocal);
   const [nota, setNota] = useState('');
   const [posicionManual, setPosicionManual] = useState<{ row: number; col: number } | null>(null);
@@ -43,7 +43,7 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
   const [submitError, setSubmitError] = useState<string | null>(null);
   const cervezaSeleccionada = cervezasActivas.find(cerveza => cerveza.nombreCerveza === estilo);
   const seleccionAnterior = useRef<{ row: number; col: number } | null>(null);
-  const sugerencia = cervezaSeleccionada && estilo && envase ? sugerirUbicacion(estilo, envase, pallets) : null;
+  const sugerencia = cervezaSeleccionada && estilo && envase ? sugerirUbicacion(estilo, envase, pallets, maxNiveles) : null;
   const posicionFinal = posicionManual ?? sugerencia;
   const stackFinal = posicionFinal
     ? pallets.filter(p => p.estado === 'En Cámara' && p.posicion.row === posicionFinal.row && p.posicion.col === posicionFinal.col)
@@ -51,22 +51,25 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
   // El pallet siempre va al primer nivel libre de la torre (DPO-014); el backend lo vuelve a verificar.
   const nivelEfectivo = envase === 'Lata' ? 1 : stackFinal.length + 1;
 
-  const cantidadInvalida = cantidad === '' || !Number.isInteger(cantidad) || cantidad < CANTIDAD_MIN || cantidad > CANTIDAD_MAX;
+  const cantidadMax = (envase && parametros.cantidadMaximaPorEnvase[envase]) || 1000;
+  const cantidadInvalida = cantidad === '' || !Number.isInteger(cantidad) || cantidad < CANTIDAD_MIN || cantidad > cantidadMax;
   const loteInvalido = !esLoteValido(lote);
   const fechaInvalida = !esFechaEnvasadoValida(fechaEnvasado);
-  const posicionDisponible = !!envase && !!posicionFinal && esPosicionValida(posicionFinal.row, posicionFinal.col, envase) && puedeApilar(stackFinal, { envase }, posicionFinal.row, posicionFinal.col);
+  const posicionDisponible = !!envase && !!posicionFinal && esPosicionValida(posicionFinal.row, posicionFinal.col, envase) && puedeApilar(stackFinal, { envase }, posicionFinal.row, posicionFinal.col, maxNiveles);
   const unidad = envase === 'Barril' ? 'barriles' : 'cajas';
 
   const handleSelectEstilo = (cerveza: Cerveza) => {
     setEstilo(cerveza.nombreCerveza);
     setEnvase(null);
-    setCantidad(cantidadesIniciales[normalizarCerveza(cerveza.nombreCerveza)] ?? 48);
+    setCantidad('');
     setPosicionManual(null);
     setEligiendoUbicacion(false);
   };
 
   const handleSelectEnvase = (e: 'Barril' | 'Lata') => {
     setEnvase(e);
+    // Propone el pallet completo; el operario lo baja si viene incompleto (DPO-009).
+    setCantidad(parametros.cantidadMaximaPorEnvase[e] ?? '');
     setPosicionManual(null);
     setEligiendoUbicacion(false);
   };
@@ -74,7 +77,7 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
   const handleSelectCelda = (row: number, col: number) => {
     if (!envase || !esPosicionValida(row, col, envase)) return;
     const stack = pallets.filter(p => p.estado === 'En Cámara' && p.posicion.row === row && p.posicion.col === col);
-    if (!puedeApilar(stack, { envase }, row, col)) return;
+    if (!puedeApilar(stack, { envase }, row, col, maxNiveles)) return;
     setPosicionManual({ row, col });
   };
 
@@ -161,7 +164,7 @@ const handleConfirm = async () => {
                       <span className="text-white font-semibold text-sm">{e}</span>
                       {isSelected && <CheckCircle size={14} className="text-white" />}
                     </div>
-                    <p className="text-gray-400 text-xs leading-tight">Máx. {cerveza.horasMaxFueraACamara}h fuera de cámara desde el envasado</p>
+                    <p className="text-gray-400 text-xs leading-tight">Vida útil {cerveza.vidaUtil} días · máx. {cerveza.horasMaxFueraACamara} h fuera de frío</p>
                   </button>
                 );
               })}
@@ -265,14 +268,14 @@ const handleConfirm = async () => {
                             <Minus size={18} />
                           </button>
                           <input id="ingreso-cantidad" type="text" inputMode="numeric" pattern="[0-9]*" value={cantidad}
-                            onChange={e => { const value = e.target.value; if (/^\d*$/.test(value) && (value === '' || Number(value) <= CANTIDAD_MAX)) setCantidad(value === '' ? '' : Number(value)); }}
+                            onChange={e => { const value = e.target.value; if (/^\d*$/.test(value) && (value === '' || Number(value) <= cantidadMax)) setCantidad(value === '' ? '' : Number(value)); }}
                             className={`min-w-0 w-full flex-1 text-center text-2xl font-bold bg-[#0f0f0f] border rounded-xl py-3 ${
                             cantidadInvalida ? 'text-red-400 border-red-500/50' : 'text-white border-[#2a2a2a]'
                           }`} />
                           <button
                             aria-label="Aumentar cantidad"
-                        onClick={() => setCantidad(q => Math.min(CANTIDAD_MAX, Number(q) + 1))}
-                            disabled={Number(cantidad) >= CANTIDAD_MAX}
+                        onClick={() => setCantidad(q => Math.min(cantidadMax, Number(q) + 1))}
+                            disabled={Number(cantidad) >= cantidadMax}
                             className="w-14 h-14 bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl flex items-center justify-center text-white hover:bg-[#252525] active:bg-[#303030] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                           >
                             <Plus size={18} />
@@ -280,10 +283,10 @@ const handleConfirm = async () => {
                         </div>
                         {cantidadInvalida ? (
                           <p className="text-red-400 text-xs mt-1.5">
-                            La cantidad debe estar entre {CANTIDAD_MIN} y {CANTIDAD_MAX} {unidad} por pallet.
+                            La cantidad debe estar entre {CANTIDAD_MIN} y {cantidadMax} {unidad} por pallet.
                           </p>
                         ) : (
-                          <p className="text-gray-600 text-xs mt-1.5">Máx. {CANTIDAD_MAX} {unidad} por pallet.</p>
+                          <p className="text-gray-600 text-xs mt-1.5">Máx. {cantidadMax} {unidad} por pallet.</p>
                         )}
                       </div>
                     </div>
@@ -348,7 +351,7 @@ const handleConfirm = async () => {
                             <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />Agrupa con otros pallets {estilo}</li>
                             <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />Compatible con flujo FIFO</li>
                             {nivelEfectivo > 1 && (
-                              <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />Apila en nivel {nivelEfectivo} de {maxNivelesPara(posicionFinal.row, posicionFinal.col)}</li>
+                              <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />Apila en nivel {nivelEfectivo} de {maxNivelesPara(posicionFinal.row, posicionFinal.col, maxNiveles)}</li>
                             )}
                             {envase === 'Lata' && (
                               <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />La Lata no se apila, siempre nivel 1</li>

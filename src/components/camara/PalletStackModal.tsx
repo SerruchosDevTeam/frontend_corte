@@ -5,7 +5,8 @@ import { useColoresCerveza } from '@/hooks/useColoresCerveza';
 import { X, AlertTriangle, Clock } from 'lucide-react';
 import { Pallet } from '@/lib/types';
 import { calcularEstadoFIFO } from '@/lib/fifo';
-import { MAX_NIVELES } from '@/lib/constants';
+import { maxNivelesPara } from '@/lib/constants';
+import { useParametros } from '@/hooks/useParametros';
 import { posicionVisibleCamara } from '@/lib/posiciones-camara';
 
 
@@ -21,9 +22,11 @@ interface PalletStackModalProps {
 
 export function PalletStackModal({ pallets, row, col, onClose, onSelectPallet }: PalletStackModalProps) {
   const { color } = useColoresCerveza();
+  const { parametros } = useParametros();
   const posicion = posicionVisibleCamara({ row, col });
-  // Niveles de arriba (MAX_NIVELES) hacia abajo (1), para que la lista se vea como la torre real
-  const niveles = Array.from({ length: MAX_NIVELES }, (_, i) => MAX_NIVELES - i);
+  // Niveles de la torre según Configuración, de arriba hacia abajo como la torre real.
+  const maxNiveles = Math.max(maxNivelesPara(row, col, parametros.maxNivelesTorre), pallets.length);
+  const niveles = Array.from({ length: maxNiveles }, (_, i) => maxNiveles - i);
 
   return (
     <div
@@ -37,7 +40,7 @@ export function PalletStackModal({ pallets, row, col, onClose, onSelectPallet }:
         <div className="flex items-center justify-between mb-4">
           <div>
             <h3 className="text-white font-semibold">{posicion.zona} · Posición {posicion.fila}{posicion.columna}</h3>
-            <p className="text-gray-400 text-sm">{pallets.length} de {MAX_NIVELES} niveles ocupados</p>
+            <p className="text-gray-400 text-sm">{pallets.length} de {maxNiveles} niveles ocupados</p>
           </div>
           <button onClick={onClose} className="text-gray-400 hover:text-white p-1 rounded-lg hover:bg-white/5">
             <X size={20} />
@@ -60,7 +63,7 @@ export function PalletStackModal({ pallets, row, col, onClose, onSelectPallet }:
               );
             }
 
-            const fifoStatus = calcularEstadoFIFO(pallet);
+            const fifoStatus = calcularEstadoFIFO(pallet, parametros);
 
             return (
               <button

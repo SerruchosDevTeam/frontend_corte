@@ -9,10 +9,12 @@ import { useApp } from '@/components/layout/AppProvider';
 import { Pallet } from '@/lib/types';
 import { puedeApilar, aplicarMovimiento, esPosicionValida } from '@/lib/apilado';
 import { maxNivelesPara } from '@/lib/constants';
+import { useParametros } from '@/hooks/useParametros';
 
 export function CamaraView() {
   const router = useRouter();
   const { pallets, selectedPallet, selectPallet, openNuevoIngreso, reorganizarPallets, despacharVarios, currentRole } = useApp();
+  const { parametros } = useParametros();
 
   // US-R9 — modo Reorganizar: arrastra (o toca-toca) el pallet a la celda destino.
   // Los movimientos quedan pendientes hasta confirmar al salir ("¿Desea guardar los cambios?").
@@ -105,7 +107,7 @@ export function CamaraView() {
     pendingActionRef.current = null;
   };
 
-  // Soltar / tocar una celda destino: apila (si aplica) respetando la regla de Lata y MAX_NIVELES.
+  // Soltar / tocar una celda destino: apila (si aplica) respetando la regla de Lata y los niveles configurados.
   // nivelSolicitado viene del arrastre (altura del puntero); sin él (toca-toca) se apila en el tope.
   const applyDrop = (row: number, col: number, nivelSolicitado?: number) => {
     setPreviewDestino(null);
@@ -116,8 +118,8 @@ export function CamaraView() {
       return;
     }
     const stack = projected.filter(p => p.estado === 'En Cámara' && p.posicion.row === row && p.posicion.col === col);
-    if (!puedeApilar(stack, movingPallet, row, col)) return;
-    const nivelMax = Math.min(stack.length + 1, maxNivelesPara(row, col));
+    if (!puedeApilar(stack, movingPallet, row, col, parametros.maxNivelesTorre)) return;
+    const nivelMax = Math.min(stack.length + 1, maxNivelesPara(row, col, parametros.maxNivelesTorre));
     const nivel = movingPallet.envase === 'Lata'
       ? nivelMax // la Lata siempre en el tope
       : Math.max(1, Math.min(nivelSolicitado ?? nivelMax, nivelMax));

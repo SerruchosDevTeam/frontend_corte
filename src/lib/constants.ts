@@ -1,28 +1,14 @@
-import type { ConfigFIFO, Posicion } from './types';
+import type { Posicion } from './types';
 
-// ─── Reglas de negocio FIFO ──────────────────────────────────────────────────
+// Los umbrales de alerta, los niveles por torre, la capacidad y las cantidades por envase
+// se leen de Configuración (useParametros, DPO-010). Aquí solo queda la geometría física.
 
-/** Horas máximas fuera de cámara desde el envasado, por estilo. */
-export const FIFO_LIMITES_HORAS: Record<string, number> = {
-  Lager: 24,
-  IPA: 24,
-  'Ámbar': 72,
-  Stout: 72,
-};
-
-/** Alerta crítica: menos de 6h restantes. */
-export const ALERTA_CRITICA_HORAS = 6;
-
-/** Alerta preventiva: menos de 12h restantes. */
-export const ALERTA_PREVENTIVA_HORAS = 12;
-
-/** Máximo de pallets apilables en una misma posición. */
+/** Niveles físicos de cada torre (posiciones creadas en la cámara). */
 export const MAX_NIVELES = 4;
 
 /** Cámara: grid 4×6 posiciones, con hasta MAX_NIVELES pallets apilados por posición. */
 export const GRID_ROWS = 4;
 export const GRID_COLS = 6;
-export const CAMARA_CAPACIDAD = 45;
 export const ROW_LABELS = ['A', 'B', 'C', 'D'];
 
 // ─── Zonas por tipo de envase ────────────────────────────────────────────────
@@ -68,21 +54,10 @@ export const POSICION_LABELS: Record<string, string> = {
   '3-0': 'Estante de Lupulos',
 };
 
-/** Devuelve el máximo de niveles para una posición dada. */
-export const maxNivelesPara = (row: number, col: number): number =>
-  MAX_NIVELES_POSICION.find(p => p.pos.row === row && p.pos.col === col)?.max ?? MAX_NIVELES;
-
-/** Temperatura de cámara: rango normal 1.0–4.0°C, alerta sobre 5.0°C. */
-export const TEMP_MIN = 1.0;
-export const TEMP_MAX = 4.0;
-export const TEMP_ALERTA = 5.0;
+/** Máximo de niveles de una posición: el configurado, sin pasar el techo físico de la torre. */
+export const maxNivelesPara = (row: number, col: number, maxConfigurado = MAX_NIVELES): number =>
+  Math.min(maxConfigurado, MAX_NIVELES_POSICION.find(p => p.pos.row === row && p.pos.col === col)?.max ?? MAX_NIVELES);
 
 /** Usuario operario actual (hasta que exista autenticación en el backend). */
 export const USUARIO_ACTUAL = 'Yanet C.';
 
-/** Configuración por defecto del sistema (espejo de la vista Configuración). */
-export const DEFAULT_CONFIG: ConfigFIFO = {
-  temperatura: { min: TEMP_MIN, max: TEMP_MAX, alerta: TEMP_ALERTA },
-  limitesPorEstilo: FIFO_LIMITES_HORAS,
-  alertas: { critico: ALERTA_CRITICA_HORAS, preventivo: ALERTA_PREVENTIVA_HORAS },
-};
