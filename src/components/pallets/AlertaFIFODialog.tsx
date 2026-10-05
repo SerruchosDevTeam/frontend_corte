@@ -2,7 +2,6 @@
 
 import { AlertTriangle } from 'lucide-react';
 import { Pallet } from '@/lib/types';
-import { formatearFechaCalendario } from '@/lib/ingreso';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
 
 interface AlertaFIFODialogProps {
@@ -12,6 +11,17 @@ interface AlertaFIFODialogProps {
   lotesMasAntiguos: Pallet[];
   onCancel: () => void;
   onConfirm: () => void;
+}
+
+/** Lotes en cámara del mismo estilo y más antiguos que alguno de `despachados`, que no van en el despacho. */
+export function lotesMasAntiguosQue(despachados: Pallet[], pallets: Pallet[]): Pallet[] {
+  return pallets
+    .filter(p =>
+      p.estado === 'En Cámara' &&
+      !despachados.some(d => d.id === p.id) &&
+      despachados.some(d => d.estilo === p.estilo && new Date(p.fechaEnvasado).getTime() < new Date(d.fechaEnvasado).getTime())
+    )
+    .sort((a, b) => new Date(a.fechaEnvasado).getTime() - new Date(b.fechaEnvasado).getTime());
 }
 
 // US-R11 — Popup bloqueante cuando un despacho rompe el orden FIFO:
@@ -50,7 +60,7 @@ export function AlertaFIFODialog({ pallets, lotesMasAntiguos, onCancel, onConfir
               <div key={p.id} className="px-4 py-2.5 flex items-center justify-between gap-3 text-sm">
                 <span className="text-white font-medium">{p.lote} <span className="text-gray-500 font-normal">· {p.estilo}</span></span>
                 <span className="text-gray-500 text-xs text-right">
-                  {p.estado === 'En Cámara' ? describirPosicionCamara(p.posicion) : 'Fuera de Cámara'} · {formatearFechaCalendario(p.fechaEnvasado, { day: '2-digit', month: '2-digit' })}
+                  {p.estado === 'En Cámara' ? describirPosicionCamara(p.posicion) : 'Fuera de Cámara'} · {new Date(p.fechaEnvasado).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' })}
                 </span>
               </div>
             ))}

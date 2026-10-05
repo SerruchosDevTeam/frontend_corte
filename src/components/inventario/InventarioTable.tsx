@@ -7,7 +7,6 @@ import { Search, MapPin, Truck, Eye, Filter, SlidersHorizontal, ChevronDown, X }
 import { calcularHorasRestantes, calcularEstadoFIFO, fifoLabel } from '@/lib/fifo';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
 import { FIFOStatus } from '@/lib/types';
-import { formatearFechaCalendario } from '@/lib/ingreso';
 import { useApp } from '@/components/layout/AppProvider';
 
 type FilterEstilo = 'todos' | 'Lager' | 'IPA' | 'Ámbar' | 'Stout';
@@ -253,7 +252,7 @@ export function InventarioTable() {
                   <img src={p.envase === 'Lata' ? '/lata.png' : '/barril.png'} alt={p.envase} className="w-4 h-4 object-contain" />
                   {p.envase}
                 </span>
-                <span>{formatearFechaCalendario(p.fechaEnvasado)}</span>
+                <span>{new Date(p.fechaEnvasado).toLocaleDateString('es-ES')}</span>
                 <span>{p.cantidad} cajas</span>
               </div>
               <div className="flex gap-2">
@@ -310,7 +309,10 @@ export function InventarioTable() {
                     </div>
                   </td>
                   <td className="px-4 py-3.5 text-gray-300 text-sm">
-                    {formatearFechaCalendario(p.fechaEnvasado, { day: '2-digit', month: '2-digit' })}
+                    {new Date(p.fechaEnvasado).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' })}
+                    <span className="text-gray-500 ml-1 text-xs">
+                      {new Date(p.fechaEnvasado).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}
+                    </span>
                   </td>
                   <td className="px-4 py-3.5 text-gray-300 text-sm">{p.cantidad}</td>
                   <td className="px-4 py-3.5">{fifoBadge(p.fifo, p.horas)}</td>
