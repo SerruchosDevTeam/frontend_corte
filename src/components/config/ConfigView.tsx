@@ -28,6 +28,8 @@ type Editor = { tipo: 'envase'; row?: Envase } | { tipo: 'cerveza'; row?: Cervez
 const camposParametros: { campo: keyof Parametros; label: string; unidad: string; min: number; max: number }[] = [
   { campo: 'vencimientoCriticoDias', label: 'Vencimiento crítico', unidad: 'días o menos para vencer', min: 0, max: 3650 },
   { campo: 'vencimientoPreventivoDias', label: 'Vencimiento preventivo', unidad: 'días o menos para vencer', min: 0, max: 3650 },
+  { campo: 'fueraDeFrioCriticoHoras', label: 'Fuera de frío crítico', unidad: 'horas restantes en el patio (menos de)', min: 0, max: 720 },
+  { campo: 'fueraDeFrioPreventivoHoras', label: 'Fuera de frío preventivo', unidad: 'horas restantes en el patio (menos de)', min: 0, max: 720 },
   { campo: 'maxNivelesTorre', label: 'Niveles por torre', unidad: 'pallets apilados como máximo', min: 1, max: 4 },
   { campo: 'capacidadCamara', label: 'Capacidad de la cámara', unidad: 'pallets', min: 1, max: 1000 },
 ];
@@ -117,7 +119,7 @@ export function ConfigView() {
         {cargos.map((cargo, index) => <tr key={cargo}><th scope="row" className={`${cell} font-medium whitespace-nowrap`}>{cargo}</th>{permisos.map((permiso, i) => <td key={permiso} className={cell}><input type="checkbox" checked={index === 0 || i < 2} disabled aria-label={`${cargo}: ${permiso}`} className="w-4 h-4 accent-amber-500" /></td>)}<td className={cell}><button disabled className={secondary} aria-label={`Editar permisos de ${cargo}`} title="Solo consulta por ahora"><Pencil size={14} />Editar</button></td></tr>)}
       </Table>
     </Section>
-    <Section title="Umbrales y capacidad de la cámara" description="Los usan las alertas de vencimiento, la cámara y el ingreso. Los cambios se aplican de inmediato." icon={<Gauge size={18} />} action={<button className={primary} disabled={!parametros.data} onClick={() => setEditandoParametros(true)}><Pencil size={16} />Editar</button>}>
+    <Section title="Umbrales y capacidad de la cámara" description="Los usan las alertas Vencimiento (cámara) y Fuera de frío (patio), la cámara y el ingreso. Los cambios se aplican de inmediato." icon={<Gauge size={18} />} action={<button className={primary} disabled={!parametros.data} onClick={() => setEditandoParametros(true)}><Pencil size={16} />Editar</button>}>
       <Table title="Umbrales y capacidad de la cámara" headers={['Parámetro', 'Valor']}>
         {parametros.data && camposParametros.map(({ campo, label, unidad }) => <tr key={campo}><th scope="row" className={`${cell} font-medium text-left`}>{label}</th><td className={cell}><span className="text-amber-400">{parametros.data![campo]}</span> {unidad}</td></tr>)}
       </Table><State loading={parametros.isLoading} error={parametros.error} empty={false} retry={() => void parametros.mutate()} />
@@ -212,7 +214,8 @@ function ParametrosEditor({ actuales, onClose, onSaved }: { actuales: Parametros
   const [error, setError] = useState('');
   const critico = Number(valores.vencimientoCriticoDias);
   const preventivo = Number(valores.vencimientoPreventivoDias);
-  const ordenInvalido = valores.vencimientoCriticoDias !== '' && valores.vencimientoPreventivoDias !== '' && critico >= preventivo;
+  const ordenInvalido = (valores.vencimientoCriticoDias !== '' && valores.vencimientoPreventivoDias !== '' && critico >= preventivo)
+    || (valores.fueraDeFrioCriticoHoras !== '' && valores.fueraDeFrioPreventivoHoras !== '' && Number(valores.fueraDeFrioCriticoHoras) >= Number(valores.fueraDeFrioPreventivoHoras));
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (saving || ordenInvalido) return;
@@ -232,7 +235,7 @@ function ParametrosEditor({ actuales, onClose, onSaved }: { actuales: Parametros
         <fieldset disabled={saving} className="space-y-4">
           {camposParametros.map(({ campo, label, unidad, min, max }, i) => <label key={campo} className="block text-sm text-gray-300">{label} <span className="text-gray-500">({unidad})</span>
             <input autoFocus={i === 0} type="number" required min={min} max={max} step={1} value={valores[campo]} onChange={e => setValores(v => ({ ...v, [campo]: e.target.value }))} className={input} /></label>)}
-          {ordenInvalido && <p role="alert" className="text-red-400 text-sm">El umbral crítico debe ser menor que el preventivo.</p>}
+          {ordenInvalido && <p role="alert" className="text-red-400 text-sm">En cada alerta, el umbral crítico debe ser menor que el preventivo.</p>}
           {error && <p role="alert" className="text-red-400 text-sm">{error}</p>}
           <div className="flex justify-end gap-3 pt-4 border-t border-[#2a2a2a]"><button type="button" onClick={onClose} className={secondary}>Cancelar</button><button type="submit" disabled={ordenInvalido} className={primary}>{saving && <Loader2 size={16} className="animate-spin" />}{saving ? 'Guardando…' : 'Guardar cambios'}</button></div>
         </fieldset>

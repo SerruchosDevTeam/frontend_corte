@@ -6,7 +6,8 @@ export const PARAMETROS_KEY = 'config/parametros';
 
 /** Valores acordados con el cliente, solo mientras se cargan los de Configuración. */
 const INICIALES: ParametrosOperacion = {
-  vencimientoCriticoDias: 7, vencimientoPreventivoDias: 14, maxNivelesTorre: 4, capacidadCamara: 45,
+  vencimientoCriticoDias: 7, vencimientoPreventivoDias: 14, fueraDeFrioCriticoHoras: 6, fueraDeFrioPreventivoHoras: 12,
+  maxNivelesTorre: 4, capacidadCamara: 45,
   cantidadMaximaPorEnvase: { Lata: 72, Barril: 16 }, reglas: [],
 };
 

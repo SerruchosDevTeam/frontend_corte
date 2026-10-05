@@ -6,7 +6,8 @@ export type EstiloCerveza = string;
 
 // Nota: el wireframe usa 'En Camión' para pallets despachados en tránsito.
 // 'Despachado' queda reservado para el cierre del ciclo en el backend.
-export type EstadoPallet = 'En Cámara' | 'En Camión' | 'Despachado' | 'Entregado' | 'Reservado';
+// Flujo: Patio (recién registrado) → En Cámara (ubicado) → En Camión (despachado) (DPO-005).
+export type EstadoPallet = 'Patio' | 'En Cámara' | 'En Camión' | 'Despachado' | 'Entregado' | 'Reservado';
 
 export type TipoEnvase = 'Barril' | 'Lata';
 
@@ -29,6 +30,12 @@ export interface Pallet {
   cantidad: number;
   envase: TipoEnvase;
   notasCalidad?: string[];
+  /** Pallets del patio: hora exacta de llegada; desde ahí corre el plazo fuera de frío (RN-007). */
+  ingresoPatio?: string;
+  /** Plazo fuera de frío del estilo, en horas (Configuración → Tipos de cerveza). */
+  horasMaxFueraDeFrio?: number;
+  /** Superó su plazo fuera de frío antes de entrar a la cámara (RN-029). */
+  excedioFueraDeFrio?: boolean;
 }
 
 export type CreatePalletDTO = Omit<Pallet, 'id'>;

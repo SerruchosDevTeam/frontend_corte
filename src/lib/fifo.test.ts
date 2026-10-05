@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { calcularEstadoFIFO, diasParaVencer, evaluarReglas, lotesMasAntiguosQue, ordenSalida, palletsFueraDeOrden, textoDiasParaVencer, vidaConsumidaPct } from './fifo';
+import { calcularEstadoAlerta, calcularEstadoFIFO, calcularEstadoFueraDeFrio, diasParaVencer, horasRestantesFueraDeFrio, plazoConsumidoPct, textoHorasFueraDeFrio, tipoAlerta, evaluarReglas, lotesMasAntiguosQue, ordenSalida, palletsFueraDeOrden, textoDiasParaVencer, vidaConsumidaPct } from './fifo';
 import type { AlertaConfig } from './config-api';
 import type { Pallet } from './types';
 
@@ -45,5 +45,26 @@ assert.deepEqual(avisos.map(a => a.nombre), ['STOCK_MINIMO', 'STOCK_MAXIMO', 'VE
 assert.match(avisos[0].mensaje, /Hay 3 pallets en cámara; el mínimo es 5/);
 assert.deepEqual(avisos[2].pallets!.map(p => p.id), ['6', '8']);
 assert.deepEqual(evaluarReglas([regla('STOCK_MINIMO', 3)], todos, hoy), []);
+
+// Patio: alerta Fuera de frío por horas desde la llegada (RN-007, RN-008).
+const ahora = Date.parse('2026-10-05T12:00:00Z');
+const enPatio = (id: string, horasEnPatio: number, plazo: number): Pallet => ({
+  ...pallet(id, 'Lager', '2026-10-04', '2027-01-02'), estado: 'Patio', posicion: { row: -1, col: -1, nivel: 0 },
+  ingresoPatio: new Date(ahora - horasEnPatio * 3600000).toISOString(), horasMaxFueraDeFrio: plazo,
+});
+const frio = { fueraDeFrioCriticoHoras: 6, fueraDeFrioPreventivoHoras: 12 };
+assert.equal(horasRestantesFueraDeFrio(enPatio('p1', 19, 24), ahora), 5);
+assert.equal(calcularEstadoFueraDeFrio(enPatio('p1', 19, 24), frio, ahora), 'critico');
+assert.equal(calcularEstadoFueraDeFrio(enPatio('p2', 62, 72), frio, ahora), 'preventivo');
+assert.equal(calcularEstadoFueraDeFrio(enPatio('p3', 2, 24), frio, ahora), 'activo');
+assert.equal(Math.round(plazoConsumidoPct(enPatio('p4', 12, 24), ahora)), 50);
+assert.equal(textoHorasFueraDeFrio(5.4), '5 h restantes');
+assert.equal(textoHorasFueraDeFrio(0.5), '30 min restantes');
+assert.equal(textoHorasFueraDeFrio(-2.6), 'Plazo superado hace 3 h');
+// Cada pallet usa la alerta de donde está: patio → Fuera de frío; cámara → Vencimiento.
+assert.equal(tipoAlerta(enPatio('p1', 1, 24)), 'fuera-de-frio');
+assert.equal(tipoAlerta(nuevoQueVenceAntes), 'vencimiento');
+// Recién llegado al patio: óptimo aunque su vencimiento esté lejos o cerca no importa en el patio.
+assert.equal(calcularEstadoAlerta(enPatio('p5', 0, 24), { ...umbrales, ...frio }), 'activo');
 
 console.log('fifo.test.ts OK');

@@ -3,7 +3,7 @@
 import { AlertTriangle, Clock } from 'lucide-react';
 import { Pallet } from '@/lib/types';
 import { formatearFechaCalendario } from '@/lib/ingreso';
-import { calcularEstadoFIFO, diasParaVencer, textoDiasParaVencer } from '@/lib/fifo';
+import { calcularEstadoAlerta, textoAlerta, tipoAlerta, urgenciaHoras } from '@/lib/fifo';
 import { useParametros } from '@/hooks/useParametros';
 
 interface AlertasListProps {
@@ -16,10 +16,11 @@ interface AlertasListProps {
 export function AlertasList({ pallets, onPalletClick, maxHeight }: AlertasListProps) {
   const { parametros } = useParametros();
   const palletsConAlertas = pallets
-    .filter(p => p.estado === 'En Cámara')
-    .map(p => ({ ...p, tiempoRestante: { dias: diasParaVencer(p), status: calcularEstadoFIFO(p, parametros) } }))
+    // Ambas alertas (DPO-002): Fuera de frío en el patio y Vencimiento en la cámara.
+    .filter(p => p.estado === 'En Cámara' || p.estado === 'Patio')
+    .map(p => ({ ...p, tiempoRestante: { urgencia: urgenciaHoras(p), status: calcularEstadoAlerta(p, parametros) } }))
     .filter(p => p.tiempoRestante.status !== 'activo')
-    .sort((a, b) => a.tiempoRestante.dias - b.tiempoRestante.dias);
+    .sort((a, b) => a.tiempoRestante.urgencia - b.tiempoRestante.urgencia);
 
   const getStatusIcon = (status: string) => {
     switch (status) {
@@ -46,7 +47,7 @@ export function AlertasList({ pallets, onPalletClick, maxHeight }: AlertasListPr
     >
       <div className="mb-3 flex-shrink-0">
         <h3 className="text-white font-semibold mb-1">Lotes Para Despachar</h3>
-        <p className="text-gray-400 text-sm">Prioridad por días para vencer</p>
+        <p className="text-gray-400 text-sm">Patio por plazo fuera de frío y cámara por días para vencer</p>
       </div>
 
       <div className="flex-1 overflow-y-auto overflow-x-hidden space-y-2 min-h-0">
@@ -74,8 +75,8 @@ export function AlertasList({ pallets, onPalletClick, maxHeight }: AlertasListPr
                 <span className="text-gray-300 font-medium">{formatearFechaCalendario(pallet.fechaEnvasado, { day: '2-digit', month: '2-digit', year: '2-digit' })}</span>
               </div>
               <div className="flex-1 flex flex-col items-center">
-                <span className="text-gray-500">Vence en:</span>
-                <span className="text-gray-300 font-medium">{textoDiasParaVencer(pallet.tiempoRestante.dias)}</span>
+                <span className="text-gray-500">{tipoAlerta(pallet) === 'fuera-de-frio' ? 'Patio · fuera de frío:' : 'Vence en:'}</span>
+                <span className="text-gray-300 font-medium">{textoAlerta(pallet)}</span>
               </div>
             </div>
           </button>

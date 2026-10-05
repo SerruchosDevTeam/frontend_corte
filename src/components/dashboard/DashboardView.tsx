@@ -9,7 +9,7 @@ import { CamaraGrid } from '@/components/camara/CamaraGrid';
 import { AlertasList } from '@/components/alertas/AlertasList';
 import { useApp } from '@/components/layout/AppProvider';
 import { useRequireRole } from '@/hooks/useRequireRole';
-import { calcularEstadoFIFO } from '@/lib/fifo';
+import { calcularEstadoAlerta } from '@/lib/fifo';
 import { useParametros } from '@/hooks/useParametros';
 
 export function DashboardView() {
@@ -19,7 +19,8 @@ export function DashboardView() {
   const { parametros } = useParametros();
   const enCamara = pallets.filter(p => p.estado === 'En Cámara');
   const capacidadPct = Math.round((enCamara.length / parametros.capacidadCamara) * 100);
-  const alertasCriticas = enCamara.filter(p => calcularEstadoFIFO(p, parametros) === 'critico').length;
+  // Críticos de ambas alertas: Fuera de frío (patio) y Vencimiento (cámara).
+  const alertasCriticas = pallets.filter(p => (p.estado === 'En Cámara' || p.estado === 'Patio') && calcularEstadoAlerta(p, parametros) === 'critico').length;
   const stockTransito = pallets.filter(p => p.estado === 'En Camión').length;
 
   const camaraColRef = useRef<HTMLDivElement>(null);

@@ -60,13 +60,17 @@ export const api = {
           fechaProducida: data.fechaEnvasado,
           estilo: data.estilo,
           envase: data.envase,
-          posicion: data.posicion,
+          // Con posición entra directo a la cámara; sin ella queda en el patio.
+          ...(data.estado === 'En Cámara' ? { posicion: data.posicion } : {}),
           nota: data.notasCalidad?.[0],
         }),
       });
 
       return response.data;
     },
+    /** Pasa un pallet del patio a la cámara (RF-ING-07). */
+    ubicar: (id: string, posicion: { row: number; col: number; nivel?: number }) =>
+      request<{ success: boolean; data: { posicion: { row: number; col: number; nivel: number }; excedioFueraDeFrio: boolean } }>(`/pallets/${id}/ubicar`, { method: 'POST', body: JSON.stringify({ posicion }) }).then(r => r.data),
     agregarNota: (id: string, nota: string) =>
       request<PalletOperationResponse>(`/pallets/${id}/notas`, { method: 'POST', body: JSON.stringify({ nota }) }),
     update: (id: string, data: UpdatePalletDTO) =>

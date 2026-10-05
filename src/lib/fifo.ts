@@ -7,6 +7,7 @@ import { hoyLocal } from './ingreso';
 // guarda al registrar, y los umbrales en días vienen de Configuración (DPO-010).
 
 export type UmbralesVencimiento = Pick<Parametros, 'vencimientoCriticoDias' | 'vencimientoPreventivoDias'>;
+export type UmbralesFueraDeFrio = Pick<Parametros, 'fueraDeFrioCriticoHoras' | 'fueraDeFrioPreventivoHoras'>;
 
 /** Días de calendario que faltan para vencer, desde hoy (negativo si ya venció). */
 export const diasParaVencer = (pallet: Pick<Pallet, 'fechaVencimiento'>, hoy = hoyLocal()): number => {
@@ -29,6 +30,55 @@ export const vidaConsumidaPct = (pallet: Pick<Pallet, 'fechaEnvasado' | 'fechaVe
   if (total <= 0) return 100;
   return Math.min(100, Math.max(0, ((total - diasParaVencer(pallet, hoy)) / total) * 100));
 };
+
+// ─── Alerta Fuera de frío (RN-007, RN-008) ───────────────────────────────────
+// Un pallet del patio tiene un plazo por estilo para entrar a la cámara, que corre desde su
+// llegada. Los umbrales en horas vienen de Configuración.
+
+/** Horas que le quedan en el patio (negativo si ya superó el plazo). */
+export const horasRestantesFueraDeFrio = (pallet: Pick<Pallet, 'ingresoPatio' | 'horasMaxFueraDeFrio'>, ahora = Date.now()): number => {
+  if (!pallet.ingresoPatio || pallet.horasMaxFueraDeFrio === undefined) return Infinity;
+  return pallet.horasMaxFueraDeFrio - (ahora - new Date(pallet.ingresoPatio).getTime()) / 3600000;
+};
+
+export const calcularEstadoFueraDeFrio = (pallet: Pick<Pallet, 'ingresoPatio' | 'horasMaxFueraDeFrio'>, umbrales: UmbralesFueraDeFrio, ahora?: number): FIFOStatus => {
+  const horas = horasRestantesFueraDeFrio(pallet, ahora);
+  if (horas < umbrales.fueraDeFrioCriticoHoras) return 'critico';
+  if (horas < umbrales.fueraDeFrioPreventivoHoras) return 'preventivo';
+  return 'activo';
+};
+
+/** "5 h restantes", "45 min restantes" o "Plazo superado hace 3 h". */
+export const textoHorasFueraDeFrio = (horas: number): string => {
+  if (!Number.isFinite(horas)) return 'Sin plazo';
+  if (horas < 0) return `Plazo superado hace ${Math.max(1, Math.round(-horas))} h`;
+  if (horas < 1) return `${Math.max(1, Math.round(horas * 60))} min restantes`;
+  return `${Math.floor(horas)} h restantes`;
+};
+
+/** Porcentaje del plazo fuera de frío ya consumido (0–100). */
+export const plazoConsumidoPct = (pallet: Pick<Pallet, 'ingresoPatio' | 'horasMaxFueraDeFrio'>, ahora?: number): number => {
+  if (!pallet.horasMaxFueraDeFrio) return 0;
+  return Math.min(100, Math.max(0, ((pallet.horasMaxFueraDeFrio - horasRestantesFueraDeFrio(pallet, ahora)) / pallet.horasMaxFueraDeFrio) * 100));
+};
+
+// ─── Alerta según dónde está el pallet (DPO-002) ─────────────────────────────
+
+export type TipoAlerta = 'fuera-de-frio' | 'vencimiento';
+
+/** En el patio rige Fuera de frío; en la cámara (y después), Vencimiento. */
+export const tipoAlerta = (pallet: Pick<Pallet, 'estado'>): TipoAlerta => pallet.estado === 'Patio' ? 'fuera-de-frio' : 'vencimiento';
+
+export const calcularEstadoAlerta = (pallet: Pallet, parametros: UmbralesVencimiento & UmbralesFueraDeFrio): FIFOStatus =>
+  tipoAlerta(pallet) === 'fuera-de-frio' ? calcularEstadoFueraDeFrio(pallet, parametros) : calcularEstadoFIFO(pallet, parametros);
+
+/** Valor de la alerta en texto: horas en el patio o días para vencer. */
+export const textoAlerta = (pallet: Pallet): string =>
+  tipoAlerta(pallet) === 'fuera-de-frio' ? textoHorasFueraDeFrio(horasRestantesFueraDeFrio(pallet)) : textoDiasParaVencer(diasParaVencer(pallet));
+
+/** Urgencia comparable entre ambas alertas, en horas (menor = más urgente). */
+export const urgenciaHoras = (pallet: Pallet): number =>
+  tipoAlerta(pallet) === 'fuera-de-frio' ? horasRestantesFueraDeFrio(pallet) : diasParaVencer(pallet) * 24;
 
 export const fifoLabel = (status: FIFOStatus): string =>
   ({ critico: 'CRÍTICO', preventivo: 'PREVENTIVO', activo: 'ÓPTIMO' })[status];

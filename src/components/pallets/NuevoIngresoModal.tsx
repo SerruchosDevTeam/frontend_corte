@@ -2,17 +2,13 @@
 
 import useSWR from 'swr';
 import { configApi, type Cerveza } from '@/lib/config-api';
-import { useState, useRef } from 'react';
-import { X, CheckCircle, Minus, Plus, ArrowRight, Package, MapPin } from 'lucide-react';
+import { useState } from 'react';
+import { X, CheckCircle, Minus, Plus, Package, Snowflake, Truck } from 'lucide-react';
 import { Pallet } from '@/lib/types';
 import { useColoresCerveza } from '@/hooks/useColoresCerveza';
-import { maxNivelesPara } from '@/lib/constants';
 import { useParametros } from '@/hooks/useParametros';
-import { puedeApilar, esPosicionValida } from '@/lib/apilado';
-import { useApp } from '@/components/layout/AppProvider';
-import { UbicacionIngresoGrid } from '@/components/camara/UbicacionIngresoGrid';
-import { describirPosicionCamara } from '@/lib/posiciones-camara';
-import { esFechaEnvasadoValida, esLoteValido, hoyLocal, sugerirUbicacion } from '@/lib/ingreso';
+import { esFechaEnvasadoValida, esLoteValido, hoyLocal } from '@/lib/ingreso';
+import { SeleccionUbicacion, type DestinoCamara } from '@/components/camara/SeleccionUbicacion';
 
 interface NuevoIngresoModalProps {
   pallets: Pallet[];
@@ -25,64 +21,45 @@ const CANTIDAD_MIN = 1;
 
 export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoModalProps) {
   const { color, rgb } = useColoresCerveza();
-  const { currentRole } = useApp();
   const catalogo = useSWR('config/cervezas-activas', configApi.cervezasActivas, { refreshInterval: 30000 });
   const cervezasActivas = (catalogo.data ?? []).filter(cerveza => cerveza.activo);
-  // Cantidad máxima por pallet y niveles por torre vienen de Configuración (DPO-009, US-15).
+  // La cantidad máxima por pallet viene de Configuración (DPO-009, US-15).
   const { parametros } = useParametros();
-  const maxNiveles = parametros.maxNivelesTorre;
   const [estilo, setEstilo] = useState<string | null>(null);
   const [envase, setEnvase] = useState<'Barril' | 'Lata' | null>(null);
   const [lote, setLote] = useState('');
   const [cantidad, setCantidad] = useState<number | ''>('');
   const [fechaEnvasado, setFechaEnvasado] = useState(hoyLocal);
   const [nota, setNota] = useState('');
-  const [posicionManual, setPosicionManual] = useState<{ row: number; col: number } | null>(null);
-  const [eligiendoUbicacion, setEligiendoUbicacion] = useState(false);
+  // Dos caminos: directo a la cámara (cámara → camión) o al patio para ubicarlo después (patio → cámara → camión).
+  const [destino, setDestino] = useState<'camara' | 'patio'>('camara');
+  const [ubicacion, setUbicacion] = useState<DestinoCamara | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const cervezaSeleccionada = cervezasActivas.find(cerveza => cerveza.nombreCerveza === estilo);
-  const seleccionAnterior = useRef<{ row: number; col: number } | null>(null);
-  const sugerencia = cervezaSeleccionada && estilo && envase ? sugerirUbicacion(estilo, envase, pallets, maxNiveles) : null;
-  const posicionFinal = posicionManual ?? sugerencia;
-  const stackFinal = posicionFinal
-    ? pallets.filter(p => p.estado === 'En Cámara' && p.posicion.row === posicionFinal.row && p.posicion.col === posicionFinal.col)
-    : [];
-  // El pallet siempre va al primer nivel libre de la torre (DPO-014); el backend lo vuelve a verificar.
-  const nivelEfectivo = envase === 'Lata' ? 1 : stackFinal.length + 1;
 
   const cantidadMax = (envase && parametros.cantidadMaximaPorEnvase[envase]) || 1000;
   const cantidadInvalida = cantidad === '' || !Number.isInteger(cantidad) || cantidad < CANTIDAD_MIN || cantidad > cantidadMax;
   const loteInvalido = !esLoteValido(lote);
   const fechaInvalida = !esFechaEnvasadoValida(fechaEnvasado);
-  const posicionDisponible = !!envase && !!posicionFinal && esPosicionValida(posicionFinal.row, posicionFinal.col, envase) && puedeApilar(stackFinal, { envase }, posicionFinal.row, posicionFinal.col, maxNiveles);
   const unidad = envase === 'Barril' ? 'barriles' : 'cajas';
 
   const handleSelectEstilo = (cerveza: Cerveza) => {
     setEstilo(cerveza.nombreCerveza);
     setEnvase(null);
     setCantidad('');
-    setPosicionManual(null);
-    setEligiendoUbicacion(false);
   };
 
   const handleSelectEnvase = (e: 'Barril' | 'Lata') => {
     setEnvase(e);
     // Propone el pallet completo; el operario lo baja si viene incompleto (DPO-009).
     setCantidad(parametros.cantidadMaximaPorEnvase[e] ?? '');
-    setPosicionManual(null);
-    setEligiendoUbicacion(false);
   };
 
-  const handleSelectCelda = (row: number, col: number) => {
-    if (!envase || !esPosicionValida(row, col, envase)) return;
-    const stack = pallets.filter(p => p.estado === 'En Cámara' && p.posicion.row === row && p.posicion.col === col);
-    if (!puedeApilar(stack, { envase }, row, col, maxNiveles)) return;
-    setPosicionManual({ row, col });
-  };
 
+const faltaUbicacion = destino === 'camara' && !ubicacion;
 const handleConfirm = async () => {
-  if (!cervezaSeleccionada || !estilo || !envase || !posicionFinal || !posicionDisponible || cantidadInvalida || loteInvalido || fechaInvalida || eligiendoUbicacion || isSubmitting) return;
+  if (!cervezaSeleccionada || !estilo || !envase || cantidadInvalida || loteInvalido || fechaInvalida || faltaUbicacion || isSubmitting) return;
 
   setIsSubmitting(true);
   setSubmitError(null);
@@ -93,8 +70,9 @@ const handleConfirm = async () => {
       estilo,
       envase,
       fechaEnvasado,
-      posicion: { ...posicionFinal, nivel: nivelEfectivo },
-      estado: 'En Cámara',
+      // En el patio la ubicación en la cámara es un paso posterior (DPO-005).
+      posicion: destino === 'camara' && ubicacion ? ubicacion : { row: -1, col: -1, nivel: 0 },
+      estado: destino === 'camara' ? 'En Cámara' : 'Patio',
       cantidad: Number(cantidad),
       notasCalidad: nota.trim() ? [nota.trim()] : [],
     });
@@ -129,7 +107,7 @@ const handleConfirm = async () => {
             </div>
             <div>
               <h2 className="text-white font-semibold">Registrar Ingreso</h2>
-              <p className="text-gray-400 text-xs">Nuevo pallet a la cámara de frío</p>
+              <p className="text-gray-400 text-xs">Nuevo pallet a la cámara o al patio</p>
             </div>
           </div>
           <button onClick={onClose} className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-white hover:bg-[#2a2a2a] transition-colors">
@@ -292,79 +270,25 @@ const handleConfirm = async () => {
                     </div>
                   </div>
 
-                  {/* PASO 4: Ubicación sugerida (las fotos quedan para el Sprint 2, DPO-026) */}
+                  {/* PASO 4: Destino del pallet (las fotos quedan para el Sprint 2, DPO-026) */}
                   <div>
                     <div className="flex items-center gap-2 mb-3">
                       <span className="w-6 h-6 rounded-full bg-amber-600 text-white text-xs flex items-center justify-center font-bold">4</span>
-                      <span className="text-white font-medium text-sm">{posicionManual ? 'Ubicación elegida' : 'Ubicación sugerida'}</span>
-                      {posicionFinal && (
-                        <span className="ml-auto flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 text-xs rounded-full">
-                          <CheckCircle size={10} />
-                          0 a mover
-                        </span>
-                      )}
+                      <span className="text-white font-medium text-sm">Destino</span>
                     </div>
-
-                    {posicionFinal ? (
-                      <div className="bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl p-4">
-                        {eligiendoUbicacion && (
-                          <p className="text-amber-300 text-xs mb-3 text-center">Toca una celda libre para ubicar el pallet</p>
-                        )}
-
-                        <UbicacionIngresoGrid pallets={pallets} envase={envase} posicion={posicionFinal} nivel={nivelEfectivo} editable={eligiendoUbicacion} manual={!!posicionManual} onSelect={handleSelectCelda} />
-
-                        <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg px-4 py-3 mb-3">
-                          <p className="text-amber-400 font-semibold">{describirPosicionCamara({ ...posicionFinal, nivel: nivelEfectivo })}</p>
-                          <p className="text-gray-400 text-xs mt-0.5">
-                            {posicionManual ? `Ubicación elegida manualmente para ${estilo}` : `Mejor posición disponible para ${estilo}`}
-                            {nivelEfectivo > 1 && ` · primer nivel libre de la torre (${stackFinal.length} pallet${stackFinal.length !== 1 ? 's' : ''} debajo)`}
-                          </p>
-                        </div>
-
-                        {currentRole === 'JEFE_PLANTA' && !eligiendoUbicacion && (
-                          <button
-                            type="button"
-                            onClick={() => { seleccionAnterior.current = posicionManual; setEligiendoUbicacion(true); }}
-                            className="w-full mb-3 py-2.5 border border-amber-600/50 text-amber-400 rounded-lg text-sm font-medium hover:bg-amber-600/10 transition-colors flex items-center justify-center gap-2"
-                          >
-                            <MapPin size={14} />
-                            Elegir otra ubicación
-                          </button>
-                        )}
-                        {eligiendoUbicacion && <div className="flex gap-2 mb-3">
-                          <button type="button" onClick={() => { setPosicionManual(seleccionAnterior.current); setEligiendoUbicacion(false); }} className="flex-1 py-2 border border-[#363636] text-gray-300 rounded-lg text-sm">Cancelar selección</button>
-                          <button type="button" disabled={!posicionDisponible} onClick={() => setEligiendoUbicacion(false)} className="flex-1 py-2 bg-amber-600 text-white rounded-lg text-sm disabled:opacity-40">Confirmar ubicación escogida</button>
-                        </div>}
-                        {posicionManual && !eligiendoUbicacion && (
-                          <button
-                            type="button"
-                            onClick={() => setPosicionManual(null)}
-                            className="w-full mb-3 py-2 text-gray-400 text-xs hover:text-white transition-colors"
-                          >
-                            Volver a la sugerencia del sistema
-                          </button>
-                        )}
-
-                        {!posicionManual && (
-                          <ul className="space-y-1.5 text-xs text-gray-400">
-                            <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />Sin necesidad de mover otros pallets</li>
-                            <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />Agrupa con otros pallets {estilo}</li>
-                            <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />Compatible con flujo FIFO</li>
-                            {nivelEfectivo > 1 && (
-                              <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />Apila en nivel {nivelEfectivo} de {maxNivelesPara(posicionFinal.row, posicionFinal.col, maxNiveles)}</li>
-                            )}
-                            {envase === 'Lata' && (
-                              <li className="flex items-center gap-2"><CheckCircle size={11} className="text-emerald-400 shrink-0" />La Lata no se apila, siempre nivel 1</li>
-                            )}
-                          </ul>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 text-center">
-                        <p className="text-red-400 font-medium">Cámara llena</p>
-                        <p className="text-gray-400 text-sm mt-1">Registra un despacho primero.</p>
-                      </div>
-                    )}
+                    <div role="radiogroup" aria-label="Destino del pallet" className="grid grid-cols-2 gap-3 mb-3">
+                      {([
+                        { id: 'camara', titulo: 'Directo a cámara', detalle: 'Se ubica ahora', Icono: Snowflake },
+                        { id: 'patio', titulo: 'Al patio', detalle: 'Se ubica después; corre su plazo fuera de frío', Icono: Truck },
+                      ] as const).map(({ id, titulo, detalle, Icono }) => (
+                        <button key={id} type="button" role="radio" aria-checked={destino === id} onClick={() => setDestino(id)}
+                          className={`p-3 rounded-xl border text-left transition-colors ${destino === id ? 'border-amber-500 bg-amber-500/10' : 'border-[#2a2a2a] bg-[#0f0f0f] hover:border-[#3a3a3a]'}`}>
+                          <span className="flex items-center gap-2 text-white text-sm font-medium"><Icono size={15} className={destino === id ? 'text-amber-400' : 'text-gray-500'} />{titulo}</span>
+                          <span className="block text-gray-500 text-xs mt-1">{detalle}</span>
+                        </button>
+                      ))}
+                    </div>
+                    {destino === 'camara' && <SeleccionUbicacion pallets={pallets} estilo={estilo!} envase={envase} onChange={setUbicacion} />}
                   </div>
 
                   {/* Nota de calidad */}
@@ -398,10 +322,10 @@ const handleConfirm = async () => {
           </button>
           <button
             onClick={handleConfirm}
-            disabled={!cervezaSeleccionada || !envase || !posicionDisponible || cantidadInvalida || loteInvalido || fechaInvalida || eligiendoUbicacion || isSubmitting}
+            disabled={!cervezaSeleccionada || !envase || cantidadInvalida || loteInvalido || fechaInvalida || faltaUbicacion || isSubmitting}
             className="flex-[2] py-3.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            {isSubmitting ? 'Guardando...' : 'Confirmar Ingreso'}
+            {isSubmitting ? 'Guardando...' : destino === 'camara' ? 'Confirmar Ingreso' : 'Registrar en el patio'}
           </button>
         </div>
       </div>

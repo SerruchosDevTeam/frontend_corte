@@ -7,6 +7,7 @@ import { ActivityEntry, CreatePalletDTO, Pallet } from '@/lib/types';
 import { api } from '@/lib/api';
 import { aplicarMovimiento } from '@/lib/apilado';
 import { notify } from '@/lib/notifications';
+import { describirPosicionCamara } from '@/lib/posiciones-camara';
 import { usePallets, PALLETS_KEY } from '@/hooks/usePallets';
 import { useActividad, ACTIVIDAD_KEY } from '@/hooks/useActividad';
 
@@ -63,6 +64,11 @@ interface AppContextValue {
   confirmarDespacho: (destino: string) => Promise<void>;
   cancelarDespacho: () => void;
   despacharVarios: (seleccion: Pallet[], destino: string) => Promise<void>;
+  /** Patio → cámara (RF-ING-07): abre el UbicarPalletModal global. */
+  abrirUbicar: (pallet: Pallet) => void;
+  palletUbicar: Pallet | null;
+  confirmarUbicacion: (posicion: { row: number; col: number; nivel: number }) => Promise<void>;
+  cancelarUbicar: () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -114,10 +120,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [selectedPalletId, setSelectedPalletId] = useState<string | null>(null);
   const [showNuevoIngreso, setShowNuevoIngreso] = useState(false);
   const [palletDespachoId, setPalletDespachoId] = useState<string | null>(null);
+  const [palletUbicarId, setPalletUbicarId] = useState<string | null>(null);
 
   // Derivar de la lista para que el panel refleje los datos frescos tras mutaciones.
   const selectedPallet = pallets.find(p => p.id === selectedPalletId) ?? null;
   const palletDespacho = pallets.find(p => p.id === palletDespachoId) ?? null;
+  const palletUbicar = pallets.find(p => p.id === palletUbicarId && p.estado === 'Patio') ?? null;
 
   const revalidate = () => {
     void globalMutate(PALLETS_KEY);
@@ -139,7 +147,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       await crear(data);
       revalidate();
-      notify.ingreso(data.lote);
+      notify.ingreso(data.lote, data.estado === 'Patio');
     } catch (error) {
       notify.error('No se pudo registrar el ingreso');
       throw error;
@@ -205,6 +213,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const cancelarDespacho = () => setPalletDespachoId(null);
 
+  const abrirUbicar = (pallet: Pallet) => {
+    setSelectedPalletId(null); // el modal queda como único overlay
+    setPalletUbicarId(pallet.id);
+  };
+
+  // El error se propaga para que el modal lo muestre (torre ocupada, pallet ya ubicado…).
+  const confirmarUbicacion = async (posicion: { row: number; col: number; nivel: number }) => {
+    if (!palletUbicar) throw new Error('El pallet ya no está en el patio. Actualiza la página.');
+    const { posicion: final, excedioFueraDeFrio } = await api.pallets.ubicar(palletUbicar.id, posicion);
+    await globalMutate(PALLETS_KEY, (current: Pallet[] | undefined) =>
+      current?.map(p => p.id === palletUbicar.id ? { ...p, estado: 'En Cámara' as const, posicion: final, excedioFueraDeFrio } : p), { revalidate: false });
+    revalidate();
+    notify.ubicacion(palletUbicar.lote, describirPosicionCamara(final), excedioFueraDeFrio);
+    setPalletUbicarId(null);
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -230,6 +254,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         confirmarDespacho,
         cancelarDespacho,
         despacharVarios,
+        abrirUbicar,
+        palletUbicar,
+        confirmarUbicacion,
+        cancelarUbicar: () => setPalletUbicarId(null),
       }}
     >
       {children}

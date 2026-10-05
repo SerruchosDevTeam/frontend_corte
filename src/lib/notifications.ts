@@ -5,8 +5,12 @@ import { toast } from 'sonner';
 export const notify = {
   configuracion: (titulo: string, nombre: string) => toast.success(titulo, { description: nombre, duration: 3000 }),
 
-  ingreso: (lote: string) =>
-    toast.success('Ingreso registrado', { description: `Lote ${lote} ingresado a la cámara` }),
+  ingreso: (lote: string, enPatio = false) =>
+    toast.success('Ingreso registrado', { description: enPatio ? `Lote ${lote} en el patio, pendiente de ubicar` : `Lote ${lote} ingresado a la cámara` }),
+
+  ubicacion: (lote: string, posicion: string, excedioFueraDeFrio: boolean) => excedioFueraDeFrio
+    ? toast.warning('Pallet ubicado fuera de plazo', { description: `Lote ${lote} en ${posicion}. Superó su plazo fuera de frío y quedó registrado.` })
+    : toast.success('Pallet ubicado', { description: `Lote ${lote} en ${posicion}` }),
 
   usuarioEstado: (nombre: string, activo: boolean) =>
     toast.success(`Usuario ${activo ? 'activado' : 'desactivado'}`, { description: nombre, duration: 3000 }),

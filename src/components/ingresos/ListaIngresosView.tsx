@@ -96,7 +96,7 @@ export function ListaIngresosView() {
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-1 mb-4">
           <h2 className="text-white text-xl sm:text-2xl font-semibold uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>Lista de Ingresos</h2>
           <p className="text-gray-400 text-sm">
-            <span className="text-amber-400 font-semibold">{listaingresos.length}</span> pallets en cámara
+            <span className="text-amber-400 font-semibold">{listaingresos.length}</span> pallets en el patio y la cámara
           </p>
         </div>
         <div className="flex flex-col sm:flex-row gap-3">

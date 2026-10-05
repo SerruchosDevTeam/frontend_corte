@@ -1,12 +1,12 @@
 'use client';
 
-import { AlertTriangle, Bell, Clock, CheckCircle, MapPin, Truck, ListChecks } from 'lucide-react';
+import { AlertTriangle, Bell, Clock, CheckCircle, MapPin, Truck, ListChecks, Snowflake } from 'lucide-react';
 import { DespacharVarios } from '@/components/pallets/DespacharVarios';
 import { Pallet } from '@/lib/types';
 import { formatearFechaCalendario } from '@/lib/ingreso';
 import { useState } from 'react';
 import { FIFOStatus } from '@/lib/types';
-import { calcularEstadoFIFO, diasParaVencer, evaluarReglas, textoDiasParaVencer, vidaConsumidaPct } from '@/lib/fifo';
+import { calcularEstadoAlerta, evaluarReglas, plazoConsumidoPct, textoAlerta, urgenciaHoras, vidaConsumidaPct, type TipoAlerta } from '@/lib/fifo';
 import { useParametros } from '@/hooks/useParametros';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
 import { useApp } from '@/components/layout/AppProvider';
@@ -14,9 +14,12 @@ import { useApp } from '@/components/layout/AppProvider';
 type FilterTab = 'todos' | FIFOStatus;
 
 export function AlertasView() {
-  const { pallets, verEnCamara, despacharPallet, selectPallet, despacharVarios } = useApp();
+  const { pallets, verEnCamara, despacharPallet, selectPallet, despacharVarios, abrirUbicar } = useApp();
   const { parametros } = useParametros();
   const [filter, setFilter] = useState<FilterTab>('todos');
+  // Dos alertas separadas (DPO-002): Vencimiento en la cámara y Fuera de frío en el patio.
+  const [tipo, setTipo] = useState<TipoAlerta>('vencimiento');
+  const enPatio = tipo === 'fuera-de-frio';
 
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -28,10 +31,14 @@ export function AlertasView() {
     await despacharVarios(confirmation, destino);
     cancelSelection();
   };
-  const palletsActivos = pallets.filter(p => p.estado === 'En Cámara');
+  const palletsCamara = pallets.filter(p => p.estado === 'En Cámara');
+  const palletsPatio = pallets.filter(p => p.estado === 'Patio');
+  const palletsActivos = enPatio ? palletsPatio : palletsCamara;
   const enriched = palletsActivos
-    .map(p => ({ ...p, fifo: calcularEstadoFIFO(p, parametros), dias: diasParaVencer(p) }))
-    .sort((a, b) => a.dias - b.dias);
+    .map(p => ({ ...p, fifo: calcularEstadoAlerta(p, parametros), urgencia: urgenciaHoras(p) }))
+    .sort((a, b) => a.urgencia - b.urgencia);
+  const criticosDe = (lista: typeof pallets) => lista.filter(p => calcularEstadoAlerta(p, parametros) === 'critico').length;
+  const cambiarTipo = (nuevo: TipoAlerta) => { cancelSelection(); setFilter('todos'); setTipo(nuevo); };
   // Reglas activas de Configuración → Tipos de alertas (stock mínimo/máximo y vencimiento).
   const avisos = evaluarReglas(parametros.reglas, pallets);
 
@@ -52,7 +59,7 @@ export function AlertasView() {
   ];
 
   const renderCard = (p: (typeof enriched)[0]) => {
-    const progressPct = vidaConsumidaPct(p);
+    const progressPct = enPatio ? plazoConsumidoPct(p) : vidaConsumidaPct(p);
 
     const config = {
       critico:    { bg: 'bg-[#1a1a1a]',    border: 'border-[#2a2a2a]',    text: 'text-red-400',    badge: 'bg-red-500 text-white',    Icon: AlertTriangle },
@@ -82,8 +89,8 @@ export function AlertasView() {
         {/* Timer bar */}
         <div className="mb-3">
           <div className="flex justify-between text-xs text-gray-500 mb-1">
-            <span>Vida útil consumida</span>
-            <span className={`font-semibold ${config.text}`}>{textoDiasParaVencer(p.dias)}{p.fechaVencimiento && ` · vence ${formatearFechaCalendario(p.fechaVencimiento)}`}</span>
+            <span>{enPatio ? `Plazo fuera de frío (${p.horasMaxFueraDeFrio} h)` : 'Vida útil consumida'}</span>
+            <span className={`font-semibold ${config.text}`}>{textoAlerta(p)}{!enPatio && p.fechaVencimiento && ` · vence ${formatearFechaCalendario(p.fechaVencimiento)}`}</span>
           </div>
           <div className="w-full bg-black/30 rounded-full h-2">
             <div className={`h-2 rounded-full ${progressColor}`} style={{ width: `${progressPct}%` }} />
@@ -94,7 +101,7 @@ export function AlertasView() {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-400 mb-3">
           <div className="flex items-center gap-1">
             <MapPin size={11} />
-            <span>{describirPosicionCamara(p.posicion)}</span>
+            <span>{enPatio ? 'Patio' : describirPosicionCamara(p.posicion)}</span>
           </div>
           <span>Envasado: <span className="text-gray-300">{formatearFechaCalendario(p.fechaEnvasado)}</span></span>
           <span className={`px-1.5 py-0.5 rounded text-[10px] ${
@@ -104,7 +111,14 @@ export function AlertasView() {
         </div>
 
         {/* Acciones */}
-        {!selecting && <div className="flex gap-2">
+        {enPatio && <button
+          onClick={(e) => { e.stopPropagation(); abrirUbicar(p); }}
+          className={`w-full py-2.5 text-xs rounded-lg font-semibold flex items-center justify-center gap-1.5 ${p.fifo === 'critico' ? 'bg-red-600 hover:bg-red-700 text-white' : 'bg-sky-600 hover:bg-sky-700 text-white'}`}
+        >
+          <Snowflake size={12} />
+          Ubicar en cámara
+        </button>}
+        {!selecting && !enPatio && <div className="flex gap-2">
           <button
             onClick={(e) => { e.stopPropagation(); verEnCamara(p); }}
             className="flex-1 py-2.5 text-xs text-gray-300 border border-[#3a3a3a] rounded-lg hover:bg-[#252525] hover:text-white transition-colors"
@@ -133,13 +147,28 @@ export function AlertasView() {
       <div className="px-4 sm:px-8 pt-5 sm:pt-8 pb-4 border-b border-[#2a2a2a] flex-shrink-0">
         <div className="flex flex-col gap-3 mb-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>Alertas de vencimiento</h2>
-            <p className="text-gray-400 text-sm">Prioridad de salida por días para vencer: Crítico con {parametros.vencimientoCriticoDias} días o menos, Preventivo con {parametros.vencimientoPreventivoDias} o menos</p>
+            <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>Alertas</h2>
+            <p className="text-gray-400 text-sm">{enPatio
+              ? `Plazo para entrar a la cámara: Crítico con menos de ${parametros.fueraDeFrioCriticoHoras} h, Preventivo con menos de ${parametros.fueraDeFrioPreventivoHoras} h`
+              : `Prioridad de salida por días para vencer: Crítico con ${parametros.vencimientoCriticoDias} días o menos, Preventivo con ${parametros.vencimientoPreventivoDias} o menos`}</p>
           </div>
-          {!selecting && <button onClick={() => setSelecting(true)} disabled={!palletsActivos.length} className="flex items-center justify-center gap-2 px-4 py-2.5 text-white rounded-xl font-semibold text-sm transition-colors btn-golden disabled:opacity-40"><ListChecks size={18} />Seleccionar</button>}
+          {!selecting && !enPatio && <button onClick={() => setSelecting(true)} disabled={!palletsActivos.length} className="flex items-center justify-center gap-2 px-4 py-2.5 text-white rounded-xl font-semibold text-sm transition-colors btn-golden disabled:opacity-40"><ListChecks size={18} />Seleccionar</button>}
         </div>
 
-        {avisos.length > 0 && (
+        <div role="tablist" aria-label="Tipo de alerta" className="grid grid-cols-2 gap-2 mb-4 sm:max-w-md">
+          {([
+            { id: 'vencimiento', label: 'Vencimiento', detalle: 'Cámara', lista: palletsCamara, Icono: Clock },
+            { id: 'fuera-de-frio', label: 'Fuera de frío', detalle: 'Patio', lista: palletsPatio, Icono: Truck },
+          ] as const).map(({ id, label, detalle, lista, Icono }) => (
+            <button key={id} role="tab" aria-selected={tipo === id} onClick={() => cambiarTipo(id)}
+              className={`px-3 py-2 rounded-xl border text-left transition-colors ${tipo === id ? 'border-amber-500 bg-amber-500/10' : 'border-[#2a2a2a] bg-[#0f0f0f] hover:border-[#3a3a3a]'}`}>
+              <span className="flex items-center gap-2 text-white text-sm font-medium"><Icono size={14} className={tipo === id ? 'text-amber-400' : 'text-gray-500'} />{label}</span>
+              <span className="block text-xs text-gray-500 mt-0.5">{detalle} · {lista.length} pallets{criticosDe(lista) > 0 && <span className="text-red-400"> · {criticosDe(lista)} críticos</span>}</span>
+            </button>
+          ))}
+        </div>
+
+        {!enPatio && avisos.length > 0 && (
           <ul aria-label="Reglas de alerta activas" className="mb-4 space-y-2">
             {avisos.map(aviso => (
               <li key={aviso.clave} className="flex items-start gap-2 px-3 py-2 bg-amber-500/10 border border-amber-500/30 rounded-lg text-sm">

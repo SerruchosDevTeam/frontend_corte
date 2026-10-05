@@ -10,11 +10,14 @@ import { Pallet } from '@/lib/types';
 import { puedeApilar, aplicarMovimiento, esPosicionValida } from '@/lib/apilado';
 import { maxNivelesPara } from '@/lib/constants';
 import { useParametros } from '@/hooks/useParametros';
+import { calcularEstadoFueraDeFrio, horasRestantesFueraDeFrio } from '@/lib/fifo';
 
 export function CamaraView() {
   const router = useRouter();
-  const { pallets, selectedPallet, selectPallet, openNuevoIngreso, reorganizarPallets, despacharVarios, currentRole } = useApp();
+  const { pallets, selectedPallet, selectPallet, openNuevoIngreso, reorganizarPallets, despacharVarios, currentRole, abrirUbicar } = useApp();
   const { parametros } = useParametros();
+  const enPatio = pallets.filter(p => p.estado === 'Patio').sort((x, y) => horasRestantesFueraDeFrio(x) - horasRestantesFueraDeFrio(y));
+  const criticosPatio = enPatio.filter(p => calcularEstadoFueraDeFrio(p, parametros) === 'critico').length;
 
   // US-R9 — modo Reorganizar: arrastra (o toca-toca) el pallet a la celda destino.
   // Los movimientos quedan pendientes hasta confirmar al salir ("¿Desea guardar los cambios?").
@@ -219,6 +222,16 @@ export function CamaraView() {
           </button>}
         </div>
       </div>
+
+      {/* Patio → cámara: los pallets que esperan entrar, con su alerta Fuera de frío. */}
+      {enPatio.length > 0 && !modoReorganizar && !modoDespacho && (
+        <div className="mb-4 flex flex-wrap items-center gap-2 bg-sky-500/10 border border-sky-500/30 rounded-xl px-4 py-2.5 text-sm text-sky-200">
+          <Truck size={14} className="text-sky-400" />
+          <span>{enPatio.length} pallet{enPatio.length !== 1 ? 's' : ''} en el patio esperando ubicación{criticosPatio > 0 && <span className="text-red-400 font-semibold"> · {criticosPatio} crítico{criticosPatio !== 1 ? 's' : ''}</span>}</span>
+          <button onClick={() => abrirUbicar(enPatio[0])} className="ml-auto px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold">Ubicar el más urgente ({enPatio[0].lote})</button>
+          <button onClick={() => router.push('/patio')} className="px-3 py-1.5 rounded-lg border border-sky-500/40 text-sky-300 text-xs">Ver patio</button>
+        </div>
+      )}
 
       {moves.length > 0 && (
         <div className="mb-4 flex items-center gap-2 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-2.5 text-sm text-amber-300">

@@ -1,2 +1,2 @@
-import { InventarioUbicacion } from '@/components/bodegas/InventarioUbicacion';
-export default function PatioPage() { return <InventarioUbicacion location="patio" title="Patio" />; }
+import { PatioView } from '@/components/patio/PatioView';
+export default function PatioPage() { return <PatioView />; }

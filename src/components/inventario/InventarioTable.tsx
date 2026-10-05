@@ -4,15 +4,15 @@ import { useColoresCerveza } from '@/hooks/useColoresCerveza';
 
 import { useState } from 'react';
 import { Search, MapPin, Truck, Eye, Filter, SlidersHorizontal, ChevronDown, X } from 'lucide-react';
-import { calcularEstadoFIFO, diasParaVencer, fifoLabel, textoDiasParaVencer } from '@/lib/fifo';
+import { calcularEstadoAlerta, fifoLabel, textoAlerta, urgenciaHoras } from '@/lib/fifo';
 import { useParametros } from '@/hooks/useParametros';
-import { describirPosicionCamara } from '@/lib/posiciones-camara';
+import { describirUbicacion } from '@/lib/posiciones-camara';
 import { FIFOStatus } from '@/lib/types';
 import { formatearFechaCalendario } from '@/lib/ingreso';
 import { useApp } from '@/components/layout/AppProvider';
 
 type FilterEstilo = 'todos' | 'Lager' | 'IPA' | 'Ámbar' | 'Stout';
-type FilterEstado = 'todos' | 'En Cámara' | 'En Camión' | 'Reservado' | 'Entregado';
+type FilterEstado = 'todos' | 'Patio' | 'En Cámara' | 'En Camión' | 'Reservado' | 'Entregado';
 
 export function InventarioTable() {
   const { badge } = useColoresCerveza();
@@ -34,8 +34,9 @@ export function InventarioTable() {
   const { parametros } = useParametros();
   const enriched = pallets.map(p => ({
     ...p,
-    fifo: calcularEstadoFIFO(p, parametros),
-    dias: diasParaVencer(p),
+    fifo: calcularEstadoAlerta(p, parametros),
+    urgencia: urgenciaHoras(p),
+    alerta: textoAlerta(p),
   }));
 
   const filtered = enriched
@@ -50,7 +51,7 @@ export function InventarioTable() {
       return matchSearch && matchEstilo && matchEstado && matchFifo && matchDesde && matchHasta;
     })
     .sort((a, b) => {
-      if (sortBy === 'fifo') return a.dias - b.dias;
+      if (sortBy === 'fifo') return a.urgencia - b.urgencia;
       if (sortBy === 'fecha') return new Date(a.fechaEnvasado).getTime() - new Date(b.fechaEnvasado).getTime();
       return a.lote.localeCompare(b.lote);
     });
@@ -64,7 +65,7 @@ export function InventarioTable() {
   };
 
 
-  const fifoBadge = (fifo: ReturnType<typeof calcularEstadoFIFO>, dias: number) => {
+  const fifoBadge = (fifo: ReturnType<typeof calcularEstadoAlerta>, alerta: string) => {
     const cfg = {
       critico:    'bg-red-500/20 text-red-400 border-red-500/30',
       preventivo: 'bg-amber-500/20 text-amber-400 border-amber-500/30',
@@ -72,13 +73,14 @@ export function InventarioTable() {
     }[fifo];
     return (
       <span className={`px-2 py-0.5 rounded border text-xs font-medium ${cfg}`}>
-        {fifoLabel(fifo)} · {textoDiasParaVencer(dias)}
+        {fifoLabel(fifo)} · {alerta}
       </span>
     );
   };
 
   const estadoBadge = (estado: string) => {
     const cfg = {
+      'Patio': 'bg-sky-500/20 text-sky-400',
       'En Cámara': 'bg-blue-500/20 text-blue-400',
       'En Camión': 'bg-amber-500/20 text-amber-400',
       'Reservado': 'bg-purple-500/20 text-purple-400',
@@ -146,7 +148,7 @@ export function InventarioTable() {
                 className="bg-transparent text-white text-sm focus:outline-none w-full"
               >
                 <option value="todos">Estado</option>
-                {['En Cámara', 'En Camión', 'Reservado', 'Entregado'].map(e => <option key={e} value={e}>{e}</option>)}
+                {['Patio', 'En Cámara', 'En Camión', 'Reservado', 'Entregado'].map(e => <option key={e} value={e}>{e}</option>)}
               </select>
             </div>
 
@@ -244,12 +246,12 @@ export function InventarioTable() {
                     {estadoBadge(p.estado)}
                   </div>
                 </div>
-                {fifoBadge(p.fifo, p.dias)}
+                {fifoBadge(p.fifo, p.alerta)}
               </div>
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-400 mb-3">
                 <div className="flex items-center gap-1">
                   <MapPin size={11} />
-                  {p.estado === 'En Cámara' ? describirPosicionCamara(p.posicion) : 'Fuera de Cámara'}
+                  {describirUbicacion(p)}
                 </div>
                 <span className="flex items-center gap-1">
                   <img src={p.envase === 'Lata' ? '/lata.png' : '/barril.png'} alt={p.envase} className="w-4 h-4 object-contain" />
@@ -308,14 +310,14 @@ export function InventarioTable() {
                   <td className="px-4 py-3.5">
                     <div className="flex items-center gap-1.5 text-gray-300 text-sm">
                       <MapPin size={11} className="text-gray-500" />
-                      {p.estado === 'En Cámara' ? describirPosicionCamara(p.posicion) : 'Fuera de Cámara'}
+                      {describirUbicacion(p)}
                     </div>
                   </td>
                   <td className="px-4 py-3.5 text-gray-300 text-sm">
                     {formatearFechaCalendario(p.fechaEnvasado, { day: '2-digit', month: '2-digit' })}
                   </td>
                   <td className="px-4 py-3.5 text-gray-300 text-sm">{p.cantidad}</td>
-                  <td className="px-4 py-3.5">{fifoBadge(p.fifo, p.dias)}</td>
+                  <td className="px-4 py-3.5">{fifoBadge(p.fifo, p.alerta)}</td>
                   <td className="px-4 py-3.5">{estadoBadge(p.estado)}</td>
                   <td className="px-4 py-3.5 pr-8">
                     <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">

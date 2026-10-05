@@ -4,7 +4,11 @@ export interface Envase { idEnvase: number; nombreEnvase: string; cantidadMaxima
 export interface Cerveza { idCerveza: number; nombreCerveza: string; vidaUtil: number; horasMaxFueraACamara: number; color: string; activo: boolean }
 export interface AlertaConfig { clave: string; nombre: string; tipo: 'STOCK_MINIMO' | 'STOCK_MAXIMO' | 'VENCIMIENTO' | 'ORDEN'; valor: number | null; orden: 'FEFO' | 'FIFO'; activo: boolean }
 /** Umbrales y capacidades editables en Configuración (DPO-010). */
-export interface Parametros { vencimientoCriticoDias: number; vencimientoPreventivoDias: number; maxNivelesTorre: number; capacidadCamara: number }
+export interface Parametros {
+  vencimientoCriticoDias: number; vencimientoPreventivoDias: number;
+  fueraDeFrioCriticoHoras: number; fueraDeFrioPreventivoHoras: number;
+  maxNivelesTorre: number; capacidadCamara: number;
+}
 /** Lo que usan las alertas y el ingreso: parámetros, cantidad máxima por envase y reglas activas. */
 export interface ParametrosOperacion extends Parametros {
   cantidadMaximaPorEnvase: Record<string, number | null>;

@@ -17,6 +17,13 @@ export function describirPosicionCamara(posicion: Posicion): string {
   return `${zona} · ${fila}${columna} · Nivel ${posicion.nivel ?? 1}`;
 }
 
+/** Dónde está el pallet: en el patio, en su posición de la cámara o ya fuera de la planta. */
+export function describirUbicacion(pallet: { estado: string; posicion: Posicion }): string {
+  if (pallet.estado === 'Patio') return 'Patio · esperando ubicación';
+  if (pallet.estado === 'En Cámara') return describirPosicionCamara(pallet.posicion);
+  return 'Fuera de Cámara';
+}
+
 /** Lista de ingresos: el API conserva el código físico de la posición. */
 export function describirCodigoPosicionCamara(codigo: string): string {
   const match = /^([A-D])([1-6])$/.exec(codigo);

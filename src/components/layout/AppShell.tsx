@@ -8,6 +8,7 @@ import { AppProvider, useApp } from './AppProvider';
 import { PalletDetailPanel } from '@/components/pallets/PalletDetailPanel';
 import { NuevoIngresoModal } from '@/components/pallets/NuevoIngresoModal';
 import { RegistroDespachoForm } from '@/components/pallets/RegistroDespachoForm';
+import { UbicarPalletModal } from '@/components/pallets/UbicarPalletModal';
 
 // Paneles/modales globales: disponibles en cualquier página, igual que en el wireframe.
 function GlobalOverlays() {
@@ -23,6 +24,10 @@ function GlobalOverlays() {
     showNuevoIngreso,
     closeNuevoIngreso,
     registrarIngreso,
+    abrirUbicar,
+    palletUbicar,
+    confirmarUbicacion,
+    cancelarUbicar,
   } = useApp();
 
   return (
@@ -33,6 +38,7 @@ function GlobalOverlays() {
           onClose={() => selectPallet(null)}
           onUpdate={actualizarPallet}
           onDespacho={despacharPallet}
+          onUbicar={abrirUbicar}
         />
       )}
       {showNuevoIngreso && (
@@ -41,6 +47,9 @@ function GlobalOverlays() {
           onClose={closeNuevoIngreso}
           onConfirm={registrarIngreso}
         />
+      )}
+      {palletUbicar && (
+        <UbicarPalletModal pallet={palletUbicar} pallets={pallets} onClose={cancelarUbicar} onConfirm={confirmarUbicacion} />
       )}
       {palletDespacho && (
         <RegistroDespachoForm
