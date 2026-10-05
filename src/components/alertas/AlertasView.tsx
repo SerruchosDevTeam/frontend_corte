@@ -3,6 +3,7 @@
 import { AlertTriangle, Clock, CheckCircle, MapPin, Truck, ListChecks } from 'lucide-react';
 import { DespacharVarios } from '@/components/pallets/DespacharVarios';
 import { Pallet } from '@/lib/types';
+import { formatearFechaCalendario } from '@/lib/ingreso';
 import { useState } from 'react';
 import { FIFOStatus } from '@/lib/types';
 import { calcularHorasRestantes, calcularEstadoFIFO } from '@/lib/fifo';
@@ -92,7 +93,7 @@ export function AlertasView() {
             <MapPin size={11} />
             <span>{describirPosicionCamara(p.posicion)}</span>
           </div>
-          <span>Envasado: <span className="text-gray-300">{new Date(p.fechaEnvasado).toLocaleDateString('es-ES')}</span></span>
+          <span>Envasado: <span className="text-gray-300">{formatearFechaCalendario(p.fechaEnvasado)}</span></span>
           <span className={`px-1.5 py-0.5 rounded text-[10px] ${
             p.estado === 'En Cámara' ? 'bg-blue-500/20 text-blue-400' :
             p.estado === 'En Camión' ? 'bg-amber-500/20 text-amber-400' : 'bg-gray-500/20 text-gray-400'

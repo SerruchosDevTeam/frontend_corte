@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { X, Truck, MapPin } from 'lucide-react';
 import { Pallet } from '@/lib/types';
+import { formatearFechaCalendario } from '@/lib/ingreso';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
 import { AlertaFIFODialog } from './AlertaFIFODialog';
 import { lotesMasAntiguosQue } from '@/lib/fifo';
@@ -86,7 +87,7 @@ export function RegistroDespachoForm({ pallet, pallets, onClose, onConfirm }: Re
                   <MapPin size={11} />
                   {pallet.estado === 'En Cámara' ? describirPosicionCamara(pallet.posicion) : 'Fuera de Cámara'}
                 </span>
-                <span>Envasado {new Date(pallet.fechaEnvasado).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' })}</span>
+                <span>Envasado {formatearFechaCalendario(pallet.fechaEnvasado, { day: '2-digit', month: '2-digit' })}</span>
               </div>
             </div>
 

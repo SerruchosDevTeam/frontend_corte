@@ -51,3 +51,10 @@ export const sugerirUbicacion = (estilo: string, envase: TipoEnvase, pallets: Pa
   const { row, col } = candidates.sort((a, b) => b.score - a.score)[0];
   return { row, col };
 };
+
+/**
+ * Formatea una fecha de calendario (envasado, vencimiento) que llega como medianoche UTC.
+ * Se lee en UTC para no mostrar el día anterior en Chile (H-13).
+ */
+export const formatearFechaCalendario = (iso: string, opciones: Intl.DateTimeFormatOptions = {}) =>
+  new Date(iso).toLocaleDateString('es-CL', { ...opciones, timeZone: 'UTC' });

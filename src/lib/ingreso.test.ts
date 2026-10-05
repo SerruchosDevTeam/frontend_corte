@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { esFechaEnvasadoValida, esLoteValido, hoyLocal, sugerirUbicacion } from './ingreso';
+import { esFechaEnvasadoValida, esLoteValido, formatearFechaCalendario, hoyLocal, sugerirUbicacion } from './ingreso';
 import type { Pallet } from './types';
 
 assert.equal(esLoteValido('26-001'), true);
@@ -11,6 +11,10 @@ assert.equal(esFechaEnvasadoValida('2026-10-04', '2026-10-04'), true);
 assert.equal(esFechaEnvasadoValida('2026-10-05', '2026-10-04'), false);
 assert.equal(esFechaEnvasadoValida('2026-02-30', '2026-10-04'), false);
 assert.equal(esFechaEnvasadoValida('', '2026-10-04'), false);
+
+// H-13: la medianoche UTC del envasado no debe verse como el día anterior en Chile.
+process.env.TZ = 'America/Santiago';
+assert.equal(formatearFechaCalendario('2026-10-04T00:00:00.000Z', { day: 'numeric' }), '4');
 
 const pallet = (id: string, row: number, col: number, estado: Pallet['estado'] = 'En Cámara'): Pallet => ({
   id, lote: id, estilo: 'Lager', envase: 'Barril', fechaEnvasado: '2026-10-01', estado, cantidad: 1, posicion: { row, col, nivel: 1 },

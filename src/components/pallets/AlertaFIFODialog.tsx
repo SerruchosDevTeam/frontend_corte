@@ -2,6 +2,7 @@
 
 import { AlertTriangle } from 'lucide-react';
 import { Pallet } from '@/lib/types';
+import { formatearFechaCalendario } from '@/lib/ingreso';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
 
 interface AlertaFIFODialogProps {
@@ -49,7 +50,7 @@ export function AlertaFIFODialog({ pallets, lotesMasAntiguos, onCancel, onConfir
               <div key={p.id} className="px-4 py-2.5 flex items-center justify-between gap-3 text-sm">
                 <span className="text-white font-medium">{p.lote} <span className="text-gray-500 font-normal">· {p.estilo}</span></span>
                 <span className="text-gray-500 text-xs text-right">
-                  {p.estado === 'En Cámara' ? describirPosicionCamara(p.posicion) : 'Fuera de Cámara'} · {new Date(p.fechaEnvasado).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' })}
+                  {p.estado === 'En Cámara' ? describirPosicionCamara(p.posicion) : 'Fuera de Cámara'} · {formatearFechaCalendario(p.fechaEnvasado, { day: '2-digit', month: '2-digit' })}
                 </span>
               </div>
             ))}
