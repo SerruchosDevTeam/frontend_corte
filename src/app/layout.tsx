@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { AppShell } from '@/components/layout/AppShell';
+import { CHUNK_RECOVERY_SCRIPT } from '@/lib/chunk-recovery';
 import '@/styles/index.css';
 
 export const metadata: Metadata = {
@@ -16,6 +17,9 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="es">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: CHUNK_RECOVERY_SCRIPT }} />
+      </head>
       <body>
         <AppShell>{children}</AppShell>
       </body>

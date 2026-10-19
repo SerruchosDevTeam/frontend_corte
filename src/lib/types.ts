@@ -22,6 +22,7 @@ export interface Pallet {
   lote: string;
   estilo: EstiloCerveza;
   fechaEnvasado: string; // ISO 8601
+  fechaVencimiento?: string; // ISO 8601; vencimiento guardado al registrar el pallet.
   posicion: Posicion;
   estado: EstadoPallet;
   cantidad: number;

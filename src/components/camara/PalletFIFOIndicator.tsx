@@ -2,12 +2,12 @@ import { AlertTriangle, Clock } from 'lucide-react';
 import type { FIFOStatus } from '@/lib/types';
 
 interface PalletFIFOIndicatorProps {
-  estado: FIFOStatus;
+  estado: FIFOStatus | null;
   grande?: boolean;
 }
 
 export function PalletFIFOIndicator({ estado, grande = false }: PalletFIFOIndicatorProps) {
-  if (estado === 'activo') return null;
+  if (!estado || estado === 'activo') return null;
 
   const critico = estado === 'critico';
   const Icon = critico ? AlertTriangle : Clock;

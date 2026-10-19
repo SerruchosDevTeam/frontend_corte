@@ -2,6 +2,7 @@
 
 import { AlertTriangle, Clock } from 'lucide-react';
 import { Pallet } from '@/lib/types';
+import { calcularVencimiento } from '@/lib/vencimiento';
 
 interface AlertasListProps {
   pallets: Pallet[];
@@ -11,35 +12,13 @@ interface AlertasListProps {
 }
 
 export function AlertasList({ pallets, onPalletClick, maxHeight }: AlertasListProps) {
-  const calcularTiempoRestante = (fechaEnvasado: string, estilo: string): { horas: number; status: 'critico' | 'preventivo' | 'optimo' } => {
-    const envasado = new Date(fechaEnvasado);
-    const ahora = new Date();
-    const horasTranscurridas = (ahora.getTime() - envasado.getTime()) / (1000 * 60 * 60);
-
-    const limites: Record<string, number> = {
-      'Lager': 24,
-      'IPA': 24,
-      'Ámbar': 72,
-      'Stout': 72,
-    };
-
-    const limite = limites[estilo] || 72;
-    const horasRestantes = limite - horasTranscurridas;
-
-    let status: 'critico' | 'preventivo' | 'optimo' = 'optimo';
-    if (horasRestantes < 6) status = 'critico';
-    else if (horasRestantes < 12) status = 'preventivo';
-
-    return { horas: Math.max(0, Math.round(horasRestantes)), status };
-  };
-
   const palletsConAlertas = pallets
-    .filter(p => p.estado === 'En Cámara' && calcularTiempoRestante(p.fechaEnvasado, p.estilo).status !== 'optimo')
-    .map(p => ({
-      ...p,
-      tiempoRestante: calcularTiempoRestante(p.fechaEnvasado, p.estilo),
-    }))
-    .sort((a, b) => a.tiempoRestante.horas - b.tiempoRestante.horas);
+    .filter(p => p.estado === 'En Cámara')
+    .flatMap(p => {
+      const vencimiento = calcularVencimiento(p.fechaEnvasado, p.fechaVencimiento);
+      return vencimiento && vencimiento.fifo !== 'activo' ? [{ ...p, vencimiento }] : [];
+    })
+    .sort((a, b) => a.vencimiento.diasRestantes - b.vencimiento.diasRestantes);
 
   const getStatusIcon = (status: string) => {
     switch (status) {
@@ -74,28 +53,28 @@ export function AlertasList({ pallets, onPalletClick, maxHeight }: AlertasListPr
           <button
             key={pallet.id}
             onClick={() => onPalletClick(pallet)}
-            className={`w-full border rounded-lg p-2.5 transition-all hover:scale-[1.02] text-left ${getStatusColor(pallet.tiempoRestante.status)}`}
+            className={`w-full border rounded-lg p-2.5 transition-all hover:scale-[1.02] text-left ${getStatusColor(pallet.vencimiento.fifo)}`}
           >
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 min-w-0">
-                {getStatusIcon(pallet.tiempoRestante.status)}
+                {getStatusIcon(pallet.vencimiento.fifo)}
                 <span className="text-white font-semibold text-sm truncate">{pallet.lote}</span>
                 <span className="text-gray-400 text-sm shrink-0">• {pallet.estilo} · {pallet.envase}</span>
               </div>
               <span className={`px-2 py-0.5 rounded text-[10px] shrink-0 font-semibold ${
-                pallet.tiempoRestante.status === 'critico' ? 'bg-red-500 text-white' : 'bg-amber-500 text-black'
+                pallet.vencimiento.fifo === 'critico' ? 'bg-red-500 text-white' : 'bg-amber-500 text-black'
               }`}>
-                {pallet.tiempoRestante.status === 'critico' ? 'CRÍTICO' : 'PREVENTIVO'}
+                {pallet.vencimiento.fifo === 'critico' ? 'CRÍTICO' : 'PREVENTIVO'}
               </span>
             </div>
             <div className="flex items-stretch gap-3 text-[10px] pl-6 mt-1">
               <div className="flex-1 flex flex-col items-center">
                 <span className="text-gray-500">Envasado:</span>
-                <span className="text-gray-300 font-medium">{new Date(pallet.fechaEnvasado).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: '2-digit' })}</span>
+                <span className="text-gray-300 font-medium">{new Date(pallet.fechaEnvasado).toLocaleDateString('es-CL', { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: '2-digit' })}</span>
               </div>
               <div className="flex-1 flex flex-col items-center">
                 <span className="text-gray-500">Tiempo restante:</span>
-                <span className="text-gray-300 font-medium">{pallet.tiempoRestante.horas}h</span>
+                <span className="text-gray-300 font-medium">{Math.max(0, pallet.vencimiento.diasRestantes)} días</span>
               </div>
             </div>
           </button>
