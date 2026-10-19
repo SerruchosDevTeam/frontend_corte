@@ -10,20 +10,23 @@ interface RegistroDespachoFormProps {
   pallet: Pallet;
   pallets: Pallet[];
   onClose: () => void;
-  onConfirm: (destino: string) => Promise<void>;
+  onConfirm: (destino: string, cantidad: number) => Promise<void>;
 }
 
 // US-R7 — Formulario de registro de despacho. Punto único de salida de pallets:
 // lo abren AlertasView, InventarioTable y PalletDetailPanel vía AppProvider.
 export function RegistroDespachoForm({ pallet, pallets, onClose, onConfirm }: RegistroDespachoFormProps) {
   const [destino, setDestino] = useState('');
+  const [cantidad, setCantidad] = useState(String(pallet.cantidad));
+  const unidades = Number(cantidad);
+  const cantidadValida = cantidad.trim() !== '' && Number.isInteger(unidades) && unidades > 0 && unidades <= pallet.cantidad;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const close = () => { if (!saving) onClose(); };
   const save = async () => {
-    if (saving) return;
+    if (saving || !cantidadValida) return;
     setShowFifoAlert(false); setSaving(true); setError('');
-    try { await onConfirm(destino.trim()); }
+    try { await onConfirm(destino.trim(), unidades); }
     catch (err) { setError(err instanceof Error ? err.message : 'No se pudo registrar el despacho.'); }
     finally { setSaving(false); }
   };
@@ -43,7 +46,7 @@ export function RegistroDespachoForm({ pallet, pallets, onClose, onConfirm }: Re
   const destinoValido = destino.trim().length > 0;
 
   const handleSubmit = () => {
-    if (!destinoValido || saving) return;
+    if (!destinoValido || !cantidadValida || saving) return;
     if (lotesMasAntiguos.length > 0) setShowFifoAlert(true);
     else void save();
   };
@@ -96,6 +99,19 @@ export function RegistroDespachoForm({ pallet, pallets, onClose, onConfirm }: Re
               </div>
             </div>
 
+            <div>
+              <label htmlFor="cantidad-despacho" className="text-gray-400 text-sm block mb-2">
+                Cantidad a despachar <span className="text-red-400">*</span>
+              </label>
+              <input id="cantidad-despacho" type="number" min={1} max={pallet.cantidad} step={1}
+                value={cantidad} onChange={e => setCantidad(e.target.value)} disabled={saving}
+                aria-invalid={!cantidadValida} aria-describedby="saldo-despacho"
+                className="w-full bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl px-4 py-3.5 text-white focus:border-amber-500 focus:outline-none text-sm" />
+              <p id="saldo-despacho" className={`text-xs mt-1.5 ${cantidadValida ? 'text-gray-400' : 'text-red-400'}`}>
+                {cantidadValida ? `Saldo en cámara: ${pallet.cantidad - unidades}.` : `Ingresa una cantidad entera entre 1 y ${pallet.cantidad}.`}
+              </p>
+            </div>
+
             {/* Destino */}
             <div>
               <label className="text-gray-400 text-sm block mb-2">
@@ -131,7 +147,7 @@ export function RegistroDespachoForm({ pallet, pallets, onClose, onConfirm }: Re
             </button>
             <button
               onClick={handleSubmit}
-              disabled={!destinoValido || saving}
+              disabled={!destinoValido || !cantidadValida || saving}
               className="flex-[2] py-3.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               <Truck size={16} />

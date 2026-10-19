@@ -10,6 +10,7 @@ import { Pallet } from '@/lib/types';
 import { useState } from 'react';
 import { FIFOStatus } from '@/lib/types';
 import { calcularVencimiento } from '@/lib/vencimiento';
+import { compararPrioridadSalida } from '@/lib/prioridad-salida';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
 import { useApp } from '@/components/layout/AppProvider';
 
@@ -40,7 +41,7 @@ export function AlertasView() {
       const vencimiento = calcularVencimiento(p.fechaEnvasado, p.fechaVencimiento);
       return vencimiento ? [{ ...p, ...vencimiento }] : [];
     })
-    .sort((a, b) => a.diasRestantes - b.diasRestantes);
+    .sort(compararPrioridadSalida);
 
   const criticos    = enriched.filter(p => p.fifo === 'critico');
   const preventivos = enriched.filter(p => p.fifo === 'preventivo');
@@ -140,7 +141,7 @@ export function AlertasView() {
         <div className="flex flex-col gap-3 mb-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>Alertas FIFO</h2>
-            <p className="text-gray-400 text-sm">Prioridad de salida por criticidad y tolerancia</p>
+            <p className="text-gray-400 text-sm">Prioridad de salida por vencimiento y fecha de ingreso</p>
           </div>
           {!selecting && <button onClick={() => setSelecting(true)} disabled={!palletsActivos.length} className="flex items-center justify-center gap-2 px-4 py-2.5 text-white rounded-xl font-semibold text-sm transition-colors btn-golden disabled:opacity-40"><ListChecks size={18} />Seleccionar</button>}
         </div>

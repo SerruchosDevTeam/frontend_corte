@@ -3,6 +3,7 @@
 import { AlertTriangle, Clock } from 'lucide-react';
 import { Pallet } from '@/lib/types';
 import { calcularVencimiento } from '@/lib/vencimiento';
+import { compararPrioridadSalida } from '@/lib/prioridad-salida';
 
 interface AlertasListProps {
   pallets: Pallet[];
@@ -18,7 +19,7 @@ export function AlertasList({ pallets, onPalletClick, maxHeight }: AlertasListPr
       const vencimiento = calcularVencimiento(p.fechaEnvasado, p.fechaVencimiento);
       return vencimiento && vencimiento.fifo !== 'activo' ? [{ ...p, vencimiento }] : [];
     })
-    .sort((a, b) => a.vencimiento.diasRestantes - b.vencimiento.diasRestantes);
+    .sort(compararPrioridadSalida);
 
   const getStatusIcon = (status: string) => {
     switch (status) {
@@ -45,7 +46,7 @@ export function AlertasList({ pallets, onPalletClick, maxHeight }: AlertasListPr
     >
       <div className="mb-3 flex-shrink-0">
         <h3 className="text-white font-semibold mb-1">Lotes Para Despachar</h3>
-        <p className="text-gray-400 text-sm">Prioridad por criticidad y tipo de cerveza</p>
+        <p className="text-gray-400 text-sm">Prioridad por vencimiento y fecha de ingreso</p>
       </div>
 
       <div className="flex-1 overflow-y-auto overflow-x-hidden space-y-2 min-h-0">
