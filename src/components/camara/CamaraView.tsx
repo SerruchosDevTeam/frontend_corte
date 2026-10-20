@@ -2,19 +2,19 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Plus, Move, X } from 'lucide-react';
+import { Plus, Move, X, ArrowRight } from 'lucide-react';
 import { CamaraGrid } from './CamaraGrid';
 import { useApp } from '@/components/layout/AppProvider';
 import { Pallet } from '@/lib/types';
 import { puedeApilar, aplicarMovimiento, esPosicionValida } from '@/lib/apilado';
 import { maxNivelesPara } from '@/lib/constants';
+import { describirPosicionCamara } from '@/lib/posiciones-camara';
 
 export function CamaraView() {
   const router = useRouter();
   const { pallets, selectedPallet, selectPallet, openNuevoIngreso, reorganizarPallets, currentRole } = useApp();
 
-  // US-R9 — modo Reorganizar: arrastra (o toca-toca) el pallet a la celda destino.
-  // Los movimientos quedan pendientes hasta confirmar al salir ("¿Desea guardar los cambios?").
+  // US-R9 — modo Reorganizar: los movimientos se guardan solo al confirmar.
   const [modoReorganizar, setModoReorganizar] = useState(false);
   const [movingPallet, setMovingPallet] = useState<Pallet | null>(null);
   const [previewDestino, setPreviewDestino] = useState<{ row: number; col: number; nivel: number } | null>(null);
@@ -36,6 +36,19 @@ export function CamaraView() {
     }
     return next;
   }, [pallets, moves, modoReorganizar, base]);
+
+  const movementSummary = useMemo(() => {
+    let current = base;
+    return moves.map(move => {
+      const before = current.find(pallet => pallet.id === move.id);
+      current = aplicarMovimiento(current, move.id, move.posicion);
+      return {
+        lote: move.lote,
+        origen: before ? describirPosicionCamara(before.posicion) : 'Ubicación anterior',
+        destino: describirPosicionCamara(move.posicion),
+      };
+    });
+  }, [base, moves]);
 
   const salirReorganizar = () => {
     if (moves.length > 0) {
@@ -69,6 +82,7 @@ export function CamaraView() {
     setSaving(true); setSaveError('');
     try {
       await reorganizarPallets(moves, base);
+      setBase(projected);
       setMoves([]);
       setConfirmOpen(false);
       pendingActionRef.current?.();
@@ -80,9 +94,7 @@ export function CamaraView() {
 
   const handleConfirmCancelar = () => {
     if (saving) return;
-    setMoves([]);
     setConfirmOpen(false);
-    pendingActionRef.current?.();
     pendingActionRef.current = null;
   };
 
@@ -158,6 +170,7 @@ export function CamaraView() {
         </div>
         <div className="flex items-center gap-2 flex-wrap">
             {currentRole === 'JEFE_PLANTA' && (
+              <>
               <button
                 onClick={toggleReorganizar}
                 className={`flex-1 sm:flex-none px-4 py-2.5 rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2 ${
@@ -168,7 +181,19 @@ export function CamaraView() {
               >
               {modoReorganizar ? <X size={16} /> : <Move size={16} />}
               {modoReorganizar ? 'Salir de Reorganizar' : 'Reorganizar'}
-            </button>
+              </button>
+              {modoReorganizar && (
+                <button
+                  type="button"
+                  onClick={() => { if (moves.length > 0) { pendingActionRef.current = null; setSaveError(''); setConfirmOpen(true); } }}
+                  disabled={moves.length === 0 || saving}
+                  className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2 btn-golden disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <Move size={16} />
+                  Guardar cambios
+                </button>
+              )}
+              </>
           )}
           <button
             onClick={openNuevoIngreso}
@@ -204,17 +229,29 @@ export function CamaraView() {
         onCellDrop={applyDrop}
       />
 
-      {/* Diálogo: ¿Desea guardar los cambios? */}
+      {/* Confirmación de los movimientos pendientes de reorganización. */}
       {confirmOpen && (
         <div
           className="fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4"
           onClick={(e) => e.target === e.currentTarget && handleConfirmCancelar()}
         >
-          <div className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-2xl max-w-sm w-full shadow-2xl p-5">
-            <h3 className="text-white font-semibold text-base mb-1">¿Desea guardar los cambios?</h3>
-            <p className="text-gray-400 text-sm mb-5">
-              Hay {moves.length} movimiento{moves.length !== 1 ? 's' : ''} de reorganización sin guardar.
-            </p>
+          <div role="dialog" aria-modal="true" aria-labelledby="save-moves-title" className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-2xl max-w-lg w-full shadow-2xl p-6 max-h-[85vh] overflow-y-auto">
+            <div className="w-14 h-14 mx-auto mb-4 rounded-2xl flex items-center justify-center bg-amber-500/15 text-amber-400">
+              <Move size={28} />
+            </div>
+            <h3 id="save-moves-title" className="text-white font-semibold text-lg text-center mb-5">¿Seguro que quieres guardar estos cambios?</h3>
+            <ul className="space-y-2 mb-5 max-h-64 overflow-y-auto" aria-label="Movimientos realizados">
+              {movementSummary.map((movement, index) => (
+                <li key={`${moves[index].id}-${index}`} className="flex items-center gap-2 rounded-xl border border-[#2a2a2a] bg-[#141414] px-3 py-3 text-sm">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-white font-medium">{movement.lote}</span>
+                    <span className="text-gray-400">{movement.origen}</span>
+                  </span>
+                  <ArrowRight size={16} className="shrink-0 text-amber-400" />
+                  <span className="min-w-0 flex-1 text-right text-amber-300">{movement.destino}</span>
+                </li>
+              ))}
+            </ul>
             {saveError && <p role="alert" className="text-red-400 text-sm mb-4">{saveError}</p>}
             <div className="flex gap-3">
               <button
@@ -222,14 +259,14 @@ export function CamaraView() {
                 onClick={handleConfirmCancelar}
                 className="flex-1 py-3 border border-[#2a2a2a] text-gray-400 rounded-xl hover:bg-[#252525] hover:text-white transition-colors font-medium"
               >
-                Descartar
+                Cancelar
               </button>
               <button
                 disabled={saving}
                 onClick={handleConfirmAceptar}
                 className="flex-[2] py-3 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold transition-colors"
               >
-                {saving ? 'Guardando…' : 'Guardar cambios'}
+                {saving ? 'Guardando…' : 'Aceptar'}
               </button>
             </div>
           </div>

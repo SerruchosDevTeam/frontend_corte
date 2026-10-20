@@ -50,6 +50,9 @@ export const fetcher = async <T,>(url: string): Promise<T> => {
 };
 
 export const api = {
+  auth: {
+    me: () => request<{ success: boolean; data: { user: unknown } }>('/auth/me'),
+  },
   pallets: {
     list: () => request<Pallet[]>('/pallets'),
     create: async (data: CreatePalletDTO) => {

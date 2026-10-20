@@ -8,7 +8,7 @@ import { API_BASE } from '@/lib/api';
 const TITLE_FONT = "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif";
 
 export function LoginView() {
-  const { login } = useApp();
+  const { login, sessionNotice } = useApp();
   const [rut, setRut] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -75,6 +75,11 @@ export function LoginView() {
 
           <form onSubmit={handleSubmit} className="text-left">
             <p className="text-gray-400 text-sm text-left mb-1.5">RUT o Correo</p>
+            {sessionNotice && (
+              <p role="alert" className="mb-4 text-amber-300 text-sm text-center bg-amber-500/10 border border-amber-500/30 rounded-lg py-2 px-3">
+                {sessionNotice}
+              </p>
+            )}
             <input
               type="text"
               value={rut}

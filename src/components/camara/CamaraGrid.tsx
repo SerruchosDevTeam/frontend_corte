@@ -6,7 +6,7 @@ import { AlertTriangle, Clock } from 'lucide-react';
 import { FIFOStatus, Pallet } from '@/lib/types';
 import { calcularEstadoFIFO } from '@/lib/fifo';
 import { PalletFIFOIndicator } from './PalletFIFOIndicator';
-import { ROW_LABELS, CAMARA_CAPACIDAD, LATAS_COL_MIN, LATAS_COL_MAX, LATAS_ROW_MAX, BARRILES_COL_MIN, BARRILES_COL_MAX, MULTI_USO_ROW, MULTI_USO_COL_MIN, MULTI_USO_COL_MAX, POSICIONES_BLOQUEADAS, POSICION_LABELS, EXTRA_ZONE_LABEL, maxNivelesPara } from '@/lib/constants';
+import { ROW_LABELS, CAMARA_CAPACIDAD, LATAS_COL_MIN, LATAS_COL_MAX, LATAS_ROW_MAX, BARRILES_COL_MIN, BARRILES_COL_MAX, EXTRA_COL, EXTRA_ROW_MAX, EXTRA_INFERIOR_ROW, EXTRA_INFERIOR_COL_MAX, POSICIONES_BLOQUEADAS, POSICION_LABELS, EXTRA_ZONE_LABEL, maxNivelesPara } from '@/lib/constants';
 import { puedeApilar, esPosicionValida } from '@/lib/apilado';
 import { posicionVisibleCamara } from '@/lib/posiciones-camara';
 
@@ -14,7 +14,7 @@ import { posicionVisibleCamara } from '@/lib/posiciones-camara';
 type Zona = 'barriles' | 'latas' | 'multiuso';
 
 const getZona = (row: number, col: number): Zona => {
-  if (row === MULTI_USO_ROW && col >= MULTI_USO_COL_MIN && col <= MULTI_USO_COL_MAX) return 'multiuso';
+  if ((col === EXTRA_COL && row <= EXTRA_ROW_MAX) || (row === EXTRA_INFERIOR_ROW && col <= EXTRA_INFERIOR_COL_MAX)) return 'multiuso';
   if (col >= LATAS_COL_MIN && col <= LATAS_COL_MAX && row <= LATAS_ROW_MAX) return 'latas';
   return 'barriles';
 };
@@ -299,77 +299,54 @@ export function CamaraGrid({
         </div>
       </div>
 
-      <div className="flex flex-col @[640px]:flex-row gap-3 @[640px]:gap-4 items-stretch">
-
-        {/* ═══ IZQUIERDA: Zona Latas + Zona Extra ═══ */}
-        <div className="flex flex-col gap-3 flex-1 min-w-0 aspect-[2/3]">
-
-          {/* Zona Latas — 3×3, alto proporcional a 2 filas de barriles */}
-          <div className={`rounded-xl border-2 p-3 flex-[2] min-h-0 flex flex-col ${zonaStyles.latas.border} ${zonaStyles.latas.cellBg}`}>
+      <div className="grid grid-cols-1 @[640px]:grid-cols-[minmax(0,3fr)_minmax(0,1fr)_minmax(0,2fr)] gap-3 @[640px]:gap-4 items-stretch">
+        {/* La zona de latas conserva debajo la zona extra original. */}
+        <div className="min-w-0 min-h-[420px] @[640px]:min-h-0 flex flex-col gap-3">
+          <div className={`min-h-0 flex-[3] rounded-xl border-2 p-3 flex flex-col ${zonaStyles.latas.border} ${zonaStyles.latas.cellBg}`}>
             {showZoneNames && <p className="text-green-400/70 text-[10px] font-semibold mb-2 uppercase tracking-wider">{zonaStyles.latas.label}</p>}
             <div className="flex gap-2 flex-1 min-h-0">
-              {showLabels && (
-                <div className="flex flex-col gap-2 pt-5">
-                  {['A', 'B', 'C'].map(label => (
-                    <div key={label} className="flex items-center justify-center text-gray-500 text-xs font-medium flex-1">{label}</div>
-                  ))}
-                </div>
-              )}
-              <div className="flex-1 min-w-0 min-h-0 flex flex-col">
-                {showLabels && (
-                  <div className="grid grid-cols-3 mb-1 gap-1">
-                    {[1, 2, 3].map(n => <div key={n} className="text-center text-gray-500 text-xs font-medium">{n}</div>)}
-                  </div>
-                )}
-                <div className="grid grid-cols-3 grid-rows-[repeat(3,1fr)] gap-2 flex-1 min-h-0">
+              {showLabels && <div className="flex flex-col gap-2 pt-5">{['A', 'B', 'C'].map(label => <div key={label} className="flex items-center justify-center text-gray-500 text-xs font-medium flex-1">{label}</div>)}</div>}
+              <div className="flex-1 min-w-0 flex flex-col">
+                {showLabels && <div className="grid grid-cols-3 mb-1 gap-1">{[1, 2, 3].map(n => <div key={n} className="text-center text-gray-500 text-xs font-medium">{n}</div>)}</div>}
+                <div className="grid flex-1 min-h-0 grid-cols-3 grid-rows-[repeat(3,minmax(0,1fr))] gap-2">
                   {[0, 1, 2].map(row => [0, 1, 2].map(col => renderCell(row, col)))}
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Zona Extra — 1×3, alto proporcional a 1 fila de barriles */}
-          <div className={`rounded-xl border-2 p-3 flex-[1] min-h-0 flex flex-col ${zonaStyles.multiuso.border} ${zonaStyles.multiuso.cellBg}`}>
-            {showZoneNames && <p className="text-amber-400/70 text-[10px] font-semibold mb-2 uppercase tracking-wider">{zonaStyles.multiuso.label}</p>}
-            <div className="flex gap-2 flex-1 min-h-0">
-              {showLabels && (
-                <div className="flex flex-col gap-2 pt-5">
-                  <div className="flex items-center justify-center text-gray-500 text-xs font-medium flex-1">{EXTRA_ZONE_LABEL}</div>
-                </div>
-              )}
-              <div className="flex-1 min-w-0 min-h-0 flex flex-col">
-                {showLabels && (
-                  <div className="grid grid-cols-3 mb-1 gap-1">
-                    {[1, 2, 3].map(n => <div key={n} className="text-center text-gray-500 text-xs font-medium">{n}</div>)}
-                  </div>
-                )}
-                <div className="grid grid-cols-3 gap-2 flex-1 min-h-0">
-                  {[0, 1, 2].map(col => renderCell(3, col))}
+          <div className={`min-h-0 flex-1 rounded-xl border-2 p-3 flex flex-col ${zonaStyles.multiuso.border} ${zonaStyles.multiuso.cellBg}`}>
+            {showZoneNames && <p className="text-amber-400/70 text-[10px] font-semibold mb-2 uppercase tracking-wider">Zona Extra inferior</p>}
+            <div className="flex gap-2 items-stretch">
+              {showLabels && <div className="flex items-center justify-center text-gray-500 text-xs font-medium">A</div>}
+              <div className="flex-1 min-w-0 flex flex-col">
+                {showLabels && <div className="grid grid-cols-3 mb-1 gap-1">{[1, 2, 3].map(n => <div key={n} className="text-center text-gray-500 text-xs font-medium">{n}</div>)}</div>}
+                <div className="grid flex-1 min-h-0 grid-cols-3 grid-rows-[minmax(0,1fr)] gap-2">
+                  {[0, 1, 2].map(col => renderCell(EXTRA_INFERIOR_ROW, col))}
                 </div>
               </div>
             </div>
           </div>
         </div>
 
-        {/* ═══ DERECHA: Zona Barriles ═══ */}
-        <div className={`rounded-xl border-2 p-3 flex-1 min-w-0 aspect-[2/3] flex flex-col ${zonaStyles.barriles.border} ${zonaStyles.barriles.cellBg}`}>
-            {showZoneNames && <p className="text-blue-400/70 text-[10px] font-semibold mb-2 uppercase tracking-wider">{zonaStyles.barriles.label}</p>}
+        {/* Nueva zona central: 1 columna × 4 filas, con la altura de la zona Barriles. */}
+        <div className={`min-w-0 rounded-xl border-2 p-3 flex flex-col ${zonaStyles.multiuso.border} ${zonaStyles.multiuso.cellBg}`}>
+          {showZoneNames && <p className="text-amber-400/70 text-[10px] font-semibold mb-2 uppercase tracking-wider">Zona Extra central</p>}
+          {showLabels && <div className="text-center text-gray-500 text-xs font-medium mb-1">{EXTRA_ZONE_LABEL}</div>}
+          <div className="grid grid-rows-4 gap-2 flex-1 min-h-[232px]">
+            {[0, 1, 2, 3].map(row => renderCell(row, EXTRA_COL))}
+          </div>
+        </div>
+
+        {/* Zona Barriles: dos columnas por tres filas. */}
+        <div className={`min-w-0 rounded-xl border-2 p-3 flex flex-col ${zonaStyles.barriles.border} ${zonaStyles.barriles.cellBg}`}>
+          {showZoneNames && <p className="text-blue-400/70 text-[10px] font-semibold mb-2 uppercase tracking-wider">{zonaStyles.barriles.label}</p>}
           <div className="flex gap-2 flex-1 min-h-0">
-            {showLabels && (
-              <div className="flex flex-col gap-2 pt-5">
-                {['A', 'B', 'C'].map(label => (
-                  <div key={label} className="flex items-center justify-center text-gray-500 text-xs font-medium flex-1">{label}</div>
-                ))}
-              </div>
-            )}
-            <div className="flex-1 min-w-0 min-h-0 flex flex-col">
-              {showLabels && (
-                <div className="grid grid-cols-3 mb-1 gap-1">
-                  {[1, 2, 3].map(n => <div key={n} className="text-center text-gray-500 text-xs font-medium">{n}</div>)}
-                </div>
-              )}
-              <div className="grid grid-cols-3 grid-rows-[repeat(3,1fr)] gap-2 flex-1 min-h-0">
-                {[0, 1, 2].map(row => [3, 4, 5].map(col => renderCell(row, col)))}
+            {showLabels && <div className="flex flex-col gap-2 pt-5">{['A', 'B', 'C'].map(label => <div key={label} className="flex items-center justify-center text-gray-500 text-xs font-medium flex-1">{label}</div>)}</div>}
+            <div className="flex-1 min-w-0 flex flex-col">
+              {showLabels && <div className="grid grid-cols-2 mb-1 gap-1">{[1, 2].map(n => <div key={n} className="text-center text-gray-500 text-xs font-medium">{n}</div>)}</div>}
+              <div className="grid grid-cols-2 grid-rows-[repeat(3,minmax(72px,1fr))] gap-2">
+                {[0, 1, 2].map(row => [4, 5].map(col => renderCell(row, col)))}
               </div>
             </div>
           </div>
@@ -412,7 +389,7 @@ export function CamaraGrid({
       <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
         <div className="flex items-center gap-1.5">
           <div className="w-3.5 h-3.5 rounded-sm bg-blue-500/10 border border-blue-500/30" />
-          <span className="text-gray-400 text-xs">Barriles (A-C, col 1-3)</span>
+          <span className="text-gray-400 text-xs">Barriles (A-C, col 1-2)</span>
         </div>
         <div className="flex items-center gap-1.5">
           <div className="w-3.5 h-3.5 rounded-sm bg-green-500/10 border border-green-500/30" />
@@ -420,7 +397,7 @@ export function CamaraGrid({
         </div>
         <div className="flex items-center gap-1.5">
           <div className="w-3.5 h-3.5 rounded-sm bg-amber-500/10 border border-amber-500/30 border-dashed" />
-          <span className="text-gray-400 text-xs">Extra ({EXTRA_ZONE_LABEL}, col 1-3)</span>
+          <span className="text-gray-400 text-xs">Zona Extra central (A{EXTRA_ZONE_LABEL}-D{EXTRA_ZONE_LABEL}) · inferior (A1-A3)</span>
         </div>
       </div>
     </div>

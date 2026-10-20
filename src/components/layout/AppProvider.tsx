@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSWRConfig } from 'swr';
 import { ActivityEntry, CreatePalletDTO, Pallet } from '@/lib/types';
@@ -44,6 +44,7 @@ interface AppContextValue {
   isLoggedIn: boolean;
   /** false hasta terminar de restaurar la sesión desde localStorage (no redirigir antes). */
   sessionReady: boolean;
+  sessionNotice: string;
   login: (rut: string, role: AppRole, token?: string) => void;
   logout: () => void;
   pallets: Pallet[];
@@ -80,6 +81,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [currentRut, setCurrentRut] = useState<string | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
+  const [sessionNotice, setSessionNotice] = useState('');
 
   useEffect(() => {
     const sesion = leerSesionGuardada();
@@ -94,21 +96,48 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // /api/actividad exige token: no se consulta hasta que haya sesión (evita 401 en /login).
   const { actividad } = useActividad(isLoggedIn);
 
+  const logout = useCallback((notice = '') => {
+    setIsLoggedIn(false);
+    setCurrentRut(null);
+    localStorage.removeItem(TOKEN_KEY);
+    setSessionNotice(notice);
+    router.push('/login');
+  }, [router]);
+
+  // Revalida la cuenta mientras la sesión está abierta para expulsar de inmediato
+  // a quien haya sido desactivado desde la pantalla Usuarios.
+  useEffect(() => {
+    if (!isLoggedIn) return;
+    let comprobando = false;
+    const comprobarSesion = async () => {
+      if (comprobando) return;
+      comprobando = true;
+      try {
+        await api.auth.me();
+      } catch (error) {
+        const message = error instanceof Error ? error.message : '';
+        if (/cuenta está inactiva|cuenta no está activa/i.test(message)) {
+          logout(message);
+        } else if (/token inválido|expirado/i.test(message)) {
+          logout('Tu sesión expiró. Inicia sesión nuevamente.');
+        }
+      } finally {
+        comprobando = false;
+      }
+    };
+    void comprobarSesion();
+    const interval = window.setInterval(comprobarSesion, 5000);
+    return () => window.clearInterval(interval);
+  }, [isLoggedIn, logout]);
+
   const login = (rut: string, role: AppRole, token?: string) => {
+    setSessionNotice('');
     setIsLoggedIn(true);
     setCurrentRut(rut);
     setRole(role);
     if (token) localStorage.setItem(TOKEN_KEY, token);
     router.push('/dashboard');
   };
-
-  const logout = () => {
-    setIsLoggedIn(false);
-    setCurrentRut(null);
-    localStorage.removeItem(TOKEN_KEY);
-    router.push('/login');
-  };
-
 
   const [selectedPalletId, setSelectedPalletId] = useState<string | null>(null);
   const [showNuevoIngreso, setShowNuevoIngreso] = useState(false);
@@ -201,8 +230,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         currentRut,
         isLoggedIn,
         sessionReady,
+        sessionNotice,
         login,
-        logout,
+        logout: () => logout(),
         pallets,
         actividad,
         selectedPallet,

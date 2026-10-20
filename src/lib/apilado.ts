@@ -1,4 +1,4 @@
-import { MAX_NIVELES, LATAS_COL_MIN, LATAS_COL_MAX, LATAS_ROW_MAX, BARRILES_COL_MIN, BARRILES_COL_MAX, MULTI_USO_ROW, MULTI_USO_COL_MIN, MULTI_USO_COL_MAX, POSICIONES_BLOQUEADAS, POSICION_SOLO_LATAS, maxNivelesPara } from './constants';
+import { MAX_NIVELES, LATAS_COL_MIN, LATAS_COL_MAX, LATAS_ROW_MAX, BARRILES_COL_MIN, BARRILES_COL_MAX, EXTRA_COL, EXTRA_ROW_MIN, EXTRA_ROW_MAX, EXTRA_INFERIOR_ROW, EXTRA_INFERIOR_COL_MIN, EXTRA_INFERIOR_COL_MAX, POSICIONES_BLOQUEADAS, POSICION_SOLO_LATAS, maxNivelesPara } from './constants';
 import { Pallet, Posicion, TipoEnvase } from './types';
 
 // Regla de apilado de la cámara:
@@ -18,17 +18,21 @@ export const puedeApilar = (
 };
 
 // Valida si una posición es válida para un tipo de envase:
-// - Posición no bloqueada (D4, D5, D6).
-// - Zona multi-uso (D1-D3): acepta ambos envases.
-// - Lata solo en columnas 1-3, filas A-C.
-// - Barril solo en columnas 4-6, filas A-C.
+// - Posición no bloqueada (D1, D5, D6).
+// - Zona Extra central (columna 4, filas A-D): acepta latas y barriles.
+// - Zona Extra original (fila D, columnas 2-3): conserva compatibilidad anterior.
+// - Lata en columnas 1-3, filas A-C.
+// - Barril en columnas 5-6, filas A-C.
 export const esPosicionValida = (row: number, col: number, envase: TipoEnvase): boolean => {
   if (POSICIONES_BLOQUEADAS.some(p => p.row === row && p.col === col)) return false;
 
-  // Zona multi-uso (D1-D3): acepta ambos envases
-  const esMultiUso = row === MULTI_USO_ROW && col >= MULTI_USO_COL_MIN && col <= MULTI_USO_COL_MAX;
-  if (esMultiUso) {
-    if (POSICION_SOLO_LATAS.some(p => p.row === row && p.col === col) && envase !== 'Lata') return false;
+  // Zona extra vertical: ambos envases pueden ocupar sus cuatro posiciones.
+  if (col === EXTRA_COL && row >= EXTRA_ROW_MIN && row <= EXTRA_ROW_MAX) return true;
+
+  // Conserva la zona extra original bajo latas; D2 sigue siendo solo para latas.
+  const esExtraInferior = row === EXTRA_INFERIOR_ROW && col >= EXTRA_INFERIOR_COL_MIN && col <= EXTRA_INFERIOR_COL_MAX;
+  if (esExtraInferior) {
+    if (POSICION_SOLO_LATAS.some(pos => pos.row === row && pos.col === col)) return envase === 'Lata';
     return true;
   }
 
@@ -37,7 +41,7 @@ export const esPosicionValida = (row: number, col: number, envase: TipoEnvase): 
     return col >= LATAS_COL_MIN && col <= LATAS_COL_MAX && row <= LATAS_ROW_MAX;
   }
 
-  // Zona Barriles: cols 3-5, filas A-C
+  // Zona Barriles: cols 4-5, filas A-C
   return col >= BARRILES_COL_MIN && col <= BARRILES_COL_MAX && row <= LATAS_ROW_MAX;
 };
 
