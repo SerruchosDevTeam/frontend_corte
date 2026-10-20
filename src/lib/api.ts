@@ -5,6 +5,7 @@ import { CreatePalletDTO, Pallet, UpdatePalletDTO } from './types';
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
 interface PalletOperationResponse { success: boolean; data: { guardado: boolean } }
+interface DespachoResponse { success: boolean; data: { guardado: boolean; cantidadDespachada: number; saldo: number } }
 
 interface CrearPalletResponse {
   success: boolean;
@@ -81,7 +82,7 @@ export const api = {
       }) }),
     despacharVarios: (ids: string[], destino: string) =>
       request<PalletOperationResponse>('/pallets/despachar-varios', { method: 'POST', body: JSON.stringify({ ids: ids.map(Number), destino }) }),
-    despachar: (id: string, destino?: string) =>
-      request<PalletOperationResponse>(`/pallets/${id}/despacho`, { method: 'POST', body: JSON.stringify({ destino }) }),
+    despachar: (id: string, destino?: string, cantidad?: number) =>
+      request<DespachoResponse>(`/pallets/${id}/despacho`, { method: 'POST', body: JSON.stringify({ destino, cantidad }) }),
   },
 };

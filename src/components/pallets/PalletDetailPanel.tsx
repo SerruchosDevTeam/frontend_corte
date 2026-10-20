@@ -3,7 +3,7 @@
 import { X, FileText, Calendar, Package, Truck, AlertTriangle, Clock, CheckCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Pallet } from '@/lib/types';
-import { calcularHorasRestantes, calcularEstadoFIFO } from '@/lib/fifo';
+import { calcularVencimiento } from '@/lib/vencimiento';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
 
 interface PalletDetailPanelProps {
@@ -32,16 +32,16 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: Pal
 
   if (!pallet) return null;
 
-  const fifoStatus = calcularEstadoFIFO(pallet);
-  const horasRestantes = calcularHorasRestantes(pallet.fechaEnvasado, pallet.estilo);
+  const vencimiento = calcularVencimiento(pallet.fechaEnvasado, pallet.fechaVencimiento);
+  const fifoStatus = vencimiento?.fifo;
 
   const fifoStatusConfig = {
     critico:    { label: 'CRÍTICO',    bg: 'bg-red-500/20',     border: 'border-red-500/40',     text: 'text-red-400',     icon: AlertTriangle },
     preventivo: { label: 'PREVENTIVO', bg: 'bg-amber-500/20',   border: 'border-amber-500/40',   text: 'text-amber-400',   icon: Clock },
     activo:     { label: 'ÓPTIMO',     bg: 'bg-emerald-500/20', border: 'border-emerald-500/40', text: 'text-emerald-400', icon: CheckCircle },
   };
-  const fc = fifoStatusConfig[fifoStatus];
-  const FifoIcon = fc.icon;
+  const fc = fifoStatus ? fifoStatusConfig[fifoStatus] : null;
+  const FifoIcon = fc?.icon;
 
   const estadoColor = {
     'En Cámara': 'bg-blue-500/20 text-blue-400',
@@ -50,12 +50,6 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: Pal
     'Entregado': 'bg-emerald-500/20 text-emerald-400',
     'Reservado': 'bg-purple-500/20 text-purple-400',
   }[pallet.estado] ?? '';
-
-  const limitesHoras: Record<string, number> = { 'Lager': 24, 'IPA': 24, 'Ámbar': 72, 'Stout': 72 };
-  const limiteHoras = limitesHoras[pallet.estilo] ?? 72;
-  const progressPct = Math.min(100, ((limiteHoras - horasRestantes) / limiteHoras) * 100);
-
-
 
   return (
     <>
@@ -97,25 +91,25 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: Pal
           <div className="p-5 space-y-4">
 
             {/* FIFO status */}
-            <div className={`${fc.bg} border ${fc.border} rounded-xl p-4`}>
+            {vencimiento && fc && FifoIcon ? <div className={`${fc.bg} border ${fc.border} rounded-xl p-4`}>
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2">
                   <FifoIcon size={16} className={fc.text} />
                   <span className={`${fc.text} font-semibold text-sm`}>{fc.label}</span>
                 </div>
-                <span className="text-white font-bold">{Math.round(horasRestantes)}h restantes</span>
+                <span className="text-white font-bold">{Math.max(0, vencimiento.diasRestantes)} días restantes</span>
               </div>
               <div className="w-full bg-black/30 rounded-full h-1.5">
                 <div
                   className={`h-1.5 rounded-full ${fifoStatus === 'critico' ? 'bg-red-500' : fifoStatus === 'preventivo' ? 'bg-amber-500' : 'bg-emerald-500'}`}
-                  style={{ width: `${progressPct}%` }}
+                  style={{ width: `${vencimiento.porcentajeConsumido}%` }}
                 />
               </div>
               <div className="flex justify-between text-xs text-gray-500 mt-1">
-                <span>Envasado</span>
-                <span>Límite {limiteHoras}h</span>
+                <span>{Math.round(vencimiento.porcentajeConsumido)}% consumido</span>
+                <span>Vida útil {vencimiento.vidaUtilDias} días</span>
               </div>
-            </div>
+            </div> : <p role="alert" className="text-sm text-amber-400">No se pudo calcular el vencimiento de este pallet.</p>}
 
             {/* Info */}
             <div>
@@ -153,11 +147,9 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: Pal
               </div>
               <div className="bg-[#0f0f0f] rounded-xl p-4">
                 <p className="text-white text-sm">
-                  {new Date(pallet.fechaEnvasado).toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+                  {new Date(pallet.fechaEnvasado).toLocaleDateString('es-CL', { timeZone: 'UTC', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
                 </p>
-                <p className="text-gray-500 text-xs mt-0.5">
-                  {new Date(pallet.fechaEnvasado).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })} hrs
-                </p>
+                {pallet.fechaVencimiento && <p className="text-gray-400 text-xs mt-1">Vencimiento: {new Date(pallet.fechaVencimiento).toLocaleDateString('es-CL', { timeZone: 'UTC' })}</p>}
               </div>
             </div>
 

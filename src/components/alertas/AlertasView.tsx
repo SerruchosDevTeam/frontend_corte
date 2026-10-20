@@ -9,7 +9,8 @@ import { DespacharVarios } from '@/components/pallets/DespacharVarios';
 import { Pallet } from '@/lib/types';
 import { useState } from 'react';
 import { FIFOStatus } from '@/lib/types';
-import { calcularHorasRestantes, calcularEstadoFIFO } from '@/lib/fifo';
+import { calcularVencimiento } from '@/lib/vencimiento';
+import { compararPrioridadSalida } from '@/lib/prioridad-salida';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
 import { useApp } from '@/components/layout/AppProvider';
 
@@ -36,8 +37,11 @@ export function AlertasView() {
   };
   const palletsActivos = pallets.filter(p => p.estado === 'En Cámara');
   const enriched = palletsActivos
-    .map(p => ({ ...p, fifo: calcularEstadoFIFO(p), horas: calcularHorasRestantes(p.fechaEnvasado, p.estilo) }))
-    .sort((a, b) => a.horas - b.horas);
+    .flatMap(p => {
+      const vencimiento = calcularVencimiento(p.fechaEnvasado, p.fechaVencimiento);
+      return vencimiento ? [{ ...p, ...vencimiento }] : [];
+    })
+    .sort(compararPrioridadSalida);
 
   const criticos    = enriched.filter(p => p.fifo === 'critico');
   const preventivos = enriched.filter(p => p.fifo === 'preventivo');
@@ -56,9 +60,6 @@ export function AlertasView() {
   ];
 
   const renderCard = (p: (typeof enriched)[0]) => {
-    const limiteHoras = { 'Lager': 24, 'IPA': 24, 'Ámbar': 72, 'Stout': 72 }[p.estilo] ?? 72;
-    const progressPct = Math.min(100, ((limiteHoras - p.horas) / limiteHoras) * 100);
-
     const config = {
       critico:    { bg: 'bg-[#1a1a1a]',    border: 'border-[#2a2a2a]',    text: 'text-red-400',    badge: 'bg-red-500 text-white',    Icon: AlertTriangle },
       preventivo: { bg: 'bg-[#1a1a1a]',    border: 'border-[#2a2a2a]',    text: 'text-amber-400',  badge: 'bg-amber-500 text-black',  Icon: Clock },
@@ -88,10 +89,10 @@ export function AlertasView() {
         <div className="mb-3">
           <div className="flex justify-between text-xs text-gray-500 mb-1">
             <span>Tiempo consumido</span>
-            <span className={`font-semibold ${config.text}`}>{Math.round(p.horas)}h / {limiteHoras}h</span>
+            <span className={`font-semibold ${config.text}`}>{Math.round(p.porcentajeConsumido)}% · {Math.max(0, p.diasRestantes)} días restantes / {p.vidaUtilDias} días</span>
           </div>
           <div className="w-full bg-black/30 rounded-full h-2">
-            <div className={`h-2 rounded-full ${progressColor}`} style={{ width: `${progressPct}%` }} />
+            <div className={`h-2 rounded-full ${progressColor}`} style={{ width: `${p.porcentajeConsumido}%` }} />
           </div>
         </div>
 
@@ -101,7 +102,8 @@ export function AlertasView() {
             <MapPin size={11} />
             <span>{describirPosicionCamara(p.posicion)}</span>
           </div>
-          <span>Envasado: <span className="text-gray-300">{new Date(p.fechaEnvasado).toLocaleDateString('es-ES')}</span></span>
+          <span>Envasado: <span className="text-gray-300">{new Date(p.fechaEnvasado).toLocaleDateString('es-CL', { timeZone: 'UTC' })}</span></span>
+          <span>Vencimiento: <span className="text-gray-300">{new Date(p.fechaVencimiento!).toLocaleDateString('es-CL', { timeZone: 'UTC' })}</span></span>
           <span className={`px-1.5 py-0.5 rounded text-[10px] ${
             p.estado === 'En Cámara' ? 'bg-blue-500/20 text-blue-400' :
             p.estado === 'En Camión' ? 'bg-amber-500/20 text-amber-400' : 'bg-gray-500/20 text-gray-400'
@@ -139,7 +141,7 @@ export function AlertasView() {
         <div className="flex flex-col gap-3 mb-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>Alertas FIFO</h2>
-            <p className="text-gray-400 text-sm">Prioridad de salida por criticidad y tolerancia</p>
+            <p className="text-gray-400 text-sm">Prioridad de salida por vencimiento y fecha de ingreso</p>
           </div>
           {!selecting && <button onClick={() => setSelecting(true)} disabled={!palletsActivos.length} className="flex items-center justify-center gap-2 px-4 py-2.5 text-white rounded-xl font-semibold text-sm transition-colors btn-golden disabled:opacity-40"><ListChecks size={18} />Seleccionar</button>}
         </div>
@@ -185,6 +187,9 @@ export function AlertasView() {
 
       {/* List */}
       <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-4">
+        {enriched.length < palletsActivos.length && (
+          <p role="alert" className="mb-4 text-sm text-amber-400">No se pudo calcular el vencimiento de algunos pallets. Actualiza la página y comprueba sus fechas.</p>
+        )}
         {filter === 'todos' ? (
           <div className="space-y-5">
             {criticos.length > 0 && (

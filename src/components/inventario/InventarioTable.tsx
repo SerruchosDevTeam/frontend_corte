@@ -4,7 +4,8 @@ import { useColoresCerveza } from '@/hooks/useColoresCerveza';
 
 import { useState } from 'react';
 import { Search, MapPin, Truck, Eye, Filter, SlidersHorizontal, ChevronDown, X } from 'lucide-react';
-import { calcularHorasRestantes, calcularEstadoFIFO, fifoLabel } from '@/lib/fifo';
+import { fifoLabel } from '@/lib/fifo';
+import { calcularVencimiento } from '@/lib/vencimiento';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
 import { FIFOStatus } from '@/lib/types';
 import { useApp } from '@/components/layout/AppProvider';
@@ -29,11 +30,10 @@ export function InventarioTable() {
   const advancedActive = filterFifo !== 'todos' || fechaDesde !== '' || fechaHasta !== '';
   const limpiarAvanzados = () => { setFilterFifo('todos'); setFechaDesde(''); setFechaHasta(''); };
 
-  const enriched = pallets.map(p => ({
-    ...p,
-    fifo: calcularEstadoFIFO(p),
-    horas: calcularHorasRestantes(p.fechaEnvasado, p.estilo),
-  }));
+  const enriched = pallets.map(p => {
+    const vencimiento = calcularVencimiento(p.fechaEnvasado, p.fechaVencimiento);
+    return { ...p, fifo: vencimiento?.fifo ?? null, dias: vencimiento?.diasRestantes ?? null };
+  });
 
   const filtered = enriched
     .filter(p => {
@@ -47,7 +47,7 @@ export function InventarioTable() {
       return matchSearch && matchEstilo && matchEstado && matchFifo && matchDesde && matchHasta;
     })
     .sort((a, b) => {
-      if (sortBy === 'fifo') return a.horas - b.horas;
+      if (sortBy === 'fifo') return (a.dias ?? Infinity) - (b.dias ?? Infinity);
       if (sortBy === 'fecha') return new Date(a.fechaEnvasado).getTime() - new Date(b.fechaEnvasado).getTime();
       return a.lote.localeCompare(b.lote);
     });
@@ -61,7 +61,8 @@ export function InventarioTable() {
   };
 
 
-  const fifoBadge = (fifo: ReturnType<typeof calcularEstadoFIFO>, horas: number) => {
+  const fifoBadge = (fifo: FIFOStatus | null, dias: number | null) => {
+    if (fifo === null || dias === null) return <span className="text-xs text-gray-400">Sin vencimiento</span>;
     const cfg = {
       critico:    'bg-red-500/20 text-red-400 border-red-500/30',
       preventivo: 'bg-amber-500/20 text-amber-400 border-amber-500/30',
@@ -69,7 +70,7 @@ export function InventarioTable() {
     }[fifo];
     return (
       <span className={`px-2 py-0.5 rounded border text-xs font-medium ${cfg}`}>
-        {fifoLabel(fifo)} · {Math.round(horas)}h
+        {fifoLabel(fifo)} · {Math.max(0, dias)} días
       </span>
     );
   };
@@ -241,7 +242,7 @@ export function InventarioTable() {
                     {estadoBadge(p.estado)}
                   </div>
                 </div>
-                {fifoBadge(p.fifo, p.horas)}
+                {fifoBadge(p.fifo, p.dias)}
               </div>
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-400 mb-3">
                 <div className="flex items-center gap-1">
@@ -315,7 +316,7 @@ export function InventarioTable() {
                     </span>
                   </td>
                   <td className="px-4 py-3.5 text-gray-300 text-sm">{p.cantidad}</td>
-                  <td className="px-4 py-3.5">{fifoBadge(p.fifo, p.horas)}</td>
+                  <td className="px-4 py-3.5">{fifoBadge(p.fifo, p.dias)}</td>
                   <td className="px-4 py-3.5">{estadoBadge(p.estado)}</td>
                   <td className="px-4 py-3.5 pr-8">
                     <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">

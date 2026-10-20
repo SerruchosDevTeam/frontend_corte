@@ -25,9 +25,9 @@ export function usePallets() {
     catch { notify.error('La nota se guardó, pero falló la actualización de los datos.'); }
     return result;
   };
-  const despachar = async (id: string, destino?: string) => {
-    const result = await api.pallets.despachar(id, destino);
-    await mutate(current => current?.filter(p => p.id !== id), { revalidate: false });
+  const despachar = async (id: string, destino?: string, cantidad?: number) => {
+    const result = await api.pallets.despachar(id, destino, cantidad);
+    await mutate(current => current?.flatMap(p => p.id !== id ? [p] : result.data.saldo > 0 ? [{ ...p, cantidad: result.data.saldo }] : []), { revalidate: false });
     return result;
   };
 

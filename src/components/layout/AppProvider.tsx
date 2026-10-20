@@ -61,7 +61,7 @@ interface AppContextValue {
   /** US-R5/R7: no despacha directo — abre el RegistroDespachoForm global. */
   despacharPallet: (pallet: Pallet) => void;
   palletDespacho: Pallet | null;
-  confirmarDespacho: (destino: string) => Promise<void>;
+  confirmarDespacho: (destino: string, cantidad: number) => Promise<void>;
   cancelarDespacho: () => void;
 }
 
@@ -200,10 +200,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPalletDespachoId(pallet.id);
   };
 
-  const confirmarDespacho = async (destino: string) => {
+  const confirmarDespacho = async (destino: string, cantidad: number) => {
     if (!palletDespacho) throw new Error('El pallet ya no está disponible. Actualiza la página.');
     try {
-      await despachar(palletDespacho.id, destino);
+      await despachar(palletDespacho.id, destino, cantidad);
       revalidate();
       notify.despacho(palletDespacho.lote, destino);
     } catch (error) {
