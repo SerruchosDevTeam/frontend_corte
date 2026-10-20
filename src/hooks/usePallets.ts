@@ -13,7 +13,7 @@ const gridFetcher = (url: string) =>
 // CRUD de pallets contra el API (Express en producción, API routes mock en dev).
 // fallbackData: el frontend sigue siendo demostrable sin backend.
 export function usePallets() {
-  const { data, error, mutate } = useSWR<Pallet[]>(PALLETS_KEY, gridFetcher);
+  const { data, error, isLoading, mutate } = useSWR<Pallet[]>(PALLETS_KEY, gridFetcher);
 
   const crear = (dto: CreatePalletDTO) => api.pallets.create(dto).then(p => { mutate(); return p; });
   const actualizar = async (id: string, dto: UpdatePalletDTO) => { const result = await api.pallets.update(id, dto); await mutate(); return result; };
@@ -31,5 +31,5 @@ export function usePallets() {
     return result;
   };
 
-  return { pallets: data ?? [], error, mutate, crear, actualizar, agregarNota, despachar };
+  return { pallets: data ?? [], error, isLoading, mutate, crear, actualizar, agregarNota, despachar };
 }

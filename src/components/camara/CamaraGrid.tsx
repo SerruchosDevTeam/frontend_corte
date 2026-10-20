@@ -50,6 +50,7 @@ const createDragImage = (pallet: Pallet, c: { bg: string; border: string }): HTM
 
 interface CamaraGridProps {
   pallets: Pallet[];
+  loteResaltado?: string;
   onPalletClick: (pallet: Pallet) => void;
   selectedPallet?: Pallet | null;
   showFIFOIndicator?: boolean;
@@ -71,6 +72,7 @@ interface CamaraGridProps {
 
 export function CamaraGrid({
   pallets,
+  loteResaltado = '',
   onPalletClick,
   selectedPallet,
   showFIFOIndicator = true,
@@ -231,9 +233,12 @@ export function CamaraGrid({
             const estadoNivel = calcularEstadoFIFO(p);
             const nivelSeleccionado = selectedPallet?.id === p.id;
             const estaArrastrandose = draggingPallet?.id === p.id;
+            const coincideLote = !!loteResaltado && p.lote === loteResaltado;
             return (
               <button
                 key={p.id}
+                aria-label={`Pallet ${p.id}, lote ${p.lote}, nivel ${p.posicion.nivel ?? i + 1}${coincideLote ? ', coincide con la búsqueda' : ''}`}
+                data-lote-coincidente={coincideLote || undefined}
                 style={{ backgroundColor: nivelSeleccionado ? '#000000' : rgb(p.estilo).bg, borderColor: rgb(p.estilo).border }}
                 onClick={() => handleNivelClick(p)}
                 draggable={modoReorganizar}
@@ -247,7 +252,7 @@ export function CamaraGrid({
                 }}
                 onDragEnd={() => onCellDragLeave?.()}
                 className={`relative flex-1 min-h-0 min-w-0 rounded-[4px] border flex flex-col items-center justify-center transition-all hover:scale-[1.03] hover:z-10 active:scale-95 ${
-                  nivelSeleccionado ? 'ring-2 ring-white ring-offset-1 ring-offset-[#1a1a1a]' : ''
+                  coincideLote ? 'ring-4 ring-amber-400 z-10' : nivelSeleccionado ? 'ring-2 ring-white ring-offset-1 ring-offset-[#1a1a1a]' : ''
                 } ${estaArrastrandose ? 'opacity-40' : ''}`}
               >
                 <span style={{ backgroundColor: color(p.estilo) }} className={`absolute top-0.5 left-0.5 z-10 px-1 rounded-sm text-[10px] font-bold leading-tight text-black`}>N{p.posicion.nivel ?? i + 1}</span>
@@ -262,7 +267,9 @@ export function CamaraGrid({
     ) : (
       <button
         key={`cell-${realRow}-${realCol}`}
-        style={{ backgroundColor: isSelected ? '#000000' : rgb(palletTope.estilo).bg, borderColor: '#ffffff', boxShadow: `inset 0 0 0 2px ${rgb(palletTope.estilo).border}` }}
+        aria-label={`Pallet ${palletTope.id}, lote ${palletTope.lote}${loteResaltado && palletTope.lote === loteResaltado ? ', coincide con la búsqueda' : ''}`}
+        data-lote-coincidente={!!loteResaltado && palletTope.lote === loteResaltado || undefined}
+        style={{ backgroundColor: isSelected ? '#000000' : rgb(palletTope.estilo).bg, borderColor: '#ffffff', boxShadow: `inset 0 0 0 2px ${rgb(palletTope.estilo).border}${loteResaltado && palletTope.lote === loteResaltado ? ', 0 0 0 4px #fbbf24' : ''}` }}
         onClick={handleClick}
         draggable={modoReorganizar}
         onDragStart={(e) => {
@@ -274,7 +281,7 @@ export function CamaraGrid({
           requestAnimationFrame(() => ghost.remove());
         }}
         onDragEnd={() => onCellDragLeave?.()}
-        className={`${cellClassName} ${draggingPallet?.id === palletTope.id ? 'opacity-40' : ''}`}
+        className={`${cellClassName} ${loteResaltado && palletTope.lote === loteResaltado ? 'ring-4 ring-amber-400 z-10' : ''} ${draggingPallet?.id === palletTope.id ? 'opacity-40' : ''}`}
         {...dropHandlers}
       >
         {showFIFOIndicator && <PalletFIFOIndicator estado={estado} grande={alertasGrandes} />}

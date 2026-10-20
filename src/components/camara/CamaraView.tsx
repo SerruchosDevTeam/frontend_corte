@@ -9,10 +9,14 @@ import { Pallet } from '@/lib/types';
 import { puedeApilar, aplicarMovimiento, esPosicionValida } from '@/lib/apilado';
 import { maxNivelesPara } from '@/lib/constants';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
+import { usePallets } from '@/hooks/usePallets';
+import { BusquedaLote } from './BusquedaLote';
 
 export function CamaraView() {
   const router = useRouter();
   const { pallets, selectedPallet, selectPallet, openNuevoIngreso, reorganizarPallets, currentRole } = useApp();
+  const { isLoading, error, mutate } = usePallets();
+  const [loteBuscado, setLoteBuscado] = useState('');
 
   // US-R9 — modo Reorganizar: los movimientos se guardan solo al confirmar.
   const [modoReorganizar, setModoReorganizar] = useState(false);
@@ -212,8 +216,12 @@ export function CamaraView() {
         </div>
       )}
 
+      <BusquedaLote pallets={projectedEnCamara} lote={loteBuscado} onBuscar={setLoteBuscado}
+        isLoading={isLoading} error={error} onRetry={() => { void mutate().catch(() => undefined); }} />
+
       <CamaraGrid
         pallets={projectedEnCamara}
+        loteResaltado={!isLoading && !error ? loteBuscado : ''}
         onPalletClick={handlePalletClick}
         selectedPallet={modoReorganizar ? movingPallet : selectedPallet}
         showLabels
