@@ -98,6 +98,19 @@ export function CamaraView() {
     pendingActionRef.current = null;
   };
 
+  const handleDescartarCambios = () => {
+    if (saving) return;
+    const pendingAction = pendingActionRef.current;
+    pendingActionRef.current = null;
+    setMoves([]);
+    setBase(pallets);
+    setMovingPallet(null);
+    setPreviewDestino(null);
+    setSaveError('');
+    setConfirmOpen(false);
+    pendingAction?.();
+  };
+
   // Soltar / tocar una celda destino: apila (si aplica) respetando la regla de Lata y MAX_NIVELES.
   // nivelSolicitado viene del arrastre (altura del puntero); sin él (toca-toca) se apila en el tope.
   const applyDrop = (row: number, col: number, nivelSolicitado?: number) => {
@@ -187,7 +200,7 @@ export function CamaraView() {
                   type="button"
                   onClick={() => { if (moves.length > 0) { pendingActionRef.current = null; setSaveError(''); setConfirmOpen(true); } }}
                   disabled={moves.length === 0 || saving}
-                  className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2 btn-golden disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Move size={16} />
                   Guardar cambios
@@ -253,13 +266,21 @@ export function CamaraView() {
               ))}
             </ul>
             {saveError && <p role="alert" className="text-red-400 text-sm mb-4">{saveError}</p>}
-            <div className="flex gap-3">
+            <div className="flex flex-col sm:flex-row gap-3">
               <button
                 disabled={saving}
                 onClick={handleConfirmCancelar}
                 className="flex-1 py-3 border border-[#2a2a2a] text-gray-400 rounded-xl hover:bg-[#252525] hover:text-white transition-colors font-medium"
               >
                 Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleDescartarCambios}
+                className="flex-1 py-3 bg-red-600 hover:bg-red-700 text-white rounded-xl font-semibold transition-colors disabled:opacity-50"
+              >
+                Descartar cambios
               </button>
               <button
                 disabled={saving}
