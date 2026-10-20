@@ -57,8 +57,8 @@ export function LoginView() {
         className="absolute w-full h-full bg-no-repeat bg-center"
         style={{
           backgroundImage: "url('/iniciar.jpg')",
-          backgroundSize: 'contain',
-          backgroundPosition: 'center top',
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
         }}
       />
 
