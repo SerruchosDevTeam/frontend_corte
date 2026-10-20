@@ -24,11 +24,16 @@ assert.equal(puedeApilar(torreBarriles, { envase: 'Barril' }), true);
 // Lata en zona latas (col 0-2) → válido
 assert.equal(esPosicionValida(0, 0, 'Lata'), true);
 assert.equal(esPosicionValida(0, 2, 'Lata'), true);
-// Lata en zona barriles (col 3-5) → inválido
-assert.equal(esPosicionValida(0, 3, 'Lata'), false);
-assert.equal(esPosicionValida(0, 5, 'Lata'), false);
-// Barril en zona barriles (col 3-5) → válido
+// La zona extra (col 3) acepta latas y barriles.
+assert.equal(esPosicionValida(0, 3, 'Lata'), true);
+assert.equal(esPosicionValida(3, 3, 'Lata'), true);
 assert.equal(esPosicionValida(0, 3, 'Barril'), true);
+assert.equal(esPosicionValida(3, 3, 'Barril'), true);
+// Lata en zona barriles (col 4-5) → inválido
+assert.equal(esPosicionValida(0, 4, 'Lata'), false);
+assert.equal(esPosicionValida(0, 5, 'Lata'), false);
+// Barril en zona barriles (col 4-5) → válido
+assert.equal(esPosicionValida(0, 4, 'Barril'), true);
 assert.equal(esPosicionValida(0, 5, 'Barril'), true);
 // Barril en zona latas (col 0-2) → inválido
 assert.equal(esPosicionValida(0, 0, 'Barril'), false);
@@ -36,6 +41,11 @@ assert.equal(esPosicionValida(0, 2, 'Barril'), false);
 // D1 bloqueado (row=3, col=0) → inválido para ambos
 assert.equal(esPosicionValida(3, 0, 'Lata'), false);
 assert.equal(esPosicionValida(3, 0, 'Barril'), false);
+// Zona Extra original bajo latas: D2 solo latas; D3 admite ambos envases.
+assert.equal(esPosicionValida(3, 1, 'Lata'), true);
+assert.equal(esPosicionValida(3, 1, 'Barril'), false);
+assert.equal(esPosicionValida(3, 2, 'Lata'), true);
+assert.equal(esPosicionValida(3, 2, 'Barril'), true);
 
 // Insertar en nivel 1 de torre ocupada → los demás suben
 const insertado = insertarEnCelda(torreBarriles, 0, 0, 1);

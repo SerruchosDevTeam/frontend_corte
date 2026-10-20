@@ -19,49 +19,50 @@ export const ALERTA_PREVENTIVA_HORAS = 12;
 /** Máximo de pallets apilables en una misma posición. */
 export const MAX_NIVELES = 4;
 
-/** Cámara: grid 4×6 posiciones, con hasta MAX_NIVELES pallets apilados por posición. */
+/** Cámara: zona de latas y zona extra original, columna extra central y 2 de barriles. */
 export const GRID_ROWS = 4;
 export const GRID_COLS = 6;
-export const CAMARA_CAPACIDAD = 45;
+export const CAMARA_CAPACIDAD = 49;
 export const ROW_LABELS = ['A', 'B', 'C', 'D'];
 
 // ─── Zonas por tipo de envase ────────────────────────────────────────────────
-/** Lata solo en columnas 1-3 (índices 0-2). */
+/** Latas: columnas 1-3 (índices 0-2), filas A-C. */
 export const LATAS_COL_MIN = 0;
 export const LATAS_COL_MAX = 2;
-/** Lata solo en filas A-C (índices 0-2), excepto zona multi-uso (fila D). */
+/** Latas en las filas A-C (índices 0-2). */
 export const LATAS_ROW_MAX = 2;
-/** Barril solo en columnas 4-6 (índices 3-5). */
-export const BARRILES_COL_MIN = 3;
+/** Barriles: columnas 5-6 (índices 4-5), filas A-C. */
+export const BARRILES_COL_MIN = 4;
 export const BARRILES_COL_MAX = 5;
-/** Zona multi-uso: fila D (índice 3), columnas 1-3 (índices 0-2). */
-export const MULTI_USO_ROW = 3;
-export const MULTI_USO_COL_MIN = 0;
-export const MULTI_USO_COL_MAX = 2;
+/** Zona extra mixta: columna 4 (índice 3), filas A-D (índices 0-3). */
+export const EXTRA_COL = 3;
+export const EXTRA_ROW_MIN = 0;
+export const EXTRA_ROW_MAX = 3;
 
-/** Etiqueta de zona extra: empieza con 'A' (A2, A3). */
-export const EXTRA_ZONE_LABEL = 'A';
+/** Zona Extra original bajo latas: fila D, posiciones D2 y D3 (D1 bloqueada). */
+export const EXTRA_INFERIOR_ROW = 3;
+export const EXTRA_INFERIOR_COL_MIN = 0;
+export const EXTRA_INFERIOR_COL_MAX = 2;
 
-/** Posiciones bloqueadas: D4, D5, D6 (no existen). */
+/** La única columna de la zona extra se identifica como columna 1. */
+export const EXTRA_ZONE_LABEL = '1';
+
+/** Posiciones bloqueadas: D1 (estante de lúpulos), D5 y D6 (no existen). */
 export const POSICIONES_BLOQUEADAS: Posicion[] = [
   { row: 3, col: 0 }, // D1 — Estante de Lúpulos
-
-  { row: 3, col: 3 }, // D4
   { row: 3, col: 4 }, // D5
   { row: 3, col: 5 }, // D6
 ];
 
-/** Posiciones que solo admiten latas (D2). */
-export const POSICION_SOLO_LATAS: Posicion[] = [
-  { row: 3, col: 1 }, // D2
+/** Máximo de barriles apilables en posiciones específicas (override de MAX_NIVELES). */
+export const MAX_NIVELES_POSICION: { pos: Posicion; max: number }[] = [
+  { pos: { row: 1, col: 3 }, max: 3 }, // Extra A2
+  { pos: { row: 2, col: 3 }, max: 2 }, // Extra A3
+  { pos: { row: 3, col: 2 }, max: 2 }, // Extra inferior D3
 ];
 
-/** Máximo de pallets apilables por posición (override de MAX_NIVELES). */
-export const MAX_NIVELES_POSICION: { pos: Posicion; max: number }[] = [
-  { pos: { row: 1, col: 3 }, max: 3 }, // B1
-  { pos: { row: 2, col: 3 }, max: 2 }, // C1
-  { pos: { row: 3, col: 2 }, max: 2 }, // D3 (zona extra A3)
-];
+/** D2 admite solo latas, como antes de agregar la columna extra central. */
+export const POSICION_SOLO_LATAS: Posicion[] = [{ row: 3, col: 1 }];
 
 /** Etiquetas especiales para posiciones bloqueadas. */
 export const POSICION_LABELS: Record<string, string> = {

@@ -1,14 +1,15 @@
 import type { Posicion } from './types';
-import { BARRILES_COL_MIN, EXTRA_ZONE_LABEL, MULTI_USO_ROW, ROW_LABELS } from './constants';
+import { BARRILES_COL_MIN, EXTRA_COL, ROW_LABELS } from './constants';
 
 /** Coordenadas visibles del mapa; las columnas de barriles empiezan en 1. */
 export function posicionVisibleCamara({ row, col }: Posicion) {
-  const extra = row === MULTI_USO_ROW && col < BARRILES_COL_MIN;
+  const extraInferior = row === 3 && col <= 2;
+  const extraCentral = col === EXTRA_COL;
   const barriles = col >= BARRILES_COL_MIN;
   return {
-    zona: extra ? 'Extra' : barriles ? 'Barriles' : 'Latas',
-    fila: extra ? EXTRA_ZONE_LABEL : ROW_LABELS[row],
-    columna: barriles ? col - BARRILES_COL_MIN + 1 : col + 1,
+    zona: extraInferior ? 'Extra inferior' : extraCentral ? 'Extra central' : barriles ? 'Barriles' : 'Latas',
+    fila: extraInferior ? 'A' : ROW_LABELS[row],
+    columna: extraCentral ? 1 : extraInferior ? col + 1 : barriles ? col - BARRILES_COL_MIN + 1 : col + 1,
   };
 }
 
