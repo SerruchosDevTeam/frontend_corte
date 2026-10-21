@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { Pallet } from '@/lib/types';
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -16,6 +16,7 @@ interface BusquedaLoteProps {
 
 export function BusquedaLote({ pallets, lote, onBuscar, isLoading, error, onRetry }: BusquedaLoteProps) {
   const [entrada, setEntrada] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
   const [sinResultados, setSinResultados] = useState(false);
   const [mostrarSugerencias, setMostrarSugerencias] = useState(false);
   const lotes = useMemo(() => Array.from(new Set(pallets.map(p => p.lote))).sort(), [pallets]);
@@ -27,6 +28,7 @@ export function BusquedaLote({ pallets, lote, onBuscar, isLoading, error, onRetr
     const codigo = valor.trim();
     if (!codigo || disabled) return;
     setEntrada(codigo);
+    inputRef.current?.blur();
     setMostrarSugerencias(false);
     onBuscar(codigo);
     setSinResultados(!pallets.some(p => p.lote === codigo));
@@ -37,7 +39,7 @@ export function BusquedaLote({ pallets, lote, onBuscar, isLoading, error, onRetr
       <form onSubmit={e => { e.preventDefault(); buscar(entrada); }} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setMostrarSugerencias(false); }} className="flex flex-wrap items-end gap-3">
         <div className="relative flex-1 min-w-[180px]">
           <label htmlFor="buscar-lote" className="block text-sm text-gray-300 mb-2">Buscar lote en esta cámara</label>
-          <input id="buscar-lote" value={entrada} disabled={disabled} autoComplete="off" placeholder="Ej.: 26-245"
+          <input ref={inputRef} id="buscar-lote" value={entrada} disabled={disabled} autoComplete="off" placeholder="Ej.: 26-245"
             onChange={e => { setEntrada(e.target.value); setMostrarSugerencias(true); }}
             onFocus={() => setMostrarSugerencias(true)}
             onKeyDown={e => { if (e.key === 'Escape') setMostrarSugerencias(false); }}

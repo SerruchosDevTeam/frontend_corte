@@ -17,6 +17,7 @@ export function CamaraView() {
   const { pallets, selectedPallet, selectPallet, openNuevoIngreso, reorganizarPallets, currentRole } = useApp();
   const { isLoading, error, mutate } = usePallets();
   const [loteBuscado, setLoteBuscado] = useState('');
+  const [busquedaRevision, setBusquedaRevision] = useState(0);
 
   // US-R9 — modo Reorganizar: los movimientos se guardan solo al confirmar.
   const [modoReorganizar, setModoReorganizar] = useState(false);
@@ -216,12 +217,16 @@ export function CamaraView() {
         </div>
       )}
 
-      <BusquedaLote pallets={projectedEnCamara} lote={loteBuscado} onBuscar={setLoteBuscado}
+      <BusquedaLote pallets={projectedEnCamara} lote={loteBuscado} onBuscar={lote => {
+        setLoteBuscado(lote);
+        setBusquedaRevision(revision => revision + 1);
+      }}
         isLoading={isLoading} error={error} onRetry={() => { void mutate().catch(() => undefined); }} />
 
       <CamaraGrid
         pallets={projectedEnCamara}
         loteResaltado={!isLoading && !error ? loteBuscado : ''}
+        busquedaRevision={busquedaRevision}
         onPalletClick={handlePalletClick}
         selectedPallet={modoReorganizar ? movingPallet : selectedPallet}
         showLabels
