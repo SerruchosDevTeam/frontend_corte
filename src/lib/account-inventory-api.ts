@@ -22,7 +22,7 @@ export interface InventoryRow {
 export interface PatioIngresoInput {
   codigoLote: string; idCerveza: number; envase: 'Lata' | 'Barril';
   cantidad: number; numeroPallets: number; fechaEnvasado: string;
-  notaCalidad: string; fotos: string[];
+  notaCalidad: string;
 }
 export const profileApi = {
   get: () => request<Profile>('/profile'),

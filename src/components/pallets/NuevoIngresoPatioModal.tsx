@@ -27,15 +27,6 @@ function Paso({ numero, children }: { numero: number; children: React.ReactNode 
   </div>;
 }
 
-function leerFoto(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('No se pudo leer una foto.'));
-    reader.onerror = () => reject(new Error('No se pudo leer una foto.'));
-    reader.readAsDataURL(file);
-  });
-}
-
 export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => void; onSaved: (rows: InventoryRow[]) => void }) {
   const { color, rgb } = useColoresCerveza();
   const catalogo = useSWR('config/cervezas-activas', configApi.cervezasActivas, { refreshInterval: 30000 });
@@ -63,11 +54,10 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
     setSubmitting(true);
     setSubmitError('');
     try {
-      const images = await Promise.all(fotos.map(leerFoto));
       const result = await createPatioIngreso({
         codigoLote: lote.trim(), idCerveza: cervezaSeleccionada.idCerveza,
         envase, cantidad: Number(cantidad), numeroPallets: Number(pallets),
-        fechaEnvasado: new Date().toISOString(), notaCalidad: nota.trim(), fotos: images,
+        fechaEnvasado: new Date().toISOString(), notaCalidad: nota.trim(),
       });
       onSaved(result.rows);
       onClose();
@@ -79,7 +69,7 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
     }
   };
 
-  const valido = !!cervezaSeleccionada && !!envase && !!lote.trim() &&
+  const valido = !!cervezaSeleccionada && !!envase && !!lote.trim() && lote.trim().length <= 50 && nota.trim().length <= 2000 &&
     cantidad !== '' && Number.isInteger(cantidad) && cantidad >= 1 && cantidad <= CANTIDAD_MAX &&
     pallets !== '' && Number.isInteger(pallets) && pallets >= 1 && pallets <= PALLETS_MAX;
 
@@ -134,7 +124,7 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
             <Paso numero={3}>Datos del lote</Paso>
             <div className="space-y-3">
               <div><label htmlFor="patio-ingreso-lote" className="text-gray-400 text-xs mb-1.5 block">ID de Lote</label>
-                <input id="patio-ingreso-lote" value={lote} onChange={event => setLote(event.target.value)}
+                <input id="patio-ingreso-lote" maxLength={50} value={lote} onChange={event => setLote(event.target.value)}
                   className="w-full bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl px-4 py-3.5 text-white focus:border-amber-500 focus:outline-none text-sm" /></div>
               <IngresoNumeroControl id="patio-ingreso-cantidad" label={envase === 'Barril' ? 'Número de barriles' : 'Cantidad (cajas)'}
                 value={cantidad} onChange={setCantidad} max={CANTIDAD_MAX}
@@ -148,7 +138,7 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
           </div>
           <div><Paso numero={6}>Nota de calidad</Paso>
             <label htmlFor="patio-ingreso-nota" className="text-gray-400 text-xs block mb-2">Observaciones <span className="text-gray-600">(opcional)</span></label>
-            <textarea id="patio-ingreso-nota" value={nota} onChange={event => setNota(event.target.value)}
+            <textarea id="patio-ingreso-nota" maxLength={2000} value={nota} onChange={event => setNota(event.target.value)}
               placeholder="Temperatura al ingreso, observaciones del lote…"
               className="w-full h-20 bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl p-3 text-white placeholder-gray-600 resize-none focus:border-amber-500 focus:outline-none text-sm" />
           </div>
