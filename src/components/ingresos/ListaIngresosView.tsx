@@ -48,8 +48,6 @@ export function ListaIngresosView() {
   );
   const listaingresos = useMemo(() => (apiResponse?.data ?? []).map(i => ({ ...i, posicion: describirCodigoPosicionCamara(i.posicion) })), [apiResponse]);
 
-  if (!isAllowed) return null;
-
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
 
@@ -67,6 +65,8 @@ export function ListaIngresosView() {
       }
     });
   }, [listaingresos, query, sort]); // Agregamos listaingresos como dependencia
+
+  if (!isAllowed) return null;
 
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const current = Math.min(page, pages - 1);

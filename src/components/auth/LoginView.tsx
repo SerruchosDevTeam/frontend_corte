@@ -24,8 +24,7 @@ export function LoginView() {
     setLoading(true);
 
     try {
-      // Directo al backend, como el resto de la app: en producción Caddy enruta todo /api/* a Express,
-      // así que la ruta interna de Next /api/auth/login nunca se ejecuta allí.
+      // Directo al backend, como el resto de la app.
       const res = await fetch(`${API_BASE}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

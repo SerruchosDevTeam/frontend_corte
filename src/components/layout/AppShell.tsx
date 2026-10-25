@@ -2,12 +2,13 @@
 
 import { useEffect, useState, ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import { Toaster } from 'sonner';
 import { Sidebar } from './Sidebar';
 import { AppProvider, useApp } from './AppProvider';
-import { PalletDetailPanel } from '@/components/pallets/PalletDetailPanel';
-import { NuevoIngresoModal } from '@/components/pallets/NuevoIngresoModal';
-import { RegistroDespachoForm } from '@/components/pallets/RegistroDespachoForm';
+const PalletDetailPanel = dynamic(() => import('@/components/pallets/PalletDetailPanel').then(module => module.PalletDetailPanel));
+const NuevoIngresoModal = dynamic(() => import('@/components/pallets/NuevoIngresoModal').then(module => module.NuevoIngresoModal));
+const RegistroDespachoForm = dynamic(() => import('@/components/pallets/RegistroDespachoForm').then(module => module.RegistroDespachoForm));
 
 // Paneles/modales globales: disponibles en cualquier página, igual que en el wireframe.
 function GlobalOverlays() {

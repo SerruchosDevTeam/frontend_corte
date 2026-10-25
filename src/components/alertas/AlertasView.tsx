@@ -4,6 +4,7 @@ import { AlertTriangle, Clock, CheckCircle, MapPin, Truck, ListChecks } from 'lu
 import { api } from '@/lib/api';
 import { useSWRConfig } from 'swr';
 import { PALLETS_KEY } from '@/hooks/usePallets';
+import { ACTIVIDAD_KEY } from '@/hooks/useActividad';
 import { toast } from 'sonner';
 import { DespacharVarios } from '@/components/pallets/DespacharVarios';
 import { Pallet } from '@/lib/types';
@@ -33,7 +34,7 @@ export function AlertasView() {
     await mutate(PALLETS_KEY, (current: Pallet[] | undefined) => current?.filter(p => !ids.includes(p.id)), { revalidate: false });
     cancelSelection();
     toast.success(`${ids.length} pallets despachados`, { description: destino, duration: 3000 });
-    void mutate(() => true).catch(() => undefined);
+    void mutate(key => key === PALLETS_KEY || key === ACTIVIDAD_KEY || key === '/pallets/lista').catch(() => undefined);
   };
   const palletsActivos = pallets.filter(p => p.estado === 'En Cámara');
   const enriched = palletsActivos

@@ -250,7 +250,7 @@ export function InventarioTable() {
                   {p.estado === 'En Cámara' ? describirPosicionCamara(p.posicion) : 'Fuera de Cámara'}
                 </div>
                 <span className="flex items-center gap-1">
-                  <img src={p.envase === 'Lata' ? '/lata.png' : '/barril.png'} alt={p.envase} className="w-4 h-4 object-contain" />
+                  <img src={p.envase === 'Lata' ? '/lata.webp' : '/barril.webp'} alt={p.envase} width={16} height={16} loading="lazy" decoding="async" className="w-4 h-4 object-contain" />
                   {p.envase}
                 </span>
                 <span>{new Date(p.fechaEnvasado).toLocaleDateString('es-ES')}</span>
@@ -299,7 +299,7 @@ export function InventarioTable() {
                   </td>
                   <td className="px-4 py-3.5">
                     <div className="flex items-center gap-1.5 text-gray-300 text-sm">
-                      <img src={p.envase === 'Lata' ? '/lata.png' : '/barril.png'} alt={p.envase} className="w-5 h-5 object-contain" />
+                      <img src={p.envase === 'Lata' ? '/lata.webp' : '/barril.webp'} alt={p.envase} width={20} height={20} loading="lazy" decoding="async" className="w-5 h-5 object-contain" />
                       {p.envase}
                     </div>
                   </td>

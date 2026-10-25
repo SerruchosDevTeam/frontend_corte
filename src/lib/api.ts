@@ -1,7 +1,6 @@
 import { CreatePalletDTO, Pallet, UpdatePalletDTO } from './types';
 
-// Cliente HTTP centralizado. En desarrollo apunta a las API routes de Next.js
-// (proxy/mock); en producción apunta directo al backend Express vía env var.
+// Cliente HTTP compartido por todas las consultas y operaciones del backend.
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
 interface PalletOperationResponse { success: boolean; data: { guardado: boolean } }
@@ -18,43 +17,31 @@ interface CrearPalletResponse {
   };
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export class ApiError extends Error {
+  constructor(message: string, public status: number) { super(message); }
+}
+
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('corte_token') : null;
+  const headers = new Headers(init?.headers);
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  if (typeof init?.body === 'string' && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...(typeof window !== 'undefined' && localStorage.getItem('corte_token') ? { Authorization: `Bearer ${localStorage.getItem('corte_token')}` } : {}) },
+    headers,
   });
-  const result = await res.json();
-  if (!res.ok || result.success === false) throw new Error(typeof result.error === 'string' ? result.error : 'No se pudo guardar la operación.');
+  const result = await res.json().catch(() => null);
+  if (!res.ok || result?.success === false) throw new ApiError(typeof result?.error === 'string' ? result.error : 'No se pudo completar la operación.', res.status);
+  if (result === null) throw new ApiError('El servidor devolvió una respuesta inválida.', res.status);
   return result;
 }
 
-export const fetcher = async <T,>(url: string): Promise<T> => {
-  const token =
-    typeof window !== 'undefined'
-      ? localStorage.getItem('corte_token')
-      : null;
-
-  const response = await fetch(`${API_BASE}${url}`, {
-    headers: token
-      ? {
-        Authorization: `Bearer ${token}`,
-      }
-      : {},
-  });
-
-  if (!response.ok) {
-    throw new Error(`API error ${response.status}: ${url}`);
-  }
-
-  return response.json();
-};
+export const fetcher = request;
+export const requestData = <T,>(path: string, init?: RequestInit): Promise<T> =>
+  request<{ data: T }>(path, init).then(result => result.data);
 
 export const api = {
-  auth: {
-    me: () => request<{ success: boolean; data: { user: unknown } }>('/auth/me'),
-  },
   pallets: {
-    list: () => request<Pallet[]>('/pallets'),
     create: async (data: CreatePalletDTO) => {
       const response = await request<CrearPalletResponse>('/pallets', {
         method: 'POST',
