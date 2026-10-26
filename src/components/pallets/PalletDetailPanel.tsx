@@ -1,5 +1,6 @@
 'use client';
 
+import { EditarPalletButton } from './EditarPalletButton';
 import { X, FileText, Calendar, Package, Truck, AlertTriangle, Clock, CheckCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Pallet } from '@/lib/types';
@@ -77,7 +78,7 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: Pal
         <div className="px-5 py-4 border-b border-[#2a2a2a] flex items-center justify-between flex-shrink-0">
           <div>
             <h3 className="text-white font-semibold">Detalles del Lote</h3>
-            <p className="text-gray-500 text-xs">{pallet.lote}</p>
+            <p className="text-gray-500 text-xs">Pallet #{pallet.id} · Lote {pallet.lote}</p>
           </div>
           <button
             onClick={onClose}
@@ -119,6 +120,7 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: Pal
               </div>
               <div className="bg-[#0f0f0f] rounded-xl p-4">
                 <div className="grid grid-cols-2 gap-3">
+                  <div><p className="text-gray-500 text-xs mb-0.5">ID Pallet</p><p className="text-white font-semibold text-sm">#{pallet.id}</p></div>
                   <div><p className="text-gray-500 text-xs mb-0.5">ID Lote</p><p className="text-white font-semibold text-sm">{pallet.lote}</p></div>
                   <div><p className="text-gray-500 text-xs mb-0.5">Estilo</p><p className="text-white text-sm">{pallet.estilo}</p></div>
                   {pallet.estado === 'En Cámara' && <div className="col-span-2"><p className="text-gray-500 text-xs mb-0.5">Posición en Cámara</p><p className="text-white text-sm">{describirPosicionCamara(pallet.posicion)}</p></div>}
@@ -191,6 +193,7 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: Pal
 
         {/* Footer */}
         <div className="px-5 py-4 border-t border-[#2a2a2a] space-y-2 flex-shrink-0">
+          <EditarPalletButton id={Number(pallet.id)} />
           {editandoNota ? <div className="flex gap-2">
             <button disabled={guardandoNota} onClick={() => { setNota(''); setErrorNota(''); setEditandoNota(false); }} className="flex-1 py-3 border border-[#363636] text-gray-300 rounded-xl disabled:opacity-40">Cancelar</button>
             <button disabled={guardandoNota || !nota.trim()} onClick={guardarNota} className="flex-1 py-3 bg-amber-600 text-white rounded-xl disabled:opacity-40">{guardandoNota ? 'Guardando…' : 'Guardar nueva nota'}</button>

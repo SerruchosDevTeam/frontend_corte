@@ -1,8 +1,9 @@
 'use client';
 
+import { EditarPalletButton } from '@/components/pallets/EditarPalletButton';
 import { useState } from 'react';
 import useSWR from 'swr';
-import { Search, Loader2, RefreshCw, Plus, Pencil, ArrowRight } from 'lucide-react';
+import { Search, Loader2, RefreshCw, Plus, ArrowRight } from 'lucide-react';
 import { locationInventory, type InventoryRow } from '@/lib/account-inventory-api';
 import { NuevoIngresoPatioModal } from '@/components/pallets/NuevoIngresoPatioModal';
 import { useColoresCerveza } from '@/hooks/useColoresCerveza';
@@ -36,7 +37,7 @@ export function InventarioUbicacion({ location, title }: { location: 'patio' | '
     .sort((a, b) => sort === 'cantidad' ? b.cantidad - a.cantidad : sort === 'fecha' ? a.fechaIngreso.localeCompare(b.fechaIngreso) : a.lote.localeCompare(b.lote));
   const headers = location === 'patio'
     ? ['Pallet', 'Lote', 'Cerveza', 'Envase', 'Cantidad', 'Estado', 'Ingreso', 'Envasado', 'Vencimiento', 'Editar', '']
-    : ['Pallet', 'Lote', 'Cerveza', 'Envase', 'Cantidad', 'Ubicación', 'Estado', 'Ingreso', 'Vencimiento'];
+    : ['Pallet', 'Lote', 'Cerveza', 'Envase', 'Cantidad', 'Ubicación', 'Estado', 'Ingreso', 'Vencimiento', 'Editar'];
   const handleSaved = (created: InventoryRow[]) => {
     void mutate(current => ({ configured: current?.configured ?? true, rows: [...created, ...(current?.rows ?? [])] }), { revalidate: false });
   };
@@ -77,7 +78,7 @@ export function InventarioUbicacion({ location, title }: { location: 'patio' | '
                 <span className={`px-2 py-0.5 rounded border text-xs font-medium ${fifoColores[vencimiento.fifo]}`}>{fifoLabel(vencimiento.fifo)} · {Math.max(0, vencimiento.diasRestantes)} días</span>
                 <span className="text-xs text-gray-500">{fecha(row.vencimiento)}</span>
               </div> : fecha(row.vencimiento)}</td>
-              {location === 'patio' && <td className="px-4 py-3.5"><button type="button" disabled title="Edición disponible próximamente" aria-label={`Editar pallet ${row.id}`} className="p-2 rounded-lg border border-[#2a2a2a] text-amber-400 opacity-60 cursor-not-allowed"><Pencil size={16} /></button></td>}
+              <td className="px-4 py-3.5"><EditarPalletButton id={row.id} compact /></td>
               {location === 'patio' && <td className="px-4 py-3.5 pr-8"><button type="button" disabled title="Pasar a cámara de frío (próximamente)" aria-label={`Pasar pallet ${row.id} a cámara de frío`} className="p-2 rounded-lg border border-[#2a2a2a] text-blue-400 opacity-60 cursor-not-allowed"><ArrowRight size={16} /></button></td>}
             </tr>;})}</tbody>
           </table>

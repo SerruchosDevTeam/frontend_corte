@@ -36,6 +36,8 @@ test('US21-CP-01: el lote de las capturas coincide en Alertas, Cámara y Detalle
       pallet, onClose() {}, onUpdate: async () => {}, onDespacho() {},
     }));
     assert.match(detail, /ÓPTIMO/);
+    assert.match(detail, /ID Pallet<\/p><p[^>]*>#983<\/p>/);
+    assert.match(detail, /ID Lote<\/p><p[^>]*>26-983<\/p>/);
     assert.match(detail, /31 días restantes/);
     assert.match(detail, /Vida útil 45 días/);
     assert.match(detail, /width:31\.111/);
