@@ -2,9 +2,11 @@
 
 import { useState } from 'react';
 import useSWR from 'swr';
-import { Search, Loader2, RefreshCw, Plus, Pencil, ArrowRight } from 'lucide-react';
+import { Search, Loader2, RefreshCw, Plus, Pencil, ArrowRight, Eye } from 'lucide-react';
 import { locationInventory, type InventoryRow } from '@/lib/account-inventory-api';
 import { NuevoIngresoPatioModal } from '@/components/pallets/NuevoIngresoPatioModal';
+import { DetallePalletPatio } from './DetallePalletPatio';
+import { useApp } from '@/components/layout/AppProvider';
 import { useColoresCerveza } from '@/hooks/useColoresCerveza';
 import { calcularVencimiento } from '@/lib/vencimiento';
 import { fifoLabel } from '@/lib/fifo';
@@ -26,16 +28,19 @@ const fifoColores = {
 const fecha = (value?: string) => value ? new Date(value).toLocaleDateString('es-CL', { timeZone: 'UTC' }) : '—';
 export function InventarioUbicacion({ location, title }: { location: 'patio' | 'bodega-2'; title: string }) {
   const { badge } = useColoresCerveza();
+  const { currentRole } = useApp();
+  const showEdit = currentRole === 'JEFE_PLANTA';
   const { data, error, isLoading, isValidating, mutate } = useSWR(['inventario-ubicacion', location], () => locationInventory(location), { refreshInterval: 30000 });
   const [search, setSearch] = useState('');
   const [envase, setEnvase] = useState('');
   const [sort, setSort] = useState('lote');
   const [showPatioIngreso, setShowPatioIngreso] = useState(false);
+  const [detallePalletId, setDetallePalletId] = useState<number | null>(null);
   const rows = data?.rows ?? [];
   const filtered = rows.filter(row => (!envase || row.envase === envase) && [row.lote, row.envase, row.cerveza, String(row.id)].some(text => text.toLowerCase().includes(search.trim().toLowerCase())))
     .sort((a, b) => sort === 'cantidad' ? b.cantidad - a.cantidad : sort === 'fecha' ? a.fechaIngreso.localeCompare(b.fechaIngreso) : a.lote.localeCompare(b.lote));
   const headers = location === 'patio'
-    ? ['Pallet', 'Lote', 'Cerveza', 'Envase', 'Cantidad', 'Estado', 'Ingreso', 'Envasado', 'Vencimiento', 'Editar', '']
+    ? ['Pallet', 'Lote', 'Cerveza', 'Envase', 'Cantidad', 'Estado', 'Ingreso', 'Envasado', 'Vencimiento', ...(showEdit ? ['Editar'] : []), 'Detalles', '']
     : ['Pallet', 'Lote', 'Cerveza', 'Envase', 'Cantidad', 'Ubicación', 'Estado', 'Ingreso', 'Vencimiento'];
   const handleSaved = (created: InventoryRow[]) => {
     void mutate(current => ({ configured: current?.configured ?? true, rows: [...created, ...(current?.rows ?? [])] }), { revalidate: false });
@@ -77,7 +82,8 @@ export function InventarioUbicacion({ location, title }: { location: 'patio' | '
                 <span className={`px-2 py-0.5 rounded border text-xs font-medium ${fifoColores[vencimiento.fifo]}`}>{fifoLabel(vencimiento.fifo)} · {Math.max(0, vencimiento.diasRestantes)} días</span>
                 <span className="text-xs text-gray-500">{fecha(row.vencimiento)}</span>
               </div> : fecha(row.vencimiento)}</td>
-              {location === 'patio' && <td className="px-4 py-3.5"><button type="button" disabled title="Edición disponible próximamente" aria-label={`Editar pallet ${row.id}`} className="p-2 rounded-lg border border-[#2a2a2a] text-amber-400 opacity-60 cursor-not-allowed"><Pencil size={16} /></button></td>}
+              {location === 'patio' && showEdit && <td className="px-4 py-3.5"><button type="button" disabled title="Edición disponible próximamente" aria-label={`Editar pallet ${row.id}`} className="p-2 rounded-lg border border-[#2a2a2a] text-amber-400 opacity-60 cursor-not-allowed"><Pencil size={16} /></button></td>}
+              {location === 'patio' && <td className="px-4 py-3.5"><button type="button" onClick={() => setDetallePalletId(row.id)} title={`Ver detalles del pallet ${row.id}`} aria-label={`Ver detalles del pallet ${row.id}`} className="p-2 rounded-lg border border-[#2a2a2a] text-amber-400 hover:bg-amber-500/10 hover:border-amber-500/40 transition-colors"><Eye size={16} /></button></td>}
               {location === 'patio' && <td className="px-4 py-3.5 pr-8"><button type="button" disabled title="Pasar a cámara de frío (próximamente)" aria-label={`Pasar pallet ${row.id} a cámara de frío`} className="p-2 rounded-lg border border-[#2a2a2a] text-blue-400 opacity-60 cursor-not-allowed"><ArrowRight size={16} /></button></td>}
             </tr>;})}</tbody>
           </table>
@@ -85,6 +91,7 @@ export function InventarioUbicacion({ location, title }: { location: 'patio' | '
         </div>
       )}
       {showPatioIngreso && <NuevoIngresoPatioModal onClose={() => setShowPatioIngreso(false)} onSaved={handleSaved} />}
+      {location === 'patio' && detallePalletId !== null && <DetallePalletPatio id={detallePalletId} onClose={() => setDetallePalletId(null)} />}
     </div>
   );
 }

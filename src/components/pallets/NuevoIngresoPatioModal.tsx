@@ -125,7 +125,8 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
             <div className="space-y-3">
               <div><label htmlFor="patio-ingreso-lote" className="text-gray-400 text-xs mb-1.5 block">ID de Lote</label>
                 <input id="patio-ingreso-lote" maxLength={50} value={lote} onChange={event => setLote(event.target.value)}
-                  className="w-full bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl px-4 py-3.5 text-white focus:border-amber-500 focus:outline-none text-sm" /></div>
+                  className="w-full bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl px-4 py-3.5 text-white focus:border-amber-500 focus:outline-none text-sm" />
+                <p className="mt-1.5 text-xs text-gray-500">Puedes usar un lote que ya esté en Patio o Cámara. Debe tener la misma cerveza; el envase puede ser distinto y se conservará la fecha de envasado del lote.</p></div>
               <IngresoNumeroControl id="patio-ingreso-cantidad" label={envase === 'Barril' ? 'Número de barriles' : 'Cantidad (cajas)'}
                 value={cantidad} onChange={setCantidad} max={CANTIDAD_MAX}
                 help={`La cantidad debe estar entre 1 y ${CANTIDAD_MAX} ${envase === 'Barril' ? 'barriles' : 'cajas'} por pallet.`} />
