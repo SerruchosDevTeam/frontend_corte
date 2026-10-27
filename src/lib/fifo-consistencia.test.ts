@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PalletDetailPanel } from '../components/pallets/PalletDetailPanel';
+import { EstadoVencimiento } from '../components/pallets/EstadoVencimiento';
 import { PalletFIFOIndicator } from '../components/camara/PalletFIFOIndicator';
 import { AlertasList } from '../components/alertas/AlertasList';
 import { DespacharVarios } from '../components/pallets/DespacharVarios';
@@ -51,6 +52,19 @@ test('US21-CP-01: el lote de las capturas coincide en Alertas, Cámara y Detalle
     }));
     assert.match(dispatch, /ÓPTIMO/);
     assert.match(dispatch, /31 días/);
+  } finally { globalThis.Date = realDate; }
+});
+
+test('la tarjeta compartida muestra los tres estados de vencimiento', () => {
+  const realDate = globalThis.Date;
+  globalThis.Date = new Proxy(realDate, { construct: (target, args) => Reflect.construct(target, args.length ? args : [hoy.getTime()]) });
+  try {
+    for (const [days, label] of [[7, 'CRÍTICO'], [14, 'PREVENTIVO'], [15, 'ÓPTIMO']] as const) {
+      const vencimiento = new Date(Date.UTC(2026, 9, 19 + days)).toISOString();
+      const html = renderToStaticMarkup(React.createElement(EstadoVencimiento, { fechaEnvasado: '2026-08-01', vencimiento }));
+      assert.match(html, new RegExp(label));
+      assert.match(html, new RegExp(`${days} días restantes`));
+    }
   } finally { globalThis.Date = realDate; }
 });
 

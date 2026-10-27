@@ -8,10 +8,10 @@ export interface PalletEditData {
 export interface EditOptions {
   pallet: PalletEditData;
   lote: { cantidadPallets: number; edicionMasivaDisponible: boolean; revision: string };
-  cervezas: { idCerveza: number; nombreCerveza: string; activo: boolean }[];
+  cervezas: { idCerveza: number; nombreCerveza: string; activo: boolean; vidaUtil: number }[];
   envases: { idEnvase: number; nombreEnvase: string; activo: boolean }[];
 }
-export type EditInput = Pick<PalletEditData, 'revision' | 'idCerveza' | 'idEnvase' | 'cantidad' | 'fechaIngreso' | 'fechaVencimiento'> & {
+export type EditInput = Pick<PalletEditData, 'revision' | 'idCerveza' | 'idEnvase' | 'cantidad' | 'fechaEnvasado'> & {
   revisionLote: string; alcance: 'pallet' | 'lote'; nota: string;
 };
 async function request<T>(path: string, init?: RequestInit): Promise<T> {

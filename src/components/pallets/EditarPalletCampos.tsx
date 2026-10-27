@@ -24,8 +24,8 @@ export function EditarPalletCampos({ options, value, onChange }: {
         className={`rounded-xl border px-3 py-3 text-sm disabled:opacity-40 ${!soloPallet ? 'border-amber-500 bg-amber-500/15 text-white' : 'border-[#363636] text-gray-400'}`}>Todo el lote · {options.lote.cantidadPallets} pallets</button>
     </div>
     <p className="text-sm text-gray-400">{soloPallet
-      ? 'Envase, cantidad, ingreso, vencimiento y nota cambiarán solo en este pallet. Para corregir la cerveza, selecciona todo el lote.'
-      : `Cerveza, envase, cantidad, ingreso, vencimiento y nota se aplicarán a los ${options.lote.cantidadPallets} pallets del lote. La fecha de envasado se conserva.`}</p>
+      ? 'Envase, cantidad, fecha de envase y nota cambiarán solo en este pallet. Para corregir la cerveza, selecciona todo el lote.'
+      : `Cerveza, envase, cantidad, fecha de envase y nota se aplicarán a los ${options.lote.cantidadPallets} pallets del lote.`}</p>
     {!options.lote.edicionMasivaDisponible && <p className="text-xs text-amber-400">La edición masiva requiere que todos los pallets del lote estén disponibles en Cámara, Patio o Bodega 2.</p>}
     <label className="block text-sm text-gray-400">Cerveza
       <span className="relative block">
@@ -46,10 +46,8 @@ export function EditarPalletCampos({ options, value, onChange }: {
     <label className="block text-sm text-gray-400">Cantidad de cajas o barriles
       <input required type="number" min={1} max={60} step={1} className={control} value={value.cantidad || ''} onChange={e => set('cantidad', Number(e.target.value))} />
     </label>
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      <label className="text-sm text-gray-400">Ingreso<input required type="date" min={options.pallet.fechaEnvasado} max={hoy} className={control} value={value.fechaIngreso} onChange={e => set('fechaIngreso', e.target.value)} /></label>
-      <label className="text-sm text-gray-400">Vencimiento<input required type="date" min={options.pallet.fechaEnvasado} className={control} value={value.fechaVencimiento} onChange={e => set('fechaVencimiento', e.target.value)} /></label>
-    </div>
+    <label className="block text-sm text-gray-400">Fecha de envase<input required type="date" max={hoy} className={control} value={value.fechaEnvasado} onChange={e => set('fechaEnvasado', e.target.value)} /></label>
+    <p className="text-xs text-gray-500">Puedes elegir una fecha hasta hoy. Al cambiarla, el vencimiento se ajusta automáticamente.</p>
     <div className="rounded-xl bg-[#0f0f0f] p-3 text-sm text-gray-400">
       <p>Estado: {states[options.pallet.estado] ?? options.pallet.estado}</p>
       <p>Ubicación: {options.pallet.bodega} · {posicion}</p>

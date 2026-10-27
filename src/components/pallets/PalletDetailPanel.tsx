@@ -1,10 +1,11 @@
 'use client';
 
 import { EditarPalletButton } from './EditarPalletButton';
-import { X, FileText, Calendar, Package, Truck, AlertTriangle, Clock, CheckCircle } from 'lucide-react';
+import { VolverPatioButton } from './VolverPatioButton';
+import { EstadoVencimiento } from './EstadoVencimiento';
+import { X, FileText, Calendar, Package, Truck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Pallet } from '@/lib/types';
-import { calcularVencimiento } from '@/lib/vencimiento';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
 
 interface PalletDetailPanelProps {
@@ -32,17 +33,6 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: Pal
   };
 
   if (!pallet) return null;
-
-  const vencimiento = calcularVencimiento(pallet.fechaEnvasado, pallet.fechaVencimiento);
-  const fifoStatus = vencimiento?.fifo;
-
-  const fifoStatusConfig = {
-    critico:    { label: 'CRÍTICO',    bg: 'bg-red-500/20',     border: 'border-red-500/40',     text: 'text-red-400',     icon: AlertTriangle },
-    preventivo: { label: 'PREVENTIVO', bg: 'bg-amber-500/20',   border: 'border-amber-500/40',   text: 'text-amber-400',   icon: Clock },
-    activo:     { label: 'ÓPTIMO',     bg: 'bg-emerald-500/20', border: 'border-emerald-500/40', text: 'text-emerald-400', icon: CheckCircle },
-  };
-  const fc = fifoStatus ? fifoStatusConfig[fifoStatus] : null;
-  const FifoIcon = fc?.icon;
 
   const estadoColor = {
     'En Cámara': 'bg-blue-500/20 text-blue-400',
@@ -77,7 +67,7 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: Pal
         {/* Header */}
         <div className="px-5 py-4 border-b border-[#2a2a2a] flex items-center justify-between flex-shrink-0">
           <div>
-            <h3 className="text-white font-semibold">Detalles del Lote</h3>
+            <h3 className="text-white font-semibold">Detalles del pallet</h3>
             <p className="text-gray-500 text-xs">Pallet #{pallet.id} · Lote {pallet.lote}</p>
           </div>
           <button
@@ -92,25 +82,7 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: Pal
           <div className="p-5 space-y-4">
 
             {/* FIFO status */}
-            {vencimiento && fc && FifoIcon ? <div className={`${fc.bg} border ${fc.border} rounded-xl p-4`}>
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <FifoIcon size={16} className={fc.text} />
-                  <span className={`${fc.text} font-semibold text-sm`}>{fc.label}</span>
-                </div>
-                <span className="text-white font-bold">{Math.max(0, vencimiento.diasRestantes)} días restantes</span>
-              </div>
-              <div className="w-full bg-black/30 rounded-full h-1.5">
-                <div
-                  className={`h-1.5 rounded-full ${fifoStatus === 'critico' ? 'bg-red-500' : fifoStatus === 'preventivo' ? 'bg-amber-500' : 'bg-emerald-500'}`}
-                  style={{ width: `${vencimiento.porcentajeConsumido}%` }}
-                />
-              </div>
-              <div className="flex justify-between text-xs text-gray-500 mt-1">
-                <span>{Math.round(vencimiento.porcentajeConsumido)}% consumido</span>
-                <span>Vida útil {vencimiento.vidaUtilDias} días</span>
-              </div>
-            </div> : <p role="alert" className="text-sm text-amber-400">No se pudo calcular el vencimiento de este pallet.</p>}
+            <EstadoVencimiento fechaEnvasado={pallet.fechaEnvasado} vencimiento={pallet.fechaVencimiento} />
 
             {/* Info */}
             <div>
@@ -194,6 +166,7 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: Pal
         {/* Footer */}
         <div className="px-5 py-4 border-t border-[#2a2a2a] space-y-2 flex-shrink-0">
           <EditarPalletButton id={Number(pallet.id)} />
+          {pallet.estado === 'En Cámara' && <VolverPatioButton id={Number(pallet.id)} lote={pallet.lote} onDone={onClose} />}
           {editandoNota ? <div className="flex gap-2">
             <button disabled={guardandoNota} onClick={() => { setNota(''); setErrorNota(''); setEditandoNota(false); }} className="flex-1 py-3 border border-[#363636] text-gray-300 rounded-xl disabled:opacity-40">Cancelar</button>
             <button disabled={guardandoNota || !nota.trim()} onClick={guardarNota} className="flex-1 py-3 bg-amber-600 text-white rounded-xl disabled:opacity-40">{guardandoNota ? 'Guardando…' : 'Guardar nueva nota'}</button>

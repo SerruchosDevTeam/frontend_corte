@@ -18,14 +18,12 @@ export function ConfirmarEdicionPallet({ options, value, saving, error, onCancel
     `Cerveza: ${cerveza(value.idCerveza)}`,
     `Envase: ${envase(value.idEnvase)}`,
     `Cantidad por pallet: ${value.cantidad}`,
-    `Ingreso: ${fecha(value.fechaIngreso)}`,
-    `Vencimiento: ${fecha(value.fechaVencimiento)}`,
+    `Fecha de envase: ${fecha(value.fechaEnvasado)}; el vencimiento se ajustará si cambia la fecha o la cerveza.`,
     value.nota.trim() && 'Se agregará la nota de calidad a cada pallet.',
   ] : [
     current.idEnvase !== value.idEnvase && `Envase: ${envase(current.idEnvase)} → ${envase(value.idEnvase)}`,
     current.cantidad !== value.cantidad && `Cantidad: ${current.cantidad} → ${value.cantidad}`,
-    current.fechaIngreso !== value.fechaIngreso && `Ingreso: ${fecha(current.fechaIngreso)} → ${fecha(value.fechaIngreso)}`,
-    current.fechaVencimiento !== value.fechaVencimiento && `Vencimiento: ${fecha(current.fechaVencimiento)} → ${fecha(value.fechaVencimiento)}`,
+    current.fechaEnvasado !== value.fechaEnvasado && `Fecha de envase: ${fecha(current.fechaEnvasado)} → ${fecha(value.fechaEnvasado)}; el vencimiento se ajustará.`,
     value.nota.trim() && 'Se agregará una nota de calidad.',
   ]).filter((item): item is string => typeof item === 'string' && item.length > 0);
   return <div className="fixed inset-0 z-[80] bg-black/75 flex items-center justify-center p-3">

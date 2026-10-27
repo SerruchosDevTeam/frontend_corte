@@ -22,8 +22,8 @@ export function EditarPalletModal({ id, onClose }: { id: number; onClose: () => 
     palletEditApi.get(id).then(result => {
       if (!active) return;
       setOptions(result);
-      const { revision, idCerveza, idEnvase, cantidad, fechaIngreso, fechaVencimiento } = result.pallet;
-      setValue({ revision, revisionLote: result.lote.revision, alcance: 'pallet', idCerveza, idEnvase, cantidad, fechaIngreso, fechaVencimiento, nota: '' });
+      const { revision, idCerveza, idEnvase, cantidad, fechaEnvasado } = result.pallet;
+      setValue({ revision, revisionLote: result.lote.revision, alcance: 'pallet', idCerveza, idEnvase, cantidad, fechaEnvasado, nota: '' });
     }).catch(e => active && setError(e instanceof Error ? e.message : 'No se pudo cargar el pallet.'))
       .finally(() => active && setLoading(false));
     const previousFocus = document.activeElement as HTMLElement | null;
@@ -44,7 +44,7 @@ export function EditarPalletModal({ id, onClose }: { id: number; onClose: () => 
     try {
       await mutate(key => typeof key === 'string'
         ? ['/warehouses/main/grid', '/pallets/lista', '/actividad'].includes(key)
-        : Array.isArray(key) && key[0] === 'inventario-ubicacion');
+        : Array.isArray(key) && ['inventario-ubicacion', 'warehouse-pallet-detail'].includes(key[0]));
       toast.success(value.alcance === 'lote' ? `Cambios guardados en ${options?.lote.cantidadPallets ?? 0} pallets del lote.` : 'Cambios guardados en el pallet.');
     } catch { toast.warning('Los cambios se guardaron. Actualiza la página para verlos.'); }
     onClose();
@@ -63,7 +63,7 @@ export function EditarPalletModal({ id, onClose }: { id: number; onClose: () => 
           else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
         }
       }}
-      className="bg-[#1a1a1a] border border-[#363636] rounded-2xl w-full max-w-xl max-h-[92vh] flex flex-col shadow-2xl">
+      className="bg-[#1a1a1a] border border-[#363636] rounded-2xl w-full max-w-xl max-h-[92vh] flex flex-col shadow-2xl text-left">
       <div className="flex items-center justify-between p-5 border-b border-[#363636]">
         <h2 id="editar-pallet-title" className="text-white font-semibold">Editar pallet ({options?.pallet.lote ?? '…'})</h2>
         <button aria-label="Cerrar edición" type="button" disabled={saving} onClick={onClose} className="p-2 text-gray-400"><X size={20} /></button>

@@ -78,6 +78,8 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const cervezaSeleccionada = cervezasActivas.find(cerveza => cerveza.nombreCerveza === estilo);
+  const loteExistente = pallets.find(p => p.lote.toLocaleLowerCase('es-CL') === lote.trim().toLocaleLowerCase('es-CL'));
+  const cervezaNoCoincide = !!loteExistente && !!estilo && normalizarCerveza(loteExistente.estilo) !== normalizarCerveza(estilo);
   const seleccionAnterior = useRef<{ posicion: { row: number; col: number } | null; nivel: number | null }>({ posicion: null, nivel: null });
   const sugerencia = cervezaSeleccionada && estilo && envase ? sugerirUbicacion(estilo, envase, pallets) : null;
   const posicionFinal = posicionManual ?? sugerencia;
@@ -146,7 +148,7 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
   };
 
 const handleConfirm = async () => {
-  if (!cervezaSeleccionada || !estilo || !envase || !posicionFinal || !posicionDisponible || cantidadInvalida || eligiendoUbicacion || !lote.trim() || isSubmitting) return;
+  if (!cervezaSeleccionada || !estilo || !envase || !posicionFinal || !posicionDisponible || cantidadInvalida || cervezaNoCoincide || eligiendoUbicacion || !lote.trim() || isSubmitting) return;
 
   setIsSubmitting(true);
   setSubmitError(null);
@@ -289,10 +291,16 @@ const handleConfirm = async () => {
                       <div>
                         <label htmlFor="ingreso-lote" className="text-gray-400 text-xs mb-1.5 block">ID de Lote</label>
                         <input
+                          id="ingreso-lote"
                           value={lote}
                           onChange={(e) => setLote(e.target.value)}
                           className="w-full bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl px-4 py-3.5 text-white focus:border-amber-500 focus:outline-none text-sm"
                         />
+                        {loteExistente && <p className={`mt-2 text-xs ${cervezaNoCoincide ? 'text-red-400' : 'text-emerald-400'}`}>
+                          {cervezaNoCoincide
+                            ? `Este lote ya existe con cerveza ${loteExistente.estilo}. Selecciona esa cerveza para añadir otro pallet.`
+                            : 'Se añadirá otro pallet al lote existente. La cerveza se conserva y el envase puede ser diferente.'}
+                        </p>}
                       </div>
                       <div>
                         <label className="text-gray-400 text-xs mb-1.5 block" htmlFor="ingreso-cantidad">{envase === 'Barril' ? 'Número de barriles' : 'Cantidad (cajas)'}</label>
@@ -542,7 +550,7 @@ const handleConfirm = async () => {
           </button>
           <button
             onClick={handleConfirm}
-            disabled={!cervezaSeleccionada || !envase || !posicionDisponible || cantidadInvalida || eligiendoUbicacion || !lote.trim() || isSubmitting}
+            disabled={!cervezaSeleccionada || !envase || !posicionDisponible || cantidadInvalida || cervezaNoCoincide || eligiendoUbicacion || !lote.trim() || isSubmitting}
             className="flex-[2] py-3.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {isSubmitting ? 'Guardando...' : 'Confirmar Ingreso'}

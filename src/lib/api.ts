@@ -55,6 +55,8 @@ export const api = {
   },
   pallets: {
     list: () => request<Pallet[]>('/pallets'),
+    volverPatio: (id: string) => request<PalletOperationResponse>(`/pallets/${id}/volver-patio`, { method: 'POST' }),
+    eliminarPatio: (id: string) => request<{ success: boolean; data: { eliminado: boolean } }>(`/pallets/${id}/patio`, { method: 'DELETE' }),
     create: async (data: CreatePalletDTO) => {
       const response = await request<CrearPalletResponse>('/pallets', {
         method: 'POST',
