@@ -244,6 +244,9 @@ export function CamaraGrid({
     } ${
       modoReorganizar && hayEspacio ? 'outline outline-1 outline-offset-1 outline-amber-500/50' : ''
     }`;
+    const topeCoincide = !!loteResaltado && palletTope?.lote === loteResaltado;
+    // Con búsqueda activa se atenúa lo que no coincide; el fondo sigue mostrando el estilo.
+    const atenuado = (coincide: boolean) => (loteResaltado && !coincide ? 'opacity-35' : '');
 
     return estaApilado ? (
       <div key={`cell-${realRow}-${realCol}`} className={`${cellClassName} bg-[#1a1a1a]`} style={{ borderColor: '#ffffff' }} {...dropHandlers}>
@@ -263,10 +266,10 @@ export function CamaraGrid({
             const coincideLote = !!loteResaltado && p.lote === loteResaltado;
             return (
               <button
-                key={p.id}
-                aria-label={`Pallet ${p.id}, lote ${p.lote}, nivel ${p.posicion.nivel ?? i + 1}${coincideLote ? ', coincide con la búsqueda' : ''}`}
+                key={coincideLote ? `${p.id}-${busquedaRevision}` : p.id}
+                aria-label={`Pallet ${p.id}, lote ${p.lote}, ${p.estilo}, nivel ${p.posicion.nivel ?? i + 1}${coincideLote ? ', coincide con la búsqueda' : ''}`}
                 data-lote-coincidente={coincideLote || undefined}
-                style={{ backgroundColor: coincideLote ? '#155e75' : nivelSeleccionado ? '#000000' : rgb(p.estilo).bg, borderColor: coincideLote ? '#67e8f9' : rgb(p.estilo).border, boxShadow: coincideLote ? 'inset 0 0 0 2px #67e8f9' : undefined }}
+                style={{ backgroundColor: nivelSeleccionado ? '#000000' : rgb(p.estilo).bg, borderColor: rgb(p.estilo).border, ...(coincideLote && { outline: '3px solid #22d3ee', outlineOffset: '2px', boxShadow: '0 0 14px #22d3ee66' }) }}
                 onClick={() => handleNivelClick(p)}
                 draggable={modoReorganizar}
                 onDragStart={(e) => {
@@ -279,8 +282,8 @@ export function CamaraGrid({
                 }}
                 onDragEnd={() => onCellDragLeave?.()}
                 className={`relative flex-1 min-h-0 min-w-0 rounded-[4px] border flex flex-col items-center justify-center transition-all hover:scale-[1.03] hover:z-10 active:scale-95 ${
-                  coincideLote ? 'z-10' : nivelSeleccionado ? 'ring-2 ring-white ring-offset-1 ring-offset-[#1a1a1a]' : ''
-                } ${estaArrastrandose ? 'opacity-40' : ''}`}
+                  coincideLote ? 'z-10 lote-pulso' : nivelSeleccionado ? 'ring-2 ring-white ring-offset-1 ring-offset-[#1a1a1a]' : ''
+                } ${estaArrastrandose ? 'opacity-40' : atenuado(coincideLote)}`}
               >
                 {coincideLote && <span aria-hidden="true" className="absolute bottom-0.5 right-0.5 rounded-full bg-cyan-200 p-0.5 text-cyan-950"><Check size={12} strokeWidth={3} /></span>}
                 <span style={{ backgroundColor: color(p.estilo) }} className={`absolute top-0.5 left-0.5 z-10 px-1 rounded-sm text-[10px] font-bold leading-tight text-black`}>N{p.posicion.nivel ?? i + 1}</span>
@@ -294,10 +297,10 @@ export function CamaraGrid({
       </div>
     ) : (
       <button
-        key={`cell-${realRow}-${realCol}`}
-        aria-label={`Pallet ${palletTope.id}, lote ${palletTope.lote}${loteResaltado && palletTope.lote === loteResaltado ? ', coincide con la búsqueda' : ''}`}
-        data-lote-coincidente={!!loteResaltado && palletTope.lote === loteResaltado || undefined}
-        style={{ backgroundColor: loteResaltado && palletTope.lote === loteResaltado ? '#155e75' : isSelected ? '#000000' : rgb(palletTope.estilo).bg, borderColor: loteResaltado && palletTope.lote === loteResaltado ? '#a5f3fc' : '#ffffff', boxShadow: loteResaltado && palletTope.lote === loteResaltado ? 'inset 0 0 0 2px #67e8f9, 0 0 0 3px #22d3ee, 0 0 18px #22d3ee66' : `inset 0 0 0 2px ${rgb(palletTope.estilo).border}` }}
+        key={topeCoincide ? `cell-${realRow}-${realCol}-${busquedaRevision}` : `cell-${realRow}-${realCol}`}
+        aria-label={`Pallet ${palletTope.id}, lote ${palletTope.lote}, ${palletTope.estilo}${topeCoincide ? ', coincide con la búsqueda' : ''}`}
+        data-lote-coincidente={topeCoincide || undefined}
+        style={{ backgroundColor: isSelected ? '#000000' : rgb(palletTope.estilo).bg, borderColor: '#ffffff', boxShadow: `inset 0 0 0 2px ${rgb(palletTope.estilo).border}${topeCoincide ? ', 0 0 18px #22d3ee66' : ''}`, ...(topeCoincide && { outline: '3px solid #22d3ee', outlineOffset: '3px' }) }}
         onClick={handleClick}
         draggable={modoReorganizar}
         onDragStart={(e) => {
@@ -309,15 +312,15 @@ export function CamaraGrid({
           requestAnimationFrame(() => ghost.remove());
         }}
         onDragEnd={() => onCellDragLeave?.()}
-        className={`${cellClassName} ${loteResaltado && palletTope.lote === loteResaltado ? 'z-10' : ''} ${draggingPallet?.id === palletTope.id ? 'opacity-40' : ''}`}
+        className={`${cellClassName} ${topeCoincide ? 'z-10 lote-pulso' : ''} ${draggingPallet?.id === palletTope.id ? 'opacity-40' : atenuado(topeCoincide)}`}
         {...dropHandlers}
       >
         {showFIFOIndicator && <PalletFIFOIndicator estado={estado} grande={alertasGrandes} />}
-        {loteResaltado && palletTope.lote === loteResaltado && <span aria-hidden="true" className="absolute bottom-1 right-1 z-10 rounded-full bg-cyan-200 p-1 text-cyan-950"><Check size={14} strokeWidth={3} /></span>}
+        {topeCoincide && <span aria-hidden="true" className="absolute bottom-1 right-1 z-10 rounded-full bg-cyan-200 p-1 text-cyan-950"><Check size={14} strokeWidth={3} /></span>}
         <div className="relative z-[1] w-full h-full min-w-0 min-h-0 flex flex-col items-center justify-center gap-0.5">
           <img draggable={false} src={palletTope.envase === 'Lata' ? '/lata.svg' : '/barril.svg'} alt={palletTope.envase === 'Lata' ? 'Lata de cerveza' : 'Barril de cerveza'}
             className={`object-contain shrink-0 min-h-0 max-w-[96px] max-h-[112px] ${alertasGrandes ? (palletTope.envase === 'Lata' ? 'w-[55%] h-[55%]' : 'w-[65%] h-[65%]') : (palletTope.envase === 'Lata' ? 'w-[45%] h-[45%]' : 'w-[55%] h-[55%]')}`} />
-          <span className={`text-[10px] ${loteResaltado && palletTope.lote === loteResaltado ? 'text-white' : 'text-gray-400'} font-semibold leading-none truncate max-w-full px-0.5`}>{palletTope.lote}</span>
+          <span className={`text-[10px] ${topeCoincide ? 'text-white' : 'text-gray-400'} font-semibold leading-none truncate max-w-full px-0.5`}>{palletTope.lote}</span>
         </div>
       </button>
     );

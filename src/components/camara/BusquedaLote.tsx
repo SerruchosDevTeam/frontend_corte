@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { Pallet } from '@/lib/types';
+import { useColoresCerveza } from '@/hooks/useColoresCerveza';
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 interface BusquedaLoteProps {
@@ -21,7 +22,9 @@ export function BusquedaLote({ pallets, lote, onBuscar, isLoading, error, onRetr
   const [mostrarSugerencias, setMostrarSugerencias] = useState(false);
   const lotes = useMemo(() => Array.from(new Set(pallets.map(p => p.lote))).sort(), [pallets]);
   const sugerencias = lotes.filter(codigo => codigo.includes(entrada.trim()));
+  const { badge } = useColoresCerveza();
   const total = pallets.filter(p => p.lote === lote).length;
+  const estilosLote = Array.from(new Set(pallets.filter(p => p.lote === lote).map(p => p.estilo)));
   const disabled = isLoading || !!error;
 
   const buscar = (valor: string) => {
@@ -61,7 +64,12 @@ export function BusquedaLote({ pallets, lote, onBuscar, isLoading, error, onRetr
       </form>
       <p id="resultado-busqueda-lote" role="status" className="mt-3 text-sm text-gray-300">
         {disabled ? (isLoading ? 'Cargando cámara…' : 'La búsqueda no está disponible hasta cargar los datos.')
-          : lote ? `Lote ${lote}: ${total} pallet${total !== 1 ? 's' : ''} encontrado${total !== 1 ? 's' : ''}.`
+          : lote ? <>
+            {`Lote ${lote}: ${total} pallet${total !== 1 ? 's' : ''} encontrado${total !== 1 ? 's' : ''}`}
+            {estilosLote.map(estilo => (
+              <span key={estilo} style={badge(estilo)} className="ml-2 inline-block rounded border px-1.5 py-0.5 text-xs font-semibold">{estilo}</span>
+            ))}
+          </>
           : 'Busca un lote para resaltar sus pallets sin ocultar los demás.'}
       </p>
       {error && <div role="alert" className="mt-2 text-sm text-red-400">
