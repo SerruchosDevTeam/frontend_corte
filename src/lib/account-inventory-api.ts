@@ -9,6 +9,29 @@ export interface InventoryRow {
   id: number; lote: string; cerveza: string; envase: string; envaseActivo: boolean;
   cantidad: number; estado: string; bodega: string; posicion: string; fechaIngreso: string; vencimiento: string;
 }
+export type InventoryWarehouseType = 'CAMARA_FRIO_1' | 'PATIO' | 'CAMARA_FRIO_2';
+export interface InventoryWarehouse { idBodega: number; nombre: string; tipo: InventoryWarehouseType }
+export interface CompleteInventoryRow extends InventoryRow {
+  idBodega: number;
+  tipoBodega: InventoryWarehouseType;
+  fechaEnvasado: string;
+}
+export interface CompleteInventory { warehouses: InventoryWarehouse[]; rows: CompleteInventoryRow[] }
+export const INVENTORY_KEY = '/warehouses/inventory';
+
+export async function completeInventory(): Promise<CompleteInventory> {
+  try {
+    const data = await request<CompleteInventory>(INVENTORY_KEY);
+    if (!Array.isArray(data?.rows) || !Array.isArray(data?.warehouses)) {
+      throw new Error('El servidor devolvió un inventario incompleto. Intenta actualizar nuevamente.');
+    }
+    return data;
+  } catch (error) {
+    if (error instanceof TypeError) throw new Error('No se pudo conectar con el servidor. Revisa tu conexión e intenta actualizar.');
+    if (error instanceof SyntaxError) throw new Error('El servidor devolvió una respuesta inválida. Intenta actualizar nuevamente.');
+    throw error;
+  }
+}
 export const profileApi = {
   get: () => request<Profile>('/profile'),
   update: (data: ProfileUpdate) => request<Profile>('/profile', { method: 'PUT', body: JSON.stringify(data) }),
