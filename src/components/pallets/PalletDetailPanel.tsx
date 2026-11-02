@@ -5,6 +5,8 @@ import { VolverPatioButton } from './VolverPatioButton';
 import { EstadoVencimiento } from './EstadoVencimiento';
 import { X, FileText, Calendar, Package, Truck } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import useSWR from 'swr';
+import { requestData } from '@/lib/api';
 import { Pallet } from '@/lib/types';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
 
@@ -20,6 +22,7 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: Pal
   const [editandoNota, setEditandoNota] = useState(false);
   const [guardandoNota, setGuardandoNota] = useState(false);
   const [errorNota, setErrorNota] = useState('');
+  const { data: notas = [], error: errorHistorial, isLoading: cargandoNotas } = useSWR<string[]>(pallet ? `/pallets/${pallet.id}/notas` : null, requestData);
   useEffect(() => { setNota(''); setEditandoNota(false); setErrorNota(''); }, [pallet?.id]);
   const guardarNota = async () => {
     if (!pallet || !nota.trim() || guardandoNota) return;
@@ -100,11 +103,7 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: Pal
                   <div><p className="text-gray-500 text-xs mb-0.5">Estado</p><span className={`inline-block px-2 py-0.5 rounded text-xs ${estadoColor}`}>{pallet.estado}</span></div>
                 </div>
                 <div className="mt-3 flex items-center gap-2 border-t border-[#2a2a2a] pt-3">
-                  <img
-                    src={pallet.envase === 'Lata' ? '/lata.png' : '/barril.png'}
-                    alt={pallet.envase}
-                    className="w-6 h-6 object-contain"
-                  />
+                  <img src={pallet.envase === 'Lata' ? '/lata.webp' : '/barril.webp'} alt={pallet.envase} width={24} height={24} loading="lazy" decoding="async" className="w-6 h-6 object-contain" />
                   <div>
                     <p className="text-gray-500 text-xs mb-0.5">Envase</p>
                     <p className="text-white text-sm">{pallet.envase}</p>
@@ -130,14 +129,16 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: Pal
 
 
             {/* Notas previas */}
-            {pallet.notasCalidad && pallet.notasCalidad.length > 0 && (
+            {cargandoNotas && <p className="text-gray-400 text-sm">Cargando notas…</p>}
+            {errorHistorial && <p role="alert" className="text-red-400 text-sm">No se pudo cargar el historial de notas.</p>}
+            {notas.length > 0 && (
               <div>
                 <div className="flex items-center gap-2 mb-2">
                   <FileText className="text-amber-400" size={15} />
                   <span className="text-gray-400 text-sm font-medium">Historial de Notas</span>
                 </div>
                 <div className="space-y-2">
-                  {pallet.notasCalidad.map((n, i) => (
+                  {notas.map((n, i) => (
                     <div key={i} className="bg-[#0f0f0f] border border-[#2a2a2a] rounded-lg p-3 text-sm text-gray-300">{n}</div>
                   ))}
                 </div>

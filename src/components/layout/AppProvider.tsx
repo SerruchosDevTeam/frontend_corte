@@ -2,13 +2,13 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { useSWRConfig } from 'swr';
-import { ActivityEntry, CreatePalletDTO, Pallet } from '@/lib/types';
-import { api } from '@/lib/api';
+import useSWR, { useSWRConfig } from 'swr';
+import { CreatePalletDTO, Pallet } from '@/lib/types';
+import { api, ApiError, fetcher } from '@/lib/api';
 import { INVENTORY_KEY } from '@/lib/account-inventory-api';
 import { notify } from '@/lib/notifications';
 import { usePallets, PALLETS_KEY } from '@/hooks/usePallets';
-import { useActividad, ACTIVIDAD_KEY } from '@/hooks/useActividad';
+import { ACTIVIDAD_KEY } from '@/hooks/useActividad';
 
 export type AppRole = 'JEFE_PLANTA' | 'PERSONAL_REPARTO' | 'OPERARIO' | 'ENCARGADO';
 
@@ -48,7 +48,6 @@ interface AppContextValue {
   login: (rut: string, role: AppRole, token?: string) => void;
   logout: () => void;
   pallets: Pallet[];
-  actividad: ActivityEntry[];
   selectedPallet: Pallet | null;
   selectPallet: (pallet: Pallet | null) => void;
   verEnCamara: (pallet: Pallet) => void;
@@ -76,12 +75,15 @@ export function useApp(): AppContextValue {
 export function AppProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { mutate: globalMutate } = useSWRConfig();
-  const { pallets, crear, actualizar, agregarNota, despachar } = usePallets();
   const [currentRole, setRole] = useState<AppRole>('JEFE_PLANTA');
   const [currentRut, setCurrentRut] = useState<string | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
   const [sessionNotice, setSessionNotice] = useState('');
+  const [selectedPalletId, setSelectedPalletId] = useState<string | null>(null);
+  const [showNuevoIngreso, setShowNuevoIngreso] = useState(false);
+  const [palletDespachoId, setPalletDespachoId] = useState<string | null>(null);
+  const { pallets, crear, actualizar, agregarNota, despachar } = usePallets(sessionReady && isLoggedIn);
 
   useEffect(() => {
     const sesion = leerSesionGuardada();
@@ -93,42 +95,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setSessionReady(true);
   }, []);
 
-  // /api/actividad exige token: no se consulta hasta que haya sesión (evita 401 en /login).
-  const { actividad } = useActividad(isLoggedIn);
-
   const logout = useCallback((notice = '') => {
     setIsLoggedIn(false);
     setCurrentRut(null);
     localStorage.removeItem(TOKEN_KEY);
     setSessionNotice(notice);
+    setSelectedPalletId(null);
+    setShowNuevoIngreso(false);
+    setPalletDespachoId(null);
+    void globalMutate(() => true, undefined, { revalidate: false });
     router.push('/login');
-  }, [router]);
+  }, [router, globalMutate]);
 
-  // Revalida la cuenta mientras la sesión está abierta para expulsar de inmediato
-  // a quien haya sido desactivado desde la pantalla Usuarios.
+  // SWR comparte la consulta y suspende el sondeo cuando la pestaña está oculta.
+  const { error: sessionError } = useSWR(isLoggedIn ? '/auth/me' : null, fetcher, {
+    refreshInterval: 5000,
+    shouldRetryOnError: (error: ApiError) => error.status !== 401 && error.status !== 403,
+  });
   useEffect(() => {
-    if (!isLoggedIn) return;
-    let comprobando = false;
-    const comprobarSesion = async () => {
-      if (comprobando) return;
-      comprobando = true;
-      try {
-        await api.auth.me();
-      } catch (error) {
-        const message = error instanceof Error ? error.message : '';
-        if (/cuenta está inactiva|cuenta no está activa/i.test(message)) {
-          logout(message);
-        } else if (/token inválido|expirado/i.test(message)) {
-          logout('Tu sesión expiró. Inicia sesión nuevamente.');
-        }
-      } finally {
-        comprobando = false;
-      }
-    };
-    void comprobarSesion();
-    const interval = window.setInterval(comprobarSesion, 5000);
-    return () => window.clearInterval(interval);
-  }, [isLoggedIn, logout]);
+    if (sessionError instanceof ApiError && (sessionError.status === 401 || sessionError.status === 403)) logout(sessionError.message);
+  }, [sessionError, logout]);
 
   const login = (rut: string, role: AppRole, token?: string) => {
     setSessionNotice('');
@@ -138,10 +124,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (token) localStorage.setItem(TOKEN_KEY, token);
     router.push('/dashboard');
   };
-
-  const [selectedPalletId, setSelectedPalletId] = useState<string | null>(null);
-  const [showNuevoIngreso, setShowNuevoIngreso] = useState(false);
-  const [palletDespachoId, setPalletDespachoId] = useState<string | null>(null);
 
   // Derivar de la lista para que el panel refleje los datos frescos tras mutaciones.
   const selectedPallet = pallets.find(p => p.id === selectedPalletId) ?? null;
@@ -185,8 +167,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       const movido = oldPallet && (oldPallet.posicion.row !== palletActualizado.posicion.row || oldPallet.posicion.col !== palletActualizado.posicion.col || oldPallet.posicion.nivel !== palletActualizado.posicion.nivel);
       if (nota.trim() && !movido) await agregarNota(palletActualizado.id, nota);
-      else await actualizar(palletActualizado.id, { posicion: palletActualizado.posicion, nota });
-      revalidate();
+      else {
+        await actualizar(palletActualizado.id, { posicion: palletActualizado.posicion, nota });
+        revalidate();
+        if (nota.trim()) void globalMutate(`/pallets/${palletActualizado.id}/notas`);
+      }
       if (nota.trim()) {
         notify.nota(palletActualizado.lote);
       }
@@ -240,7 +225,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         login,
         logout: () => logout(),
         pallets,
-        actividad,
         selectedPallet,
         selectPallet,
         verEnCamara,

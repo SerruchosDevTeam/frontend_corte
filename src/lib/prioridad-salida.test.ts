@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { compararPrioridadSalida } from './prioridad-salida';
+import { compararPrioridadSalida, precedeSalida } from './prioridad-salida';
 import { AlertasList } from '../components/alertas/AlertasList';
+import { DespacharVarios } from '../components/pallets/DespacharVarios';
 import type { Pallet } from './types';
 
 Object.assign(globalThis, { React });
@@ -28,4 +29,18 @@ test('US21-CP-02: lista del panel conserva el orden y excluye fechas inválidas 
   assert.ok(html.indexOf('QA-A') < html.indexOf('QA-B'));
   assert.ok(html.indexOf('QA-B') < html.indexOf('QA-C'));
   assert.doesNotMatch(html, /QA-INVALIDO|QA-FUERA/);
+});
+
+test('despacho: la advertencia sigue el vencimiento y el ingreso, aunque el envasado tenga otro orden', () => {
+  const prioritario = { ...a, fechaEnvasado: '2026-01-05' };
+  assert.equal(precedeSalida(prioritario, c), true);
+  assert.equal(precedeSalida(prioritario, b), true);
+  assert.equal(precedeSalida(c, prioritario), false);
+  assert.equal(precedeSalida({ ...prioritario, estado: 'En Camión' }, c), false);
+  assert.equal(precedeSalida({ ...prioritario, estilo: 'IPA' }, c), false);
+  const render = (selected: Pallet[]) => renderToStaticMarkup(React.createElement(DespacharVarios, {
+    selected, pallets: [prioritario, c], onCancel() {}, onConfirm: async () => {},
+  }));
+  assert.match(render([c]), /mayor prioridad de salida sin seleccionar/);
+  assert.doesNotMatch(render([prioritario, c]), /mayor prioridad de salida sin seleccionar/);
 });

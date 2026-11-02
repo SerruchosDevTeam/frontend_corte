@@ -1,15 +1,16 @@
 import type { FIFOStatus } from './types';
 
 const DIA_MS = 86400000;
+const formatoDia = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit',
+});
 
 // Las fechas de lote y vencimiento son DATE, sin hora. El día actual corresponde a Chile.
 export function calcularVencimiento(fechaEnvasado: string, fechaVencimiento: string | undefined, ahora = new Date()) {
   if (!fechaVencimiento) return null;
   const envasado = Date.parse(fechaEnvasado.slice(0, 10));
   const vencimiento = Date.parse(fechaVencimiento.slice(0, 10));
-  const hoy = Date.parse(new Intl.DateTimeFormat('sv-SE', {
-    timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).format(ahora));
+  const hoy = Date.parse(formatoDia.format(ahora));
   const vidaUtilDias = (vencimiento - envasado) / DIA_MS;
   if (!Number.isFinite(vidaUtilDias) || vidaUtilDias <= 0) return null;
 

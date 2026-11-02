@@ -1,4 +1,5 @@
 'use client';
+import { useMemo } from 'react';
 
 import { useColoresCerveza } from '@/hooks/useColoresCerveza';
 
@@ -6,7 +7,7 @@ import { AlertTriangle, Clock } from 'lucide-react';
 import { FIFOStatus, Pallet } from '@/lib/types';
 import { calcularEstadoFIFO } from '@/lib/fifo';
 import { PalletFIFOIndicator } from './PalletFIFOIndicator';
-import { ROW_LABELS, CAMARA_CAPACIDAD, LATAS_COL_MIN, LATAS_COL_MAX, LATAS_ROW_MAX, BARRILES_COL_MIN, BARRILES_COL_MAX, EXTRA_COL, EXTRA_ROW_MAX, EXTRA_INFERIOR_ROW, EXTRA_INFERIOR_COL_MAX, POSICIONES_BLOQUEADAS, POSICION_LABELS, EXTRA_ZONE_LABEL, maxNivelesPara } from '@/lib/constants';
+import { ROW_LABELS, CAMARA_CAPACIDAD, LATAS_COL_MIN, LATAS_COL_MAX, LATAS_ROW_MAX, EXTRA_COL, EXTRA_ROW_MAX, EXTRA_INFERIOR_ROW, EXTRA_INFERIOR_COL_MAX, POSICIONES_BLOQUEADAS, POSICION_LABELS, EXTRA_ZONE_LABEL, maxNivelesPara } from '@/lib/constants';
 import { puedeApilar, esPosicionValida } from '@/lib/apilado';
 import { posicionVisibleCamara } from '@/lib/posiciones-camara';
 
@@ -57,7 +58,6 @@ interface CamaraGridProps {
   showZoneNames?: boolean;
   showEntrance?: boolean;
   suggestedPosition?: { row: number; col: number } | null;
-  temperatura?: number;
   modoReorganizar?: boolean;
   onEmptyCellClick?: (row: number, col: number) => void;
   alertasGrandes?: boolean;
@@ -78,7 +78,6 @@ export function CamaraGrid({
   showZoneNames = false,
   showEntrance = false,
   suggestedPosition,
-  temperatura = 2.1,
   modoReorganizar = false,
   onEmptyCellClick,
   alertasGrandes = false,
@@ -90,20 +89,24 @@ export function CamaraGrid({
   onCellDrop,
 }: CamaraGridProps) {
   const { color, rgb, estilos } = useColoresCerveza();
-  const getStackAt = (row: number, col: number) =>
-    pallets
-      .filter(p => p.estado === 'En Cámara' && p.posicion.row === row && p.posicion.col === col)
-      .sort((a, b) => (a.posicion.nivel ?? 1) - (b.posicion.nivel ?? 1));
+  const enCamara = useMemo(() => pallets.filter(p => p.estado === 'En Cámara'), [pallets]);
+  const stacks = useMemo(() => {
+    const cells = new Map<string, Pallet[]>();
+    for (const p of enCamara) { const key = `${p.posicion.row}:${p.posicion.col}`; const stack = cells.get(key) ?? []; stack.push(p); cells.set(key, stack); }
+    for (const stack of cells.values()) stack.sort((a, b) => (a.posicion.nivel ?? 1) - (b.posicion.nivel ?? 1));
+    return cells;
+  }, [enCamara]);
+  const estados = new Map(enCamara.map(p => [p.id, calcularEstadoFIFO(p)]));
+  const getStackAt = (row: number, col: number) => stacks.get(`${row}:${col}`) ?? [];
 
   const peorEstado = (stack: Pallet[]): FIFOStatus =>
     stack.reduce<FIFOStatus>((peor, p) => {
-      const s = calcularEstadoFIFO(p);
+      const s = estados.get(p.id);
       if (peor === 'critico' || s === 'critico') return 'critico';
       if (peor === 'preventivo' || s === 'preventivo') return 'preventivo';
       return 'activo';
     }, 'activo');
 
-  const enCamara = pallets.filter(p => p.estado === 'En Cámara');
   const celdasOcupadas = new Set(enCamara.map(p => `${p.posicion.row}-${p.posicion.col}`)).size;
   const hayApilados = enCamara.length > celdasOcupadas;
   const zonaLayout = showZoneNames
@@ -233,7 +236,7 @@ export function CamaraGrid({
                 </div>
               );
             }
-            const estadoNivel = calcularEstadoFIFO(p);
+            const estadoNivel = estados.get(p.id) ?? null;
             const nivelSeleccionado = selectedPallet?.id === p.id;
             const estaArrastrandose = draggingPallet?.id === p.id;
             return (

@@ -6,14 +6,14 @@ import { describirPosicionCamara } from '@/lib/posiciones-camara';
 
 interface AlertaFIFODialogProps {
   pallet: Pallet;
-  /** Lotes del mismo estilo, más antiguos, aún en cámara. */
+  /** Lotes del mismo estilo con mayor prioridad de salida, aún en cámara. */
   lotesMasAntiguos: Pallet[];
   onCancel: () => void;
   onConfirm: () => void;
 }
 
 // US-R11 — Se muestra cuando un despacho rompe el orden FIFO:
-// hay lotes más antiguos del mismo estilo esperando en cámara.
+// hay lotes con mayor prioridad de salida del mismo estilo esperando en cámara.
 export function AlertaFIFODialog({ pallet, lotesMasAntiguos, onCancel, onConfirm }: AlertaFIFODialogProps) {
   const masAntiguo = lotesMasAntiguos[0];
 
@@ -27,13 +27,13 @@ export function AlertaFIFODialog({ pallet, lotesMasAntiguos, onCancel, onConfirm
             </div>
             <div>
               <h3 className="text-white font-semibold">Despacho fuera de orden FIFO</h3>
-              <p className="text-gray-400 text-xs">El lote {pallet.lote} no es el más antiguo de su estilo</p>
+              <p className="text-gray-400 text-xs">El lote {pallet.lote} no es el primero en el orden de salida de su estilo</p>
             </div>
           </div>
 
           <p className="text-gray-300 text-sm mb-3">
-            Hay <strong className="text-red-400">{lotesMasAntiguos.length} lote{lotesMasAntiguos.length !== 1 ? 's' : ''} {pallet.estilo}</strong> más
-            antiguo{lotesMasAntiguos.length !== 1 ? 's' : ''} en cámara que deberían salir primero:
+            Hay <strong className="text-red-400">{lotesMasAntiguos.length} lote{lotesMasAntiguos.length !== 1 ? 's' : ''} {pallet.estilo}</strong> con
+            mayor prioridad de salida en cámara:
           </p>
 
           <div className="bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl divide-y divide-[#1e1e1e] mb-5 max-h-40 overflow-y-auto">
@@ -41,7 +41,7 @@ export function AlertaFIFODialog({ pallet, lotesMasAntiguos, onCancel, onConfirm
               <div key={p.id} className="px-4 py-2.5 flex items-center justify-between text-sm">
                 <span className="text-white font-medium">{p.lote}</span>
                 <span className="text-gray-500 text-xs">
-                  {p.estado === 'En Cámara' ? describirPosicionCamara(p.posicion) : 'Fuera de Cámara'} · {new Date(p.fechaEnvasado).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' })}
+                  {p.estado === 'En Cámara' ? describirPosicionCamara(p.posicion) : 'Fuera de Cámara'} · Vence: {p.fechaVencimiento ? new Date(p.fechaVencimiento).toLocaleDateString('es-CL', { timeZone: 'UTC', day: '2-digit', month: '2-digit' }) : 'Sin fecha'}
                 </span>
               </div>
             ))}
