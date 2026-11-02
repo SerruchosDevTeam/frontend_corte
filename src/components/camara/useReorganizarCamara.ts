@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Pallet } from '@/lib/types';
-import { puedeApilar, aplicarMovimiento, esPosicionValida } from '@/lib/apilado';
+import { puedeApilar, aplicarMovimiento, esPosicionValida, movimientosNetos } from '@/lib/apilado';
 import { maxNivelesPara } from '@/lib/constants';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
 
@@ -11,49 +11,50 @@ export function useReorganizarCamara(
   pallets: Pallet[],
   selectPallet: (pallet: Pallet) => void,
   reorganizarPallets: ReorganizarPallets,
+  logout: () => void,
 ) {
   const router = useRouter();
   const [modoReorganizar, setModoReorganizar] = useState(false);
   const [movingPallet, setMovingPallet] = useState<Pallet | null>(null);
   const [previewDestino, setPreviewDestino] = useState<{ row: number; col: number; nivel: number } | null>(null);
-  const [moves, setMoves] = useState<Pallet[]>([]);
+  const [pasos, setPasos] = useState<Pallet[]>([]);
   const [base, setBase] = useState<Pallet[]>([]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
   const pendingActionRef = useRef<(() => void) | null>(null);
 
   // La cámara muestra los movimientos antes de enviarlos al servidor.
   const projected = useMemo(() => {
     let next = modoReorganizar ? base.filter(p => p.estado === 'En Cámara') : pallets;
-    for (const move of moves) next = aplicarMovimiento(next, move.id, move.posicion);
+    for (const paso of pasos) next = aplicarMovimiento(next, paso.id, paso.posicion);
     return next;
-  }, [pallets, moves, modoReorganizar, base]);
+  }, [pallets, pasos, modoReorganizar, base]);
 
-  const movementSummary = useMemo(() => {
-    let current = base.filter(p => p.estado === 'En Cámara');
-    return moves.map(move => {
-      const before = current.find(pallet => pallet.id === move.id);
-      current = aplicarMovimiento(current, move.id, move.posicion);
-      return {
-        id: move.id,
-        lote: move.lote,
-        origen: before ? describirPosicionCamara(before.posicion) : 'Ubicación anterior',
-        destino: describirPosicionCamara(move.posicion),
-      };
-    });
-  }, [base, moves]);
+  // Los pasos solo proyectan la vista; lo pendiente es la diferencia con la cámara inicial.
+  const moves = useMemo(
+    () => movimientosNetos(base.filter(p => p.estado === 'En Cámara'), projected),
+    [base, projected],
+  );
+
+  const movementSummary = useMemo(() => moves.map(move => {
+    const before = base.find(pallet => pallet.id === move.id);
+    return {
+      id: move.id,
+      lote: move.lote,
+      origen: before ? describirPosicionCamara(before.posicion) : 'Ubicación anterior',
+      destino: describirPosicionCamara(move.posicion),
+    };
+  }), [base, moves]);
 
   const toggleReorganizar = () => {
     if (modoReorganizar) {
       if (moves.length > 0) {
-        pendingActionRef.current = () => {
-          setModoReorganizar(false);
-          setMovingPallet(null);
-          setPreviewDestino(null);
-        };
-        setConfirmOpen(true);
+        pendingActionRef.current = null;
+        setDiscardOpen(true);
       } else {
+        setPasos([]);
         setModoReorganizar(false);
         setMovingPallet(null);
         setPreviewDestino(null);
@@ -69,9 +70,14 @@ export function useReorganizarCamara(
 
   const abrirConfirmacion = () => {
     if (moves.length === 0) return;
-    pendingActionRef.current = null;
     setSaveError('');
     setConfirmOpen(true);
+  };
+
+  const abrirDescarte = () => {
+    if (moves.length === 0 || saving) return;
+    pendingActionRef.current = null;
+    setDiscardOpen(true);
   };
 
   const confirmarCambios = async () => {
@@ -81,10 +87,8 @@ export function useReorganizarCamara(
     try {
       await reorganizarPallets(moves, base.filter(p => p.estado === 'En Cámara'));
       setBase(projected);
-      setMoves([]);
+      setPasos([]);
       setConfirmOpen(false);
-      pendingActionRef.current?.();
-      pendingActionRef.current = null;
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'No se pudo guardar la reorganización.');
     } finally {
@@ -95,6 +99,10 @@ export function useReorganizarCamara(
   const cancelarConfirmacion = () => {
     if (saving) return;
     setConfirmOpen(false);
+  };
+
+  const cancelarDescarte = () => {
+    setDiscardOpen(false);
     pendingActionRef.current = null;
   };
 
@@ -102,12 +110,13 @@ export function useReorganizarCamara(
     if (saving) return;
     const pendingAction = pendingActionRef.current;
     pendingActionRef.current = null;
-    setMoves([]);
+    setPasos([]);
     setBase(pallets.filter(p => p.estado === 'En Cámara'));
+    setModoReorganizar(false);
     setMovingPallet(null);
     setPreviewDestino(null);
     setSaveError('');
-    setConfirmOpen(false);
+    setDiscardOpen(false);
     pendingAction?.();
   };
 
@@ -126,7 +135,7 @@ export function useReorganizarCamara(
     const nivel = movingPallet.envase === 'Lata'
       ? nivelMax
       : Math.max(1, Math.min(nivelSolicitado ?? nivelMax, nivelMax));
-    setMoves(prev => [...prev, { ...movingPallet, posicion: { row, col, nivel } }]);
+    setPasos(prev => [...prev, { ...movingPallet, posicion: { row, col, nivel } }]);
     setMovingPallet(null);
   };
 
@@ -135,22 +144,36 @@ export function useReorganizarCamara(
     else selectPallet(pallet);
   };
 
-  // Intercepta la navegación interna mientras haya movimientos sin guardar.
+  // Intercepta la navegación interna y el cierre de sesión mientras haya movimientos sin guardar.
   useEffect(() => {
     if (!modoReorganizar || moves.length === 0) return;
     const onClickCapture = (e: MouseEvent) => {
-      const anchor = (e.target as HTMLElement | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.('[data-cerrar-sesion]')) {
+        e.preventDefault();
+        e.stopPropagation();
+        pendingActionRef.current = logout;
+        setDiscardOpen(true);
+        return;
+      }
+      const anchor = target?.closest?.('a[href]') as HTMLAnchorElement | null;
       if (!anchor) return;
       const href = anchor.getAttribute('href');
       if (!href || /^(https?:|mailto:|tel:|#)/.test(href)) return;
       e.preventDefault();
       e.stopPropagation();
       pendingActionRef.current = () => router.push(href);
-      setConfirmOpen(true);
+      setDiscardOpen(true);
     };
+    // Recargar o cerrar la pestaña queda fuera de la app: se usa el aviso del navegador.
+    const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault();
     document.addEventListener('click', onClickCapture, true);
-    return () => document.removeEventListener('click', onClickCapture, true);
-  }, [modoReorganizar, moves.length, router]);
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => {
+      document.removeEventListener('click', onClickCapture, true);
+      window.removeEventListener('beforeunload', onBeforeUnload);
+    };
+  }, [modoReorganizar, moves.length, router, logout]);
 
   const projectedEnCamara = useMemo(
     () => projected.filter(p => p.estado === 'En Cámara'),
@@ -159,8 +182,9 @@ export function useReorganizarCamara(
 
   return {
     modoReorganizar, movingPallet, previewDestino, moves, saving, saveError,
-    confirmOpen, movementSummary, projectedEnCamara, toggleReorganizar,
-    abrirConfirmacion, confirmarCambios, cancelarConfirmacion, descartarCambios,
+    confirmOpen, discardOpen, movementSummary, projectedEnCamara, toggleReorganizar,
+    abrirConfirmacion, confirmarCambios, cancelarConfirmacion,
+    abrirDescarte, cancelarDescarte, descartarCambios,
     applyDrop, handlePalletClick, setMovingPallet,
     handleCellDragOver: (row: number, col: number, nivel: number) => setPreviewDestino({ row, col, nivel }),
     handleCellDragLeave: () => setPreviewDestino(null),

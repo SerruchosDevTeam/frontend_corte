@@ -5,12 +5,11 @@ interface ConfirmarReorganizacionProps {
   saveError: string;
   saving: boolean;
   onCancelar: () => void;
-  onDescartar: () => void;
   onAceptar: () => void;
 }
 
 export function ConfirmarReorganizacion({
-  movementSummary, saveError, saving, onCancelar, onDescartar, onAceptar,
+  movementSummary, saveError, saving, onCancelar, onAceptar,
 }: ConfirmarReorganizacionProps) {
   return (
     <div
@@ -37,7 +36,6 @@ export function ConfirmarReorganizacion({
         {saveError && <p role="alert" className="text-red-400 text-sm mb-4">{saveError}</p>}
         <div className="flex flex-col sm:flex-row gap-3">
           <button disabled={saving} onClick={onCancelar} className="flex-1 py-3 border border-[#2a2a2a] text-gray-400 rounded-xl hover:bg-[#252525] hover:text-white transition-colors font-medium">Cancelar</button>
-          <button type="button" disabled={saving} onClick={onDescartar} className="flex-1 py-3 bg-red-600 hover:bg-red-700 text-white rounded-xl font-semibold transition-colors disabled:opacity-50">Descartar cambios</button>
           <button disabled={saving} onClick={onAceptar} className="flex-[2] py-3 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold transition-colors">{saving ? 'Guardando…' : 'Aceptar'}</button>
         </div>
       </div>

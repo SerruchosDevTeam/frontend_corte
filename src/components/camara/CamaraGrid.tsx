@@ -107,10 +107,10 @@ export function CamaraGrid({
   const celdasOcupadas = new Set(enCamara.map(p => `${p.posicion.row}-${p.posicion.col}`)).size;
   const hayApilados = enCamara.length > celdasOcupadas;
   const zonaLayout = showZoneNames
-    ? '@[900px]:grid-cols-[minmax(0,3fr)_minmax(0,1fr)_minmax(0,2fr)] @[900px]:gap-4 @[900px]:[--camara-zone-row:minmax(0,1fr)]'
+    ? '@[540px]:grid-cols-[minmax(0,3fr)_minmax(0,1fr)_minmax(0,2fr)] @[540px]:gap-2 @[900px]:gap-4 @[540px]:[--camara-zone-row:minmax(0,1fr)]'
     : '@[640px]:grid-cols-[minmax(0,3fr)_minmax(0,1fr)_minmax(0,2fr)] @[640px]:gap-4 @[640px]:[--camara-zone-row:minmax(0,1fr)]';
   // El contenido de las torres no debe aumentar la altura común de las zonas.
-  const zonaHeight = showZoneNames ? '@[900px]:[contain:size]' : '@[640px]:[contain:size]';
+  const zonaHeight = showZoneNames ? '@[540px]:[contain:size]' : '@[640px]:[contain:size]';
 
   const renderCell = (realRow: number, realCol: number) => {
     const stack = getStackAt(realRow, realCol);

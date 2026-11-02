@@ -1,21 +1,23 @@
 'use client';
 
 import { usePalletPermissions } from '@/hooks/usePalletPermissions';
-import { Plus, Move, X } from 'lucide-react';
+import { Plus, Move, Undo2, X } from 'lucide-react';
 import { CamaraGrid } from './CamaraGrid';
+import { ConfirmarDescarte } from './ConfirmarDescarte';
 import { ConfirmarReorganizacion } from './ConfirmarReorganizacion';
 import { useReorganizarCamara } from './useReorganizarCamara';
 import { useApp } from '@/components/layout/AppProvider';
 
 export function CamaraView() {
-  const { pallets, selectedPallet, selectPallet, openNuevoIngreso, reorganizarPallets } = useApp();
+  const { pallets, selectedPallet, selectPallet, openNuevoIngreso, reorganizarPallets, logout } = useApp();
   const permissions = usePalletPermissions();
   const {
     modoReorganizar, movingPallet, previewDestino, moves, saving, saveError,
-    confirmOpen, movementSummary, projectedEnCamara, toggleReorganizar,
-    abrirConfirmacion, confirmarCambios, cancelarConfirmacion, descartarCambios,
+    confirmOpen, discardOpen, movementSummary, projectedEnCamara, toggleReorganizar,
+    abrirConfirmacion, confirmarCambios, cancelarConfirmacion,
+    abrirDescarte, cancelarDescarte, descartarCambios,
     applyDrop, handlePalletClick, setMovingPallet, handleCellDragOver, handleCellDragLeave,
-  } = useReorganizarCamara(pallets, selectPallet, reorganizarPallets);
+  } = useReorganizarCamara(pallets, selectPallet, reorganizarPallets, logout);
 
   return (
     <div className="p-4 sm:p-8">
@@ -46,6 +48,17 @@ export function CamaraView() {
               {modoReorganizar ? <X size={16} /> : <Move size={16} />}
               {modoReorganizar ? 'Salir de Reorganizar' : 'Reorganizar'}
               </button>
+              {modoReorganizar && (
+                <button
+                  type="button"
+                  onClick={abrirDescarte}
+                  disabled={moves.length === 0 || saving}
+                  className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2 border border-red-500/50 text-red-400 hover:bg-red-500/10 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <Undo2 size={16} />
+                  Descartar cambios
+                </button>
+              )}
               {modoReorganizar && (
                 <button
                   type="button"
@@ -99,8 +112,15 @@ export function CamaraView() {
           saveError={saveError}
           saving={saving}
           onCancelar={cancelarConfirmacion}
-          onDescartar={descartarCambios}
           onAceptar={confirmarCambios}
+        />
+      )}
+
+      {discardOpen && (
+        <ConfirmarDescarte
+          totalCambios={moves.length}
+          onCancelar={cancelarDescarte}
+          onDescartar={descartarCambios}
         />
       )}
     </div>

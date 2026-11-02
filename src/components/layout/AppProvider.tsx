@@ -6,7 +6,6 @@ import { useSWRConfig } from 'swr';
 import { ActivityEntry, CreatePalletDTO, Pallet } from '@/lib/types';
 import { api } from '@/lib/api';
 import { INVENTORY_KEY } from '@/lib/account-inventory-api';
-import { aplicarMovimiento } from '@/lib/apilado';
 import { notify } from '@/lib/notifications';
 import { usePallets, PALLETS_KEY } from '@/hooks/usePallets';
 import { useActividad, ACTIVIDAD_KEY } from '@/hooks/useActividad';
@@ -156,6 +155,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void globalMutate(key => Array.isArray(key) && key[0] === 'inventario-ubicacion');
   };
 
+  // Un detalle abierto no debe sobrevivir al cierre de sesión ni pasar a otra cuenta.
+  useEffect(() => {
+    if (!isLoggedIn) setSelectedPalletId(null);
+  }, [isLoggedIn]);
+
   const selectPallet = (pallet: Pallet | null) => {
     setSelectedPalletId(pallet?.id ?? null);
   };
@@ -217,7 +221,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const reorganizarPallets = async (moves: Pallet[], esperado: Pallet[]) => {
     await api.pallets.reorganizar(moves, esperado);
-    const updated = moves.reduce((items, move) => aplicarMovimiento(items, move.id, move.posicion), esperado);
+    const updated = esperado.map(pallet => moves.find(move => move.id === pallet.id) ?? pallet);
     await globalMutate(PALLETS_KEY, updated, { revalidate: false });
     revalidate();
     notify.movimiento('Reorganización de cámara');
