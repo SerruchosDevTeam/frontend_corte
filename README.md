@@ -624,7 +624,7 @@ Las decisiones de UX están respaldadas por una [evaluación heurística de Niel
 La edición actual requiere el backend Express de HU-12 con el esquema original de
 `lote` y `pallet` (ver README del backend). Se abre desde **Editar pallet** en el detalle
 o desde los lápices de **Patio** y **Bodega 2**. Los permisos actuales se consultan
-al backend: Jefe de planta y Calidad pueden editar y reorganizar.
+al backend: editar y reorganizar dependen de los permisos que cada cargo tenga en Configuración.
 
 - `EditarPalletButton.tsx`: puntos de entrada compartidos.
 - `EditarPalletModal.tsx`: carga, guardado y actualización de vistas.

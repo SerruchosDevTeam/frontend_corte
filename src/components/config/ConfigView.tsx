@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { notify } from '@/lib/notifications';
 import { Settings, ShieldCheck, Package, Beer, Bell, BellOff, PackageCheck, PackageX, CircleCheck, CircleX, Plus, Pencil, Loader2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { configApi, type Envase, type Cerveza, type AlertaConfig } from '@/lib/config-api';
+import { configApi, type Envase, type Cerveza, type AlertaConfig, type Cargo, type PermisoCargo } from '@/lib/config-api';
 
 const primary = 'inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium disabled:opacity-40';
 const secondary = 'inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-[#363636] text-gray-300 hover:bg-[#292929] text-sm disabled:opacity-40 disabled:cursor-not-allowed';
@@ -49,6 +49,30 @@ function Status({ active, label, onClick, disabled }: { active: boolean; label: 
 }
 function Edit({ label, onClick }: { label: string; onClick: () => void }) {
   return <button className={secondary} aria-label={`Editar ${label}`} onClick={onClick}><Pencil size={14} />Editar</button>;
+}
+
+function PermisosPallets() {
+  const { data, error, isLoading, mutate: recargar } = useSWR('config/permisos', configApi.permisos);
+  const [saving, setSaving] = useState(false);
+  const cambiar = async (cargo: Cargo, permiso: PermisoCargo, activo: boolean) => {
+    setSaving(true);
+    try {
+      await configApi.cambiarPermiso(cargo.idTipoUsuario, permiso.idPermiso, activo);
+      await recargar();
+      void mutate('/pallets/permisos');
+      notify.configuracion(`${permiso.nombre} ${activo ? 'activado' : 'desactivado'}`, cargo.nombre);
+    } catch (err) {
+      notify.error(err instanceof Error ? err.message : 'No se pudo cambiar el permiso.');
+    } finally { setSaving(false); }
+  };
+  return <Section title="Permisos de pallets" description="Define qué cargos pueden reorganizar la cámara y editar pallets. El cambio se aplica a los usuarios conectados en unos segundos." icon={<ShieldCheck size={18} />} action={null}>
+    <Table title="Permisos de pallets por cargo" headers={['Cargo', ...(data?.permisos ?? []).map(p => p.nombre)]}>
+      {data?.cargos.map(cargo => <tr key={cargo.idTipoUsuario}><th scope="row" className={`${cell} font-medium whitespace-nowrap`}>{cargo.nombre}</th>{data.permisos.map(permiso => {
+        const activo = cargo.permisos.includes(permiso.idPermiso);
+        return <td key={permiso.idPermiso} className={cell}><Status active={activo} label={`${permiso.nombre} para ${cargo.nombre}`} disabled={saving} onClick={() => void cambiar(cargo, permiso, !activo)} /></td>;
+      })}</tr>)}
+    </Table><State loading={isLoading} error={error} empty={!data?.cargos.length} retry={() => void recargar()} />
+  </Section>;
 }
 
 export function ConfigView() {
@@ -97,6 +121,7 @@ export function ConfigView() {
   };
   return <div className="p-4 sm:p-8 max-w-7xl space-y-6">
     <div><h2 className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>Configuración</h2><p className="text-gray-400 text-sm">Permisos, catálogos y tipos de alertas del sistema</p></div>
+    <PermisosPallets />
     <Section title="Permisos de usuarios" description="Accesos actuales a las secciones por cargo. Solo consulta por ahora." icon={<ShieldCheck size={18} />} action={<button disabled className={secondary} title="Los cargos son de solo consulta por ahora"><Plus size={16} />Nuevo cargo</button>}>
       <Table title="Permisos por cargo" headers={['Cargo', ...permisos, 'Editar']}>
         {cargos.map((cargo, index) => <tr key={cargo}><th scope="row" className={`${cell} font-medium whitespace-nowrap`}>{cargo}</th>{permisos.map((permiso, i) => <td key={permiso} className={cell}><input type="checkbox" checked={index === 0 || i < 2} disabled aria-label={`${cargo}: ${permiso}`} className="w-4 h-4 accent-amber-500" /></td>)}<td className={cell}><button disabled className={secondary} aria-label={`Editar permisos de ${cargo}`} title="Solo consulta por ahora"><Pencil size={14} />Editar</button></td></tr>)}
