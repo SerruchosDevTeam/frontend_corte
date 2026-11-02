@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useSWRConfig } from 'swr';
 import { ActivityEntry, CreatePalletDTO, Pallet } from '@/lib/types';
 import { api } from '@/lib/api';
+import { INVENTORY_KEY } from '@/lib/account-inventory-api';
 import { aplicarMovimiento } from '@/lib/apilado';
 import { notify } from '@/lib/notifications';
 import { usePallets, PALLETS_KEY } from '@/hooks/usePallets';
@@ -148,6 +149,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const palletDespacho = pallets.find(p => p.id === palletDespachoId) ?? null;
 
   const revalidate = () => {
+    void globalMutate(INVENTORY_KEY).catch(() => undefined);
     void globalMutate(PALLETS_KEY);
     void globalMutate(ACTIVIDAD_KEY);
     void globalMutate('/pallets/lista');
