@@ -1,4 +1,4 @@
-import { API_BASE } from './api';
+import { API_BASE, conectar } from './api';
 
 export interface PalletEditData {
   id: number; lote: string; revision: string; idCerveza: number; idEnvase: number;
@@ -17,7 +17,7 @@ export type EditInput = Pick<PalletEditData, 'revision' | 'idCerveza' | 'idEnvas
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const token = localStorage.getItem('corte_token');
   if (!token) throw new Error('Inicia sesión para editar pallets.');
-  const response = await fetch(`${API_BASE}/pallets${path}`, {
+  const response = await conectar(`${API_BASE}/pallets${path}`, {
     ...init, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
   });
   const result = await response.json();
