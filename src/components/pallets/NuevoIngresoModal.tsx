@@ -4,7 +4,7 @@ import useSWR from 'swr';
 import { configApi, type Cerveza } from '@/lib/config-api';
 import { normalizarCerveza } from '@/lib/colores-cerveza';
 import { useState, useRef, useCallback } from 'react';
-import { X, CheckCircle, Minus, Plus, ArrowRight, Package, MapPin, Camera, ImagePlus, Trash2 } from 'lucide-react';
+import { X, CheckCircle, Minus, Plus, Package, MapPin, Camera, ImagePlus, Trash2 } from 'lucide-react';
 import { Pallet, TipoEnvase } from '@/lib/types';
 import { useColoresCerveza } from '@/hooks/useColoresCerveza';
 import { GRID_COLS, GRID_ROWS, MAX_NIVELES, maxNivelesPara } from '@/lib/constants';
@@ -259,11 +259,9 @@ const handleConfirm = async () => {
                       }`}
                     >
                       <img
-                        src={t === 'Barril' ? '/barril.png' : '/lata.png'}
-                        alt={t}
-                        className={`object-contain transition-all duration-200 ${
-                          t === 'Barril' ? 'w-12 h-12' : 'w-9 h-9'
-                        }`}
+                        src={t === 'Barril' ? '/barril.webp' : '/lata.webp'} alt={t}
+                        width={48} height={48} loading="lazy" decoding="async"
+                        className={`object-contain transition-all duration-200 ${t === 'Barril' ? 'w-12 h-12' : 'w-9 h-9'}`}
                       />
                       <span
                         className={`text-sm font-medium ${

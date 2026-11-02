@@ -14,3 +14,6 @@ export function compararPrioridadSalida(a: Pallet, b: Pallet): number {
   }
   return Number(a.id) - Number(b.id);
 }
+
+export const precedeSalida = (a: Pallet, b: Pallet) =>
+  a.id !== b.id && a.estado === 'En Cámara' && a.estilo === b.estilo && compararPrioridadSalida(a, b) < 0;

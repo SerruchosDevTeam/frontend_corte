@@ -5,6 +5,7 @@ import { X, Truck, MapPin } from 'lucide-react';
 import { Pallet } from '@/lib/types';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
 import { AlertaFIFODialog } from './AlertaFIFODialog';
+import { compararPrioridadSalida, precedeSalida } from '@/lib/prioridad-salida';
 
 interface RegistroDespachoFormProps {
   pallet: Pallet;
@@ -32,16 +33,10 @@ export function RegistroDespachoForm({ pallet, pallets, onClose, onConfirm }: Re
   };
   const [showFifoAlert, setShowFifoAlert] = useState(false);
 
-  // US-R11: violación FIFO = despachar este lote habiendo en cámara
-  // otro más antiguo del mismo estilo.
+  // US-R11: advertir si hay otro lote del mismo estilo con prioridad de salida.
   const lotesMasAntiguos = pallets
-    .filter(p =>
-      p.id !== pallet.id &&
-      p.estado === 'En Cámara' &&
-      p.estilo === pallet.estilo &&
-      new Date(p.fechaEnvasado).getTime() < new Date(pallet.fechaEnvasado).getTime()
-    )
-    .sort((a, b) => new Date(a.fechaEnvasado).getTime() - new Date(b.fechaEnvasado).getTime());
+    .filter(p => precedeSalida(p, pallet))
+    .sort(compararPrioridadSalida);
 
   const destinoValido = destino.trim().length > 0;
 
@@ -132,7 +127,7 @@ export function RegistroDespachoForm({ pallet, pallets, onClose, onConfirm }: Re
             {error && <p role="alert" className="text-red-400 text-sm">{error}</p>}
             {lotesMasAntiguos.length > 0 && (
               <p className="text-amber-300/90 text-xs bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2">
-                Este lote no es el más antiguo de su estilo — se pedirá confirmación FIFO.
+                Hay otro lote de su estilo con mayor prioridad de salida. Se pedirá confirmación FIFO.
               </p>
             )}
           </div>

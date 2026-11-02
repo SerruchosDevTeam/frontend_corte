@@ -1,13 +1,4 @@
-import { API_BASE } from './api';
-
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const token = localStorage.getItem('corte_token');
-  if (!token) throw new Error('Inicie sesión para consultar sus datos.');
-  const response = await fetch(`${API_BASE}${path}`, { ...init, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` } });
-  const result = await response.json();
-  if (!response.ok || !result.success) throw new Error(typeof result.error === 'string' ? result.error : 'No se pudo completar la operación.');
-  return result.data;
-}
+import { requestData as request } from './api';
 export interface Profile {
   idUsuario: number; rut: string | null; nombre: string; apellidoPaterno: string;
   apellidoMaterno: string | null; correo: string; telefono: string | null;

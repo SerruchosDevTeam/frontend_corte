@@ -1,4 +1,4 @@
-import { API_BASE } from './api';
+import { requestData } from './api';
 
 export interface Usuario {
   id: number;
@@ -15,19 +15,7 @@ export interface Usuario {
 
 export type CrearUsuario = Omit<Usuario, 'id' | 'estado' | 'apellido_paterno'>;
 
-async function request<T>(path = '', init?: RequestInit): Promise<T> {
-  const token = localStorage.getItem('corte_token');
-  if (!token) throw new Error('Inicie sesión nuevamente para administrar usuarios.');
-  const response = await fetch(`${API_BASE}/usuarios${path}`, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-  });
-  const result = await response.json();
-  if (!response.ok || !result.success) {
-    throw new Error(typeof result.error === 'string' ? result.error : 'No se pudo completar la operación.');
-  }
-  return result.data;
-}
+const request = <T,>(path = '', init?: RequestInit) => requestData<T>(`/usuarios${path}`, init);
 
 export const usuariosApi = {
   get: (id: number) => request<Usuario>(`/${id}`),

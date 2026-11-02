@@ -44,12 +44,6 @@ export interface ActivityEntry {
   cantidad?: number;
 }
 
-export interface ConfigFIFO {
-  temperatura: { min: number; max: number; alerta: number };
-  limitesPorEstilo: Record<string, number>; // horas máx fuera de cámara
-  alertas: { critico: number; preventivo: number }; // horas restantes
-}
-
 export type FIFOStatus = 'critico' | 'preventivo' | 'activo';
 
 export interface UpdatePalletDTO {
