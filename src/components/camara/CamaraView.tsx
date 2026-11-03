@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Plus, Move, X, ArrowRight } from 'lucide-react';
+import { Move, X, ArrowRight } from 'lucide-react';
 import { CamaraGrid } from './CamaraGrid';
 import { useApp } from '@/components/layout/AppProvider';
 import { Pallet } from '@/lib/types';
@@ -12,7 +12,7 @@ import { describirPosicionCamara } from '@/lib/posiciones-camara';
 
 export function CamaraView() {
   const router = useRouter();
-  const { pallets, selectedPallet, selectPallet, openNuevoIngreso, reorganizarPallets, currentRole } = useApp();
+  const { pallets, selectedPallet, selectPallet, reorganizarPallets, currentRole } = useApp();
 
   // US-R9 — modo Reorganizar: los movimientos se guardan solo al confirmar.
   const [modoReorganizar, setModoReorganizar] = useState(false);
@@ -195,13 +195,6 @@ export function CamaraView() {
               )}
               </>
           )}
-          <button
-            onClick={openNuevoIngreso}
-            className="flex-1 sm:flex-none px-4 py-2.5 text-white rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2 btn-golden"
-          >
-            <Plus size={16} />
-            Nuevo Ingreso
-          </button>
         </div>
       </div>
 

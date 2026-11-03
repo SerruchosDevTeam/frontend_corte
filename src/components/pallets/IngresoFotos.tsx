@@ -7,7 +7,7 @@ const FOTOS_MAX = 1;
 const FOTO_BYTES_MAX = 2_000_000;
 const TIPOS_ACEPTADOS = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 
-export function IngresoFotos({ fotos, onChange }: { fotos: File[]; onChange: (fotos: File[]) => void }) {
+export function IngresoFotos({ fotos, onChange, paso = 4 }: { fotos: File[]; onChange: (fotos: File[]) => void; paso?: number }) {
   const [dragging, setDragging] = useState(false);
   const [previews, setPreviews] = useState<string[]>([]);
   const [error, setError] = useState('');
@@ -30,7 +30,7 @@ export function IngresoFotos({ fotos, onChange }: { fotos: File[]; onChange: (fo
   return (
     <div>
       <div className="flex items-center gap-2 mb-3">
-        <span className="w-6 h-6 rounded-full bg-amber-600 text-white text-xs flex items-center justify-center font-bold">4</span>
+        <span className="w-6 h-6 rounded-full bg-amber-600 text-white text-xs flex items-center justify-center font-bold">{paso}</span>
         <span className="text-white font-medium text-sm">Foto del pallet</span>
         <span className="text-gray-600 text-xs">(opcional)</span>
         {fotos.length > 0 && <span className="ml-auto text-gray-400 text-xs">{fotos.length}/{FOTOS_MAX}</span>}

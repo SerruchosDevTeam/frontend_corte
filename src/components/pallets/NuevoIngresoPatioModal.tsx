@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import useSWR from 'swr';
 import { toast } from 'sonner';
-import { CheckCircle, Package, X } from 'lucide-react';
+import { Boxes, CheckCircle, Package, X } from 'lucide-react';
 import { configApi, type Cerveza } from '@/lib/config-api';
 import { createPatioIngreso, type InventoryRow } from '@/lib/account-inventory-api';
 import { normalizarCerveza } from '@/lib/colores-cerveza';
@@ -31,6 +31,7 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
   const { color, rgb } = useColoresCerveza();
   const catalogo = useSWR('config/cervezas-activas', configApi.cervezasActivas, { refreshInterval: 30000 });
   const cervezasActivas = (catalogo.data ?? []).filter(cerveza => cerveza.activo);
+  const [tipoIngreso, setTipoIngreso] = useState<'uno' | 'varios' | null>(null);
   const [estilo, setEstilo] = useState<string | null>(null);
   const [envase, setEnvase] = useState<'Barril' | 'Lata' | null>(null);
   const [lote, setLote] = useState('');
@@ -41,6 +42,12 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const cervezaSeleccionada = cervezasActivas.find(cerveza => cerveza.nombreCerveza === estilo);
+  const pasoEstilo = tipoIngreso === 'varios' ? 3 : 2;
+
+  const seleccionarTipoIngreso = (tipo: 'uno' | 'varios') => {
+    setTipoIngreso(tipo);
+    setPallets(tipo === 'uno' ? 1 : Math.max(2, Number(pallets) || 2));
+  };
 
   const seleccionarEstilo = (cerveza: Cerveza) => {
     setEstilo(cerveza.nombreCerveza);
@@ -56,7 +63,7 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
     try {
       const result = await createPatioIngreso({
         codigoLote: lote.trim(), idCerveza: cervezaSeleccionada.idCerveza,
-        envase, cantidad: Number(cantidad), numeroPallets: Number(pallets),
+        envase, cantidad: Number(cantidad), numeroPallets: tipoIngreso === 'uno' ? 1 : Number(pallets),
         fechaEnvasado: new Date().toISOString(), notaCalidad: nota.trim(),
       });
       onSaved(result.rows);
@@ -69,9 +76,9 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
     }
   };
 
-  const valido = !!cervezaSeleccionada && !!envase && !!lote.trim() && lote.trim().length <= 50 && nota.trim().length <= 2000 &&
+  const valido = !!tipoIngreso && !!cervezaSeleccionada && !!envase && !!lote.trim() && lote.trim().length <= 50 && nota.trim().length <= 2000 &&
     cantidad !== '' && Number.isInteger(cantidad) && cantidad >= 1 && cantidad <= CANTIDAD_MAX &&
-    pallets !== '' && Number.isInteger(pallets) && pallets >= 1 && pallets <= PALLETS_MAX;
+    pallets !== '' && Number.isInteger(pallets) && pallets >= (tipoIngreso === 'varios' ? 2 : 1) && pallets <= PALLETS_MAX;
 
   return <div className="fixed inset-0 bg-black/75 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
     onClick={event => event.target === event.currentTarget && !submitting && onClose()}>
@@ -89,7 +96,24 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
 
       <div className="overflow-y-auto flex-1 px-5 py-5 space-y-5">
         <div>
-          <Paso numero={1}>¿Qué estilo vas a ingresar?</Paso>
+          <Paso numero={1}>¿Se ingresará un pallet o varios pallets de un lote?</Paso>
+          <div className="grid grid-cols-2 gap-3">
+            {(['uno', 'varios'] as const).map(tipo => <button key={tipo} type="button" aria-pressed={tipoIngreso === tipo}
+              onClick={() => seleccionarTipoIngreso(tipo)}
+              className={`border-2 rounded-xl py-4 flex flex-col items-center justify-center gap-2 transition-all duration-200 ease-out ${tipoIngreso === tipo ? 'border-white bg-amber-500/15 ring-1 ring-amber-400 scale-[1.05] -translate-y-1 shadow-lg shadow-black/30' : 'border-[#2a2a2a] bg-[#0f0f0f] hover:border-[#3a3a3a] hover:scale-[1.01]'}`}>
+              {tipo === 'uno' ? <Package size={28} className="text-gray-300" /> : <Boxes size={28} className="text-gray-300" />}
+              <span className={`text-sm font-medium ${tipoIngreso === tipo ? 'text-amber-300' : 'text-gray-300'}`}>{tipo === 'uno' ? 'Un pallet' : 'Varios pallets'}</span>
+            </button>)}
+          </div>
+        </div>
+        {tipoIngreso === 'varios' && <div>
+          <Paso numero={2}>Cantidad de pallets en el lote</Paso>
+          <IngresoNumeroControl id="patio-ingreso-pallets" label="Número de pallets" value={pallets} onChange={setPallets} min={2} max={PALLETS_MAX}
+            help={`Ingresa entre 2 y ${PALLETS_MAX} pallets.`} />
+        </div>}
+        {tipoIngreso && <>
+        <div>
+          <Paso numero={pasoEstilo}>¿Qué estilo vas a ingresar?</Paso>
           <div className="grid grid-cols-2 gap-3">
             {cervezasActivas.map((cerveza, index) => {
               const nombre = cerveza.nombreCerveza;
@@ -108,7 +132,7 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
         {!catalogo.isLoading && !catalogo.error && cervezasActivas.length === 0 && <p className="text-gray-400 text-sm">No hay cervezas activas. Activa una en Configuración para registrar el ingreso.</p>}
 
         {cervezaSeleccionada && <div>
-          <Paso numero={2}>¿Qué tipo de envase vas a ingresar?</Paso>
+          <Paso numero={pasoEstilo + 1}>¿Qué tipo de envase vas a ingresar?</Paso>
           <div className="grid grid-cols-2 gap-3">
             {(['Lata', 'Barril'] as const).map(tipo => <button key={tipo} type="button" onClick={() => setEnvase(tipo)}
               className={`border-2 rounded-xl py-4 flex flex-col items-center justify-center gap-2 transition-all duration-200 ease-out ${envase === tipo ? 'border-white bg-amber-500/15 ring-1 ring-amber-400 scale-[1.05] -translate-y-1 shadow-lg shadow-black/30' : 'border-[#2a2a2a] bg-[#0f0f0f] hover:border-[#3a3a3a] hover:scale-[1.01]'}`}>
@@ -121,7 +145,7 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
 
         {envase && <>
           <div>
-            <Paso numero={3}>Datos del lote</Paso>
+            <Paso numero={pasoEstilo + 2}>Datos del lote</Paso>
             <div className="space-y-3">
               <div><label htmlFor="patio-ingreso-lote" className="text-gray-400 text-xs mb-1.5 block">ID de Lote</label>
                 <input id="patio-ingreso-lote" maxLength={50} value={lote} onChange={event => setLote(event.target.value)}
@@ -132,17 +156,14 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
                 help={`La cantidad debe estar entre 1 y ${CANTIDAD_MAX} ${envase === 'Barril' ? 'barriles' : 'cajas'} por pallet.`} />
             </div>
           </div>
-          <IngresoFotos fotos={fotos} onChange={setFotos} />
-          <div><Paso numero={5}>Cantidad de pallets del lote</Paso>
-            <IngresoNumeroControl id="patio-ingreso-pallets" label="Número de pallets" value={pallets} onChange={setPallets} max={PALLETS_MAX}
-              help={`Ingresa entre 1 y ${PALLETS_MAX} pallets.`} />
-          </div>
-          <div><Paso numero={6}>Nota de calidad</Paso>
+          <IngresoFotos fotos={fotos} onChange={setFotos} paso={pasoEstilo + 3} />
+          <div><Paso numero={pasoEstilo + 4}>Nota de calidad</Paso>
             <label htmlFor="patio-ingreso-nota" className="text-gray-400 text-xs block mb-2">Observaciones <span className="text-gray-600">(opcional)</span></label>
             <textarea id="patio-ingreso-nota" maxLength={2000} value={nota} onChange={event => setNota(event.target.value)}
               placeholder="Temperatura al ingreso, observaciones del lote…"
               className="w-full h-20 bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl p-3 text-white placeholder-gray-600 resize-none focus:border-amber-500 focus:outline-none text-sm" />
           </div>
+        </>}
         </>}
       </div>
 
