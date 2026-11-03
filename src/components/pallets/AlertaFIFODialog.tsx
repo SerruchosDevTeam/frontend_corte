@@ -10,15 +10,30 @@ interface AlertaFIFODialogProps {
   lotesMasAntiguos: Pallet[];
   onCancel: () => void;
   onConfirm: () => void;
+  /** Textos opcionales: por defecto muestran el aviso de DESPACHO (US-R11). */
+  titulo?: string;
+  subtitulo?: string;
+  intro?: string;
+  confirmLabel?: string;
 }
 
-// US-R11 — Se muestra cuando un despacho rompe el orden FIFO:
+// Se muestra cuando una acción rompe el orden FIFO (despacho o movimiento):
 // hay lotes más antiguos del mismo estilo esperando en cámara.
-export function AlertaFIFODialog({ pallet, lotesMasAntiguos, onCancel, onConfirm }: AlertaFIFODialogProps) {
+export function AlertaFIFODialog({
+  pallet,
+  lotesMasAntiguos,
+  onCancel,
+  onConfirm,
+  titulo = 'Despacho fuera de orden FIFO',
+  subtitulo = `El lote ${pallet.lote} no es el más antiguo de su estilo`,
+  intro,
+  confirmLabel = 'Despachar de todos modos',
+}: AlertaFIFODialogProps) {
   const masAntiguo = lotesMasAntiguos[0];
+  const introTexto = intro ?? `Hay ${lotesMasAntiguos.length} lote${lotesMasAntiguos.length !== 1 ? 's' : ''} ${pallet.estilo} más antiguo${lotesMasAntiguos.length !== 1 ? 's' : ''} en cámara que deberían salir primero:`;
 
   return (
-    <div className="fixed inset-0 bg-black/80 z-[60] flex items-center justify-center p-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="fifo-alert-title" className="fixed inset-0 bg-black/80 z-[60] flex items-center justify-center p-4">
       <div className="bg-[#1a1a1a] border border-red-500/40 rounded-2xl w-full max-w-md shadow-2xl">
         <div className="p-5">
           <div className="flex items-center gap-3 mb-3">
@@ -26,15 +41,12 @@ export function AlertaFIFODialog({ pallet, lotesMasAntiguos, onCancel, onConfirm
               <AlertTriangle className="text-red-400" size={20} />
             </div>
             <div>
-              <h3 className="text-white font-semibold">Despacho fuera de orden FIFO</h3>
-              <p className="text-gray-400 text-xs">El lote {pallet.lote} no es el más antiguo de su estilo</p>
+              <h3 id="fifo-alert-title" className="text-white font-semibold">{titulo}</h3>
+              <p className="text-gray-400 text-xs">{subtitulo}</p>
             </div>
           </div>
 
-          <p className="text-gray-300 text-sm mb-3">
-            Hay <strong className="text-red-400">{lotesMasAntiguos.length} lote{lotesMasAntiguos.length !== 1 ? 's' : ''} {pallet.estilo}</strong> más
-            antiguo{lotesMasAntiguos.length !== 1 ? 's' : ''} en cámara que deberían salir primero:
-          </p>
+          <p className="text-gray-300 text-sm mb-3">{introTexto}</p>
 
           <div className="bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl divide-y divide-[#1e1e1e] mb-5 max-h-40 overflow-y-auto">
             {lotesMasAntiguos.map(p => (
@@ -49,22 +61,16 @@ export function AlertaFIFODialog({ pallet, lotesMasAntiguos, onCancel, onConfirm
 
           {masAntiguo && (
             <p className="text-gray-500 text-xs mb-4">
-              Sugerencia FIFO: despachar primero <span className="text-amber-400 font-medium">{masAntiguo.lote}</span>.
+              Sugerencia FIFO: priorizar primero <span className="text-amber-400 font-medium">{masAntiguo.lote}</span>.
             </p>
           )}
 
           <div className="flex gap-3">
-            <button
-              onClick={onCancel}
-              className="flex-1 py-3 border border-[#2a2a2a] text-gray-300 rounded-xl hover:bg-[#252525] transition-colors font-medium text-sm"
-            >
+            <button onClick={onCancel} className="flex-1 py-3 border border-[#2a2a2a] text-gray-300 rounded-xl hover:bg-[#252525] transition-colors font-medium text-sm">
               Cancelar
             </button>
-            <button
-              onClick={onConfirm}
-              className="flex-1 py-3 bg-red-600 hover:bg-red-700 text-white rounded-xl font-semibold transition-colors text-sm"
-            >
-              Despachar de todos modos
+            <button onClick={onConfirm} className="flex-1 py-3 bg-red-600 hover:bg-red-700 text-white rounded-xl font-semibold transition-colors text-sm">
+              {confirmLabel}
             </button>
           </div>
         </div>

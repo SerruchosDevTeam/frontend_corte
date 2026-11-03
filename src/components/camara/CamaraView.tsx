@@ -9,6 +9,8 @@ import { Pallet } from '@/lib/types';
 import { puedeApilar, aplicarMovimiento, esPosicionValida } from '@/lib/apilado';
 import { maxNivelesPara } from '@/lib/constants';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
+import { AlertaFIFODialog } from '@/components/pallets/AlertaFIFODialog';
+import { lotesBloqueadosPorMovimiento } from '@/lib/prioridad-salida';
 
 export function CamaraView() {
   const router = useRouter();
@@ -23,6 +25,8 @@ export function CamaraView() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
+  // HU-13: guarda el movimiento que rompe FIFO mientras se muestra el pop-up.
+  const [fifoWarning, setFifoWarning] = useState<{ move: Pallet; lotes: Pallet[] } | null>(null);
   // Acción a ejecutar tras responder el diálogo (salir del modo o navegar a otra página).
   const pendingActionRef = useRef<(() => void) | null>(null);
 
@@ -98,6 +102,14 @@ export function CamaraView() {
     pendingActionRef.current = null;
   };
 
+  // HU-13: respuesta del usuario al pop-up de advertencia FIFO al mover.
+  const confirmarMovimientoFifo = () => {
+    if (!fifoWarning) return;
+    setMoves(prev => [...prev, fifoWarning.move]);
+    setFifoWarning(null);
+  };
+  const cancelarMovimientoFifo = () => setFifoWarning(null);
+
   // Soltar / tocar una celda destino: apila (si aplica) respetando la regla de Lata y MAX_NIVELES.
   // nivelSolicitado viene del arrastre (altura del puntero); sin él (toca-toca) se apila en el tope.
   const applyDrop = (row: number, col: number, nivelSolicitado?: number) => {
@@ -114,7 +126,19 @@ export function CamaraView() {
     const nivel = movingPallet.envase === 'Lata'
       ? nivelMax // la Lata siempre en el tope
       : Math.max(1, Math.min(nivelSolicitado ?? nivelMax, nivelMax));
-    setMoves(prev => [...prev, { ...movingPallet, posicion: { row, col, nivel } }]);
+    const destino = { row, col, nivel };
+    const nuevoMove = { ...movingPallet, posicion: destino };
+
+    // HU-13: si el movimiento rompe el FIFO (tapa un lote más antiguo del mismo
+    // estilo), avisar con el pop-up antes de agregarlo a los cambios pendientes.
+    const bloqueados = lotesBloqueadosPorMovimiento(projected, movingPallet, destino);
+    if (bloqueados.length > 0) {
+      setFifoWarning({ move: nuevoMove, lotes: bloqueados });
+      setMovingPallet(null);
+      return;
+    }
+
+    setMoves(prev => [...prev, nuevoMove]);
     setMovingPallet(null);
   };
 
@@ -271,6 +295,20 @@ export function CamaraView() {
             </div>
           </div>
         </div>
+      )}
+
+            {/* HU-13: advertencia al mover un pallet fuera del orden de salida (FIFO/FEFO) */}
+      {fifoWarning && (
+        <AlertaFIFODialog
+          pallet={fifoWarning.move}
+          lotesMasAntiguos={fifoWarning.lotes}
+          titulo="Movimiento fuera de orden FIFO"
+          subtitulo={`El lote ${fifoWarning.move.lote} quedaría sobre uno que debería salir antes`}
+          intro="En la celda destino hay lotes que deberían salir primero (por vencimiento, FEFO) y quedarían bloqueados debajo:"
+          confirmLabel="Mover de todos modos"
+          onCancel={cancelarMovimientoFifo}
+          onConfirm={confirmarMovimientoFifo}
+        />
       )}
     </div>
   );
