@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import useSWR from 'swr';
 import { toast } from 'sonner';
 import { Boxes, CheckCircle, Package, X } from 'lucide-react';
@@ -15,9 +15,10 @@ const CANTIDAD_MAX = 60;
 const PALLETS_MAX = 999;
 const cantidadesIniciales: Record<string, number> = { lager: 48, ipa: 36, ambar: 40, stout: 32 };
 
+const anioLote = () => new Intl.DateTimeFormat('en-US', { year: '2-digit', timeZone: 'America/Santiago' }).format(new Date());
+
 function generarLote(): string {
-  const now = new Date();
-  return `${String(now.getFullYear()).slice(2)}-${String(Math.floor(Math.random() * 900 + 100))}`;
+  return `${anioLote()}-${String(Math.floor(Math.random() * 999) + 1).padStart(3, '0')}`;
 }
 
 function Paso({ numero, children }: { numero: number; children: React.ReactNode }) {
@@ -36,24 +37,35 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
   const [envase, setEnvase] = useState<'Barril' | 'Lata' | null>(null);
   const [lote, setLote] = useState('');
   const [cantidad, setCantidad] = useState<number | ''>(48);
-  const [pallets, setPallets] = useState<number | ''>(1);
+  const [pallets, setPallets] = useState<number | ''>(2);
   const [nota, setNota] = useState('');
   const [fotos, setFotos] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const pointerStartedOnBackdrop = useRef(false);
+  const pointerEndedOnBackdrop = useRef(false);
   const cervezaSeleccionada = cervezasActivas.find(cerveza => cerveza.nombreCerveza === estilo);
   const pasoEstilo = tipoIngreso === 'varios' ? 3 : 2;
+  const prefijoLote = `${anioLote()}-`;
+  const sufijoLote = lote.startsWith(prefijoLote) ? lote.slice(3) : '';
+  const loteValido = /^[0-9]{3}$/.test(sufijoLote) && Number(sufijoLote) >= 1;
 
   const seleccionarTipoIngreso = (tipo: 'uno' | 'varios') => {
     setTipoIngreso(tipo);
-    setPallets(tipo === 'uno' ? 1 : Math.max(2, Number(pallets) || 2));
   };
 
   const seleccionarEstilo = (cerveza: Cerveza) => {
-    setEstilo(cerveza.nombreCerveza);
-    setEnvase(null);
-    setLote(generarLote());
+    if (estilo === cerveza.nombreCerveza) return;
+    if (estilo) {
+      setEnvase(null);
+      setLote(generarLote());
+      setNota('');
+      setFotos([]);
+    } else if (!lote) {
+      setLote(generarLote());
+    }
     setCantidad(cantidadesIniciales[normalizarCerveza(cerveza.nombreCerveza)] ?? 48);
+    setEstilo(cerveza.nombreCerveza);
   };
 
   const confirmar = async () => {
@@ -76,12 +88,27 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
     }
   };
 
-  const valido = !!tipoIngreso && !!cervezaSeleccionada && !!envase && !!lote.trim() && lote.trim().length <= 50 && nota.trim().length <= 2000 &&
+  const valido = !!tipoIngreso && !!cervezaSeleccionada && !!envase && loteValido && nota.trim().length <= 2000 &&
     cantidad !== '' && Number.isInteger(cantidad) && cantidad >= 1 && cantidad <= CANTIDAD_MAX &&
-    pallets !== '' && Number.isInteger(pallets) && pallets >= (tipoIngreso === 'varios' ? 2 : 1) && pallets <= PALLETS_MAX;
+    (tipoIngreso === 'uno' || (pallets !== '' && Number.isInteger(pallets) && pallets >= 2 && pallets <= PALLETS_MAX));
 
   return <div className="fixed inset-0 bg-black/75 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
-    onClick={event => event.target === event.currentTarget && !submitting && onClose()}>
+    onPointerDown={event => {
+      pointerStartedOnBackdrop.current = event.target === event.currentTarget;
+      pointerEndedOnBackdrop.current = false;
+    }}
+    onPointerUp={event => {
+      pointerEndedOnBackdrop.current = event.target === event.currentTarget;
+    }}
+    onPointerCancel={() => {
+      pointerStartedOnBackdrop.current = false;
+      pointerEndedOnBackdrop.current = false;
+    }}
+    onClick={event => {
+      if (pointerStartedOnBackdrop.current && pointerEndedOnBackdrop.current && event.target === event.currentTarget && !submitting) onClose();
+      pointerStartedOnBackdrop.current = false;
+      pointerEndedOnBackdrop.current = false;
+    }}>
     <div role="dialog" aria-modal="true" aria-labelledby="patio-ingreso-title"
       className="bg-[#1a1a1a] border border-[#2a2a2a] w-full sm:max-w-[640px] shadow-2xl flex flex-col max-h-[92vh] rounded-t-2xl sm:rounded-2xl border-t sm:border">
       <div className="flex justify-center pt-3 pb-1 sm:hidden"><div className="w-10 h-1 bg-[#3a3a3a] rounded-full" /></div>
@@ -148,9 +175,19 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
             <Paso numero={pasoEstilo + 2}>Datos del lote</Paso>
             <div className="space-y-3">
               <div><label htmlFor="patio-ingreso-lote" className="text-gray-400 text-xs mb-1.5 block">ID de Lote</label>
-                <input id="patio-ingreso-lote" maxLength={50} value={lote} onChange={event => setLote(event.target.value)}
-                  className="w-full bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl px-4 py-3.5 text-white focus:border-amber-500 focus:outline-none text-sm" />
-                <p className="mt-1.5 text-xs text-gray-500">Puedes usar un lote que ya esté en Patio o Cámara. Debe tener la misma cerveza; el envase puede ser distinto y se conservará la fecha de envasado del lote.</p></div>
+                <div className="flex items-center w-full bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl focus-within:border-amber-500">
+                  <span aria-hidden="true" className="pl-4 py-3.5 text-white text-sm select-none">{prefijoLote}</span>
+                  <input id="patio-ingreso-lote" inputMode="numeric" autoComplete="off" pattern="[0-9]{3}"
+                    aria-describedby="patio-ingreso-lote-ayuda" value={sufijoLote}
+                    onChange={event => {
+                      const raw = event.target.value;
+                      if (/^[0-9]{2}-/.test(raw) && !raw.startsWith(prefijoLote)) return;
+                      const sufijo = raw.startsWith(prefijoLote) ? raw.slice(3) : raw;
+                      setLote(`${prefijoLote}${sufijo.replace(/\D/g, '').slice(0, 3)}`);
+                    }}
+                    className="min-w-0 flex-1 bg-transparent py-3.5 pr-4 text-white focus:outline-none text-sm" />
+                </div>
+                <p id="patio-ingreso-lote-ayuda" className="mt-1.5 text-xs text-gray-500">Formato: {prefijoLote}001 a {prefijoLote}999. Puedes reutilizar un lote de este año que ya esté en Patio o Cámara si tiene la misma cerveza; el envase puede ser distinto y se conservará la fecha de envasado.</p></div>
               <IngresoNumeroControl id="patio-ingreso-cantidad" label={envase === 'Barril' ? 'Número de barriles' : 'Cantidad (cajas)'}
                 value={cantidad} onChange={setCantidad} max={CANTIDAD_MAX}
                 help={`La cantidad debe estar entre 1 y ${CANTIDAD_MAX} ${envase === 'Barril' ? 'barriles' : 'cajas'} por pallet.`} />

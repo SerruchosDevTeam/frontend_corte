@@ -1,10 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import useSWR from 'swr';
+import useSWR, { useSWRConfig } from 'swr';
 import { Search, Loader2, RefreshCw, Plus, Pencil, ArrowRight, Eye } from 'lucide-react';
 import { locationInventory, type InventoryRow } from '@/lib/account-inventory-api';
 import { NuevoIngresoPatioModal } from '@/components/pallets/NuevoIngresoPatioModal';
+import { ACTIVIDAD_KEY } from '@/hooks/useActividad';
 import { DetallePalletPatio } from './DetallePalletPatio';
 import { useApp } from '@/components/layout/AppProvider';
 import { useColoresCerveza } from '@/hooks/useColoresCerveza';
@@ -27,8 +28,10 @@ const fifoColores = {
 };
 const fecha = (value?: string) => value ? new Date(value).toLocaleDateString('es-CL', { timeZone: 'UTC' }) : '—';
 export function InventarioUbicacion({ location, title }: { location: 'patio' | 'bodega-2'; title: string }) {
+  const { mutate: globalMutate } = useSWRConfig();
   const { badge } = useColoresCerveza();
-  const { currentRole } = useApp();
+  const { currentRole, isLoggedIn, sessionReady } = useApp();
+  const canRegisterPatio = location === 'patio' && sessionReady && isLoggedIn && currentRole === 'JEFE_PLANTA';
   const showEdit = currentRole === 'JEFE_PLANTA';
   const { data, error, isLoading, isValidating, mutate } = useSWR(['inventario-ubicacion', location], () => locationInventory(location), { refreshInterval: 30000 });
   const [search, setSearch] = useState('');
@@ -44,11 +47,12 @@ export function InventarioUbicacion({ location, title }: { location: 'patio' | '
     : ['Pallet', 'Lote', 'Cerveza', 'Envase', 'Cantidad', 'Ubicación', 'Estado', 'Ingreso', 'Vencimiento'];
   const handleSaved = (created: InventoryRow[]) => {
     void mutate(current => ({ configured: current?.configured ?? true, rows: [...created, ...(current?.rows ?? [])] }), { revalidate: false });
+    void globalMutate(ACTIVIDAD_KEY);
   };
   return (
     <div className="h-full flex flex-col">
       <div className="px-4 sm:px-8 pt-5 sm:pt-8 pb-4 border-b border-[#2a2a2a]">
-        <div className="flex items-start justify-between gap-3 mb-5"><div><h1 className="text-white text-xl sm:text-2xl font-semibold uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>{title}</h1><p className="text-gray-400 text-sm mt-1">Inventario y tipos de envase por ubicación</p></div><div className="flex items-center gap-2">{location === 'patio' && <button type="button" onClick={() => setShowPatioIngreso(true)} className="flex items-center justify-center gap-2 px-4 py-2.5 text-white rounded-xl font-semibold text-sm transition-colors btn-golden"><Plus size={16} />Nuevo ingreso</button>}<button onClick={() => void mutate()} disabled={isValidating} aria-label="Actualizar inventario" className="p-3 rounded-xl border border-[#2a2a2a] text-gray-400 hover:text-white disabled:opacity-40"><RefreshCw size={18} className={isValidating ? 'animate-spin' : ''} /></button></div></div>
+        <div className="flex items-start justify-between gap-3 mb-5"><div><h1 className="text-white text-xl sm:text-2xl font-semibold uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>{title}</h1><p className="text-gray-400 text-sm mt-1">Inventario y tipos de envase por ubicación</p></div><div className="flex items-center gap-2">{canRegisterPatio && <button type="button" onClick={() => setShowPatioIngreso(true)} className="flex items-center justify-center gap-2 px-4 py-2.5 text-white rounded-xl font-semibold text-sm transition-colors btn-golden"><Plus size={16} />Nuevo ingreso</button>}<button onClick={() => void mutate()} disabled={isValidating} aria-label="Actualizar inventario" className="p-3 rounded-xl border border-[#2a2a2a] text-gray-400 hover:text-white disabled:opacity-40"><RefreshCw size={18} className={isValidating ? 'animate-spin' : ''} /></button></div></div>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-5">
           {[['Pallets', rows.length], ['Tipos de envase', new Set(rows.map(row => row.envase)).size], ['Cantidad en ubicación', rows.reduce((sum, row) => sum + row.cantidad, 0)]].map(([label, value]) => <div key={label} className="bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl p-4"><p className="text-gray-500 text-xs mb-1">{label}</p><p className="text-white text-2xl font-bold">{isLoading || error ? '—' : value}</p></div>)}
         </div>
@@ -90,7 +94,7 @@ export function InventarioUbicacion({ location, title }: { location: 'patio' | '
           {!filtered.length && <div className="text-center py-16 text-gray-500"><Search size={36} className="mx-auto mb-3" /><p>{!data?.configured ? 'Esta ubicación todavía no está configurada en la base de datos.' : rows.length ? 'Sin resultados para estos filtros.' : 'No hay pallets registrados en esta ubicación.'}</p></div>}
         </div>
       )}
-      {showPatioIngreso && <NuevoIngresoPatioModal onClose={() => setShowPatioIngreso(false)} onSaved={handleSaved} />}
+      {canRegisterPatio && showPatioIngreso && <NuevoIngresoPatioModal onClose={() => setShowPatioIngreso(false)} onSaved={handleSaved} />}
       {location === 'patio' && detallePalletId !== null && <DetallePalletPatio id={detallePalletId} onClose={() => setDetallePalletId(null)} />}
     </div>
   );

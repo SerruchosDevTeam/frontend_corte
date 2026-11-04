@@ -128,7 +128,7 @@ export function RegistroActividad() {
                       <div className="flex flex-wrap items-baseline gap-x-2">
                         <span className="text-white font-semibold text-sm">{m.lote}</span>
                         <span className="text-gray-400 text-xs">{m.estilo}</span>
-                        <span className="text-gray-500 text-xs">· {m.cantidad ?? 0} cajas</span>
+                        <span className="text-gray-500 text-xs">· {m.cantidad ?? 0} {m.unidad ?? 'cajas'}</span>
                       </div>
                       <p className="text-gray-400 text-xs mt-2">{m.descripcion}</p>
                     </div>

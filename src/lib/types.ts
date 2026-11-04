@@ -42,6 +42,7 @@ export interface ActivityEntry {
   descripcion: string;
   usuario: string;
   cantidad?: number;
+  unidad?: string;
 }
 
 export interface ConfigFIFO {
