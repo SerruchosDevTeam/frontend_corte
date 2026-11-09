@@ -209,7 +209,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const updated = esperado.map(pallet => moves.find(move => move.id === pallet.id) ?? pallet);
     await globalMutate(PALLETS_KEY, updated, { revalidate: false });
     revalidate();
-    notify.movimiento('Reorganización de cámara');
+    notify.reorganizacion(moves.length);
   };
 
   const cancelarDespacho = () => setPalletDespachoId(null);

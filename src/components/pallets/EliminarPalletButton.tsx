@@ -24,6 +24,6 @@ export function EliminarPalletButton({ id, lote }: { id: number; lote: string })
   };
   return <>
     <button type="button" title="Eliminar pallet" aria-label={`Eliminar pallet ${id} del lote ${lote}`} onClick={() => setOpen(true)} className="p-2 rounded-lg border border-[#2a2a2a] text-red-400 hover:bg-red-500/10"><Trash2 size={16} /></button>
-    {open && <ConfirmarAccionPallet kind="eliminar" id={id} lote={lote} busy={busy} error={error} onCancel={() => { setOpen(false); setError(''); }} onAccept={() => void confirm()} />}
+    {open && <ConfirmarAccionPallet id={id} lote={lote} busy={busy} error={error} onCancel={() => { setOpen(false); setError(''); }} onAccept={() => void confirm()} />}
   </>;
 }

@@ -1,7 +1,6 @@
 'use client';
 
 import { EditarPalletButton } from './EditarPalletButton';
-import { VolverPatioButton } from './VolverPatioButton';
 import { EstadoVencimiento } from './EstadoVencimiento';
 import { X, FileText, Calendar, Package, Truck } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -167,7 +166,6 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: Pal
         {/* Footer */}
         <div className="px-5 py-4 border-t border-[#2a2a2a] space-y-2 flex-shrink-0">
           <EditarPalletButton id={Number(pallet.id)} />
-          {pallet.estado === 'En Cámara' && <VolverPatioButton id={Number(pallet.id)} lote={pallet.lote} onDone={onClose} />}
           {editandoNota ? <div className="flex gap-2">
             <button disabled={guardandoNota} onClick={() => { setNota(''); setErrorNota(''); setEditandoNota(false); }} className="flex-1 py-3 border border-[#363636] text-gray-300 rounded-xl disabled:opacity-40">Cancelar</button>
             <button disabled={guardandoNota || !nota.trim()} onClick={guardarNota} className="flex-1 py-3 bg-amber-600 text-white rounded-xl disabled:opacity-40">{guardandoNota ? 'Guardando…' : 'Guardar nueva nota'}</button>

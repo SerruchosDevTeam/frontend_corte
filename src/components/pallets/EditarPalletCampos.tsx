@@ -21,7 +21,7 @@ export function EditarPalletCampos({ options, value, onChange }: {
         className={`rounded-xl border px-3 py-3 text-sm ${soloPallet ? 'border-amber-500 bg-amber-500/15 text-white' : 'border-[#363636] text-gray-400'}`}>Solo pallet #{options.pallet.id}</button>
       <button type="button" aria-pressed={!soloPallet} disabled={!options.lote.edicionMasivaDisponible}
         onClick={() => set('alcance', 'lote')}
-        className={`rounded-xl border px-3 py-3 text-sm disabled:opacity-40 ${!soloPallet ? 'border-amber-500 bg-amber-500/15 text-white' : 'border-[#363636] text-gray-400'}`}>Todo el lote · {options.lote.cantidadPallets} pallets</button>
+        className={`rounded-xl border px-3 py-3 text-sm disabled:opacity-40 ${!soloPallet ? 'border-amber-500 bg-amber-500/15 text-white' : 'border-[#363636] text-gray-400'}`}>Todo el lote · {options.lote.cantidadPallets} {options.lote.cantidadPallets === 1 ? 'pallet' : 'pallets'}</button>
     </div>
     <p className="text-sm text-gray-400">{soloPallet
       ? 'Envase, cantidad, fecha de envase y nota cambiarán solo en este pallet. Para corregir la cerveza, selecciona todo el lote.'
