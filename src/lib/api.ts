@@ -21,12 +21,22 @@ export class ApiError extends Error {
   constructor(message: string, public status: number) { super(message); }
 }
 
+// fetch solo rechaza cuando no hubo respuesta; sus mensajes son del navegador y vienen en inglés.
+export async function conectar(url: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error;
+    throw new ApiError('No se pudo conectar con el servidor. Revisa la conexión e intenta de nuevo.', 0);
+  }
+}
+
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const token = typeof window !== 'undefined' ? localStorage.getItem('corte_token') : null;
   const headers = new Headers(init?.headers);
   if (token) headers.set('Authorization', `Bearer ${token}`);
   if (typeof init?.body === 'string' && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await conectar(`${API_BASE}${path}`, {
     ...init,
     headers,
   });
@@ -42,6 +52,8 @@ export const requestData = <T,>(path: string, init?: RequestInit): Promise<T> =>
 
 export const api = {
   pallets: {
+    volverPatio: (id: string) => request<PalletOperationResponse>(`/pallets/${id}/volver-patio`, { method: 'POST' }),
+    eliminarPatio: (id: string) => request<{ success: boolean; data: { eliminado: boolean } }>(`/pallets/${id}/patio`, { method: 'DELETE' }),
     create: async (data: CreatePalletDTO) => {
       const response = await request<CrearPalletResponse>('/pallets', {
         method: 'POST',

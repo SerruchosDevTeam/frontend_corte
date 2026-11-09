@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { puedeApilar, insertarEnCelda, compactarCelda, aplicarMovimiento, esPosicionValida } from './apilado';
+import type { Pallet } from './types';
+import { puedeApilar, insertarEnCelda, compactarCelda, aplicarMovimiento, esPosicionValida, movimientosNetos } from './apilado';
 
 const p = (id: string, envase: 'Barril' | 'Lata', nivel: number) => ({
   id, envase, nivel,
@@ -64,3 +65,11 @@ const compacta = compactarCelda(sucia, 0, 0);
 assert.deepEqual(compacta.map(x => [x.id, x.posicion.nivel]).sort((a: (string | number | undefined)[], b: (string | number | undefined)[]) => ((a[1] as number) ?? 0) - ((b[1] as number) ?? 0)), [['a', 1], ['b', 2], ['c', 3]]);
 
 console.log('apilado OK');
+
+// HU12-CP-03: varios pasos sobre un pallet cuentan como un solo resultado.
+const inicial = torreBarriles as unknown as Pallet[];
+const pasos = [{ row: 1, col: 4, nivel: 1 }, { row: 2, col: 4, nivel: 1 }, { row: 2, col: 5, nivel: 1 }];
+const finalTorre = pasos.reduce<Pallet[]>((items, destino) => aplicarMovimiento(items, 'b1', destino), inicial);
+assert.deepEqual(movimientosNetos(inicial, finalTorre).map(p => p.id), ['b1', 'b2', 'b3']);
+const deVuelta = aplicarMovimiento(aplicarMovimiento(inicial, 'b3', pasos[0]), 'b3', { row: 0, col: 0, nivel: 3 });
+assert.deepEqual(movimientosNetos(inicial, deVuelta), []);

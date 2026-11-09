@@ -109,6 +109,11 @@ export function CamaraGrid({
 
   const celdasOcupadas = new Set(enCamara.map(p => `${p.posicion.row}-${p.posicion.col}`)).size;
   const hayApilados = enCamara.length > celdasOcupadas;
+  const zonaLayout = showZoneNames
+    ? '@[540px]:grid-cols-[minmax(0,3fr)_minmax(0,1fr)_minmax(0,2fr)] @[540px]:gap-2 @[900px]:gap-4 @[540px]:[--camara-zone-row:minmax(0,1fr)]'
+    : '@[640px]:grid-cols-[minmax(0,3fr)_minmax(0,1fr)_minmax(0,2fr)] @[640px]:gap-4 @[640px]:[--camara-zone-row:minmax(0,1fr)]';
+  // El contenido de las torres no debe aumentar la altura común de las zonas.
+  const zonaHeight = showZoneNames ? '@[540px]:[contain:size]' : '@[640px]:[contain:size]';
 
   const renderCell = (realRow: number, realCol: number) => {
     const stack = getStackAt(realRow, realCol);
@@ -291,7 +296,10 @@ export function CamaraGrid({
   };
 
   return (
-    <div className="@container bg-[#1a1a1a] rounded-xl border border-[#2a2a2a] p-5">
+    <div
+      className="@container bg-[#1a1a1a] rounded-xl border border-[#2a2a2a] p-5"
+      style={{ '--camara-cell-height': 'clamp(144px, 18cqw, 205px)' } as React.CSSProperties}
+    >
       <div className="mb-4 flex items-center justify-between">
         <div>
           <h3 className="text-white font-semibold mb-0.5">Distribución de Cámara de Frío</h3>
@@ -302,29 +310,32 @@ export function CamaraGrid({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 @[640px]:grid-cols-[minmax(0,3fr)_minmax(0,1fr)_minmax(0,2fr)] gap-3 @[640px]:gap-4 items-stretch">
+      {/* Latas + Extra inferior determinan la altura común, independiente del apilado. */}
+      <div
+        className={`grid grid-cols-1 gap-3 items-stretch max-w-[1350px] [--camara-zone-row:var(--camara-cell-height)] ${zonaLayout}`}
+      >
         {/* La zona de latas conserva debajo la zona extra original. */}
-        <div className="min-w-0 min-h-[420px] @[640px]:min-h-0 flex flex-col gap-3">
-          <div className={`min-h-0 flex-[3] rounded-xl border-2 p-3 flex flex-col ${zonaStyles.latas.border} ${zonaStyles.latas.cellBg}`}>
+        <div className="min-w-0 max-w-[650px] flex flex-col gap-3">
+          <div className={`min-h-0 rounded-xl border-2 p-3 flex flex-col ${zonaStyles.latas.border} ${zonaStyles.latas.cellBg}`}>
             {showZoneNames && <p className="text-green-400/70 text-[10px] font-semibold mb-2 uppercase tracking-wider">{zonaStyles.latas.label}</p>}
             <div className="flex gap-2 flex-1 min-h-0">
               {showLabels && <div className="flex flex-col gap-2 pt-5">{['A', 'B', 'C'].map(label => <div key={label} className="flex items-center justify-center text-gray-500 text-xs font-medium flex-1">{label}</div>)}</div>}
               <div className="flex-1 min-w-0 flex flex-col">
                 {showLabels && <div className="grid grid-cols-3 mb-1 gap-1">{[1, 2, 3].map(n => <div key={n} className="text-center text-gray-500 text-xs font-medium">{n}</div>)}</div>}
-                <div className="grid flex-1 min-h-0 grid-cols-3 grid-rows-[repeat(3,minmax(0,1fr))] gap-2">
+                <div className="grid grid-cols-3 gap-2" style={{ gridTemplateRows: 'repeat(3, var(--camara-cell-height))' }}>
                   {[0, 1, 2].map(row => [0, 1, 2].map(col => renderCell(row, col)))}
                 </div>
               </div>
             </div>
           </div>
 
-          <div className={`min-h-0 flex-1 rounded-xl border-2 p-3 flex flex-col ${zonaStyles.multiuso.border} ${zonaStyles.multiuso.cellBg}`}>
+          <div className={`min-h-0 rounded-xl border-2 p-3 flex flex-col ${zonaStyles.multiuso.border} ${zonaStyles.multiuso.cellBg}`}>
             {showZoneNames && <p className="text-amber-400/70 text-[10px] font-semibold mb-2 uppercase tracking-wider">Zona Extra inferior</p>}
             <div className="flex gap-2 items-stretch">
               {showLabels && <div className="flex items-center justify-center text-gray-500 text-xs font-medium">A</div>}
               <div className="flex-1 min-w-0 flex flex-col">
                 {showLabels && <div className="grid grid-cols-3 mb-1 gap-1">{[1, 2, 3].map(n => <div key={n} className="text-center text-gray-500 text-xs font-medium">{n}</div>)}</div>}
-                <div className="grid flex-1 min-h-0 grid-cols-3 grid-rows-[minmax(0,1fr)] gap-2">
+                <div className="grid grid-cols-3 gap-2" style={{ gridTemplateRows: 'var(--camara-cell-height)' }}>
                   {[0, 1, 2].map(col => renderCell(EXTRA_INFERIOR_ROW, col))}
                 </div>
               </div>
@@ -333,22 +344,22 @@ export function CamaraGrid({
         </div>
 
         {/* Nueva zona central: 1 columna × 4 filas, con la altura de la zona Barriles. */}
-        <div className={`min-w-0 rounded-xl border-2 p-3 flex flex-col ${zonaStyles.multiuso.border} ${zonaStyles.multiuso.cellBg}`}>
+        <div className={`min-w-0 min-h-0 max-w-[220px] rounded-xl border-2 p-3 flex flex-col ${zonaHeight} ${zonaStyles.multiuso.border} ${zonaStyles.multiuso.cellBg}`}>
           {showZoneNames && <p className="text-amber-400/70 text-[10px] font-semibold mb-2 uppercase tracking-wider">Zona Extra central</p>}
           {showLabels && <div className="text-center text-gray-500 text-xs font-medium mb-1">{EXTRA_ZONE_LABEL}</div>}
-          <div className="grid grid-rows-4 gap-2 flex-1 min-h-[232px]">
+          <div className="grid flex-1 min-h-0 gap-2" style={{ gridTemplateRows: 'repeat(4, var(--camara-zone-row))' }}>
             {[0, 1, 2, 3].map(row => renderCell(row, EXTRA_COL))}
           </div>
         </div>
 
         {/* Zona Barriles: dos columnas por tres filas. */}
-        <div className={`min-w-0 rounded-xl border-2 p-3 flex flex-col ${zonaStyles.barriles.border} ${zonaStyles.barriles.cellBg}`}>
+        <div className={`min-w-0 min-h-0 max-w-[440px] rounded-xl border-2 p-3 flex flex-col ${zonaHeight} ${zonaStyles.barriles.border} ${zonaStyles.barriles.cellBg}`}>
           {showZoneNames && <p className="text-blue-400/70 text-[10px] font-semibold mb-2 uppercase tracking-wider">{zonaStyles.barriles.label}</p>}
           <div className="flex gap-2 flex-1 min-h-0">
             {showLabels && <div className="flex flex-col gap-2 pt-5">{['A', 'B', 'C'].map(label => <div key={label} className="flex items-center justify-center text-gray-500 text-xs font-medium flex-1">{label}</div>)}</div>}
-            <div className="flex-1 min-w-0 flex flex-col">
+            <div className="flex-1 min-w-0 min-h-0 flex flex-col">
               {showLabels && <div className="grid grid-cols-2 mb-1 gap-1">{[1, 2].map(n => <div key={n} className="text-center text-gray-500 text-xs font-medium">{n}</div>)}</div>}
-              <div className="grid grid-cols-2 grid-rows-[repeat(3,minmax(72px,1fr))] gap-2">
+              <div className="grid flex-1 min-h-0 grid-cols-2 gap-2" style={{ gridTemplateRows: 'repeat(3, var(--camara-zone-row))' }}>
                 {[0, 1, 2].map(row => [4, 5].map(col => renderCell(row, col)))}
               </div>
             </div>
