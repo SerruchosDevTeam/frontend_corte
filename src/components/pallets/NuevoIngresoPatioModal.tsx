@@ -164,7 +164,7 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
             {(['Lata', 'Barril'] as const).map(tipo => <button key={tipo} type="button" onClick={() => setEnvase(tipo)}
               className={`border-2 rounded-xl py-4 flex flex-col items-center justify-center gap-2 transition-all duration-200 ease-out ${envase === tipo ? 'border-white bg-amber-500/15 ring-1 ring-amber-400 scale-[1.05] -translate-y-1 shadow-lg shadow-black/30' : 'border-[#2a2a2a] bg-[#0f0f0f] hover:border-[#3a3a3a] hover:scale-[1.01]'}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={tipo === 'Barril' ? '/barril.png' : '/lata.png'} alt={tipo} className={`object-contain ${tipo === 'Barril' ? 'w-12 h-12' : 'w-9 h-9'}`} />
+              <img src={tipo === 'Barril' ? '/barril.webp' : '/lata.webp'} alt={tipo} className={`object-contain ${tipo === 'Barril' ? 'w-12 h-12' : 'w-9 h-9'}`} />
               <span className={`text-sm font-medium ${envase === tipo ? 'text-amber-300' : 'text-gray-300'}`}>{tipo}</span>
             </button>)}
           </div>

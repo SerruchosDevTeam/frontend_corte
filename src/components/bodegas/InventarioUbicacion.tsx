@@ -74,7 +74,7 @@ export function InventarioUbicacion({ location, title }: { location: 'patio' | '
               <td className="px-4 py-3.5"><span style={badge(row.cerveza)} className="inline-block px-2.5 py-1 rounded-lg border text-xs font-medium">{row.cerveza}</span></td>
               <td className={`px-4 py-3.5 ${location === 'patio' ? 'text-center' : ''}`}><span className={`${location === 'patio' ? 'inline-flex justify-center' : 'flex'} items-center gap-1.5 whitespace-nowrap`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={row.envase.toLowerCase().includes('lata') ? '/lata.png' : '/barril.png'} alt="" className="w-5 h-5 object-contain" />
+                <img src={row.envase.toLowerCase().includes('lata') ? '/lata.webp' : '/barril.webp'} alt="" className="w-5 h-5 object-contain" />
                 {row.envase}
               </span>{!row.envaseActivo && <span className="block text-xs text-gray-500 mt-1">Tipo inactivo</span>}</td>
               <td className={`px-4 py-3.5 ${location === 'patio' ? 'text-center' : ''}`}>{row.cantidad}</td>
