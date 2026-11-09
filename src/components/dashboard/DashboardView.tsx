@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Package, AlertTriangle, Truck, ChevronRight, Plus, PieChart as PieChartIcon } from 'lucide-react';
+import { Package, AlertTriangle, Truck, ChevronRight, PieChart as PieChartIcon } from 'lucide-react';
 import { KPICard } from './KPICard';
 import { DashboardPieChart } from './DashboardPieChart';
 import { CamaraGrid } from '@/components/camara/CamaraGrid';
@@ -14,7 +14,7 @@ import { CAMARA_CAPACIDAD } from '@/lib/constants';
 
 export function DashboardView() {
   const { isAllowed, currentRole } = useRequireRole(['JEFE_PLANTA', 'PERSONAL_REPARTO', 'OPERARIO', 'ENCARGADO']);
-  const { pallets, selectedPallet, selectPallet, openNuevoIngreso } = useApp();
+  const { pallets, selectedPallet, selectPallet } = useApp();
 
   const capacidadPct = Math.round((pallets.filter(p => p.estado === 'En Cámara').length / CAMARA_CAPACIDAD) * 100);
   const alertasCriticas = pallets.filter(p => p.estado === 'En Cámara' && calcularEstadoFIFO(p) === 'critico').length;
@@ -42,17 +42,6 @@ export function DashboardView() {
         <div>
           <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>PANEL PRINCIPAL</h2>
           <p className="text-gray-400 text-sm">Control de stock en tiempo real</p>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          {currentRole === 'JEFE_PLANTA' && (
-            <button
-              onClick={openNuevoIngreso}
-              className="flex-1 sm:flex-none px-4 py-2.5 text-white rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2 btn-golden"
-            >
-              <Plus size={16} />
-              Nuevo Ingreso
-            </button>
-          )}
         </div>
       </div>
 

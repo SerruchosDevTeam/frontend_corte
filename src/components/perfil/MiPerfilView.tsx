@@ -6,6 +6,13 @@ import { toast } from 'sonner';
 import { profileApi, type Profile } from '@/lib/account-inventory-api';
 
 const field = 'w-full h-[50px] bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl px-4 text-white text-sm focus:border-amber-500 focus:outline-none disabled:text-gray-500 disabled:bg-[#242424] disabled:border-[#333333] disabled:cursor-not-allowed';
+const telefonoLocal = (value: string | null) => {
+  const digits = (value ?? '').replace(/\D/g, '');
+  if (digits.startsWith('569')) return digits.slice(3, 11);
+  if (digits.length === 9 && digits.startsWith('9')) return digits.slice(1);
+  return digits.slice(0, 8);
+};
+
 export function MiPerfilView() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -14,28 +21,30 @@ export function MiPerfilView() {
   const [error, setError] = useState('');
   const [correo, setCorreo] = useState('');
   const [telefono, setTelefono] = useState('');
+  const [telefonoTouched, setTelefonoTouched] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [password, setPassword] = useState('');
   const [repeat, setRepeat] = useState('');
   useEffect(() => {
     let active = true;
-    profileApi.get().then(data => { if (active) { setProfile(data); setCorreo(data.correo); setTelefono(data.telefono ?? ''); } })
+    profileApi.get().then(data => { if (active) { setProfile(data); setCorreo(data.correo); setTelefono(telefonoLocal(data.telefono)); } })
       .catch(error => { if (active) setError(error instanceof Error ? error.message : 'No se pudo cargar el perfil.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
   const cancel = () => {
-    setCorreo(profile?.correo ?? ''); setTelefono(profile?.telefono ?? '');
+    setCorreo(profile?.correo ?? ''); setTelefono(telefonoLocal(profile?.telefono ?? null)); setTelefonoTouched(false);
     setPassword(''); setRepeat(''); setCurrentPassword(''); setError(''); setEditing(false);
   };
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!editing || saving) return;
+    if (telefono && telefono.length !== 8) { setError('El teléfono debe tener 8 dígitos después de +569.'); return; }
     if (password !== repeat) { setError('Las contraseñas no coinciden.'); return; }
     setSaving(true); setError('');
     try {
-      const updated = await profileApi.update({ correo, telefono, ...(password ? { password, currentPassword } : {}) });
-      setProfile(updated); setCorreo(updated.correo); setTelefono(updated.telefono ?? '');
+      const updated = await profileApi.update({ correo, telefono: telefonoTouched ? (telefono ? `+569${telefono}` : '') : (profile?.telefono ?? ''), ...(password ? { password, currentPassword } : {}) });
+      setProfile(updated); setCorreo(updated.correo); setTelefono(telefonoLocal(updated.telefono)); setTelefonoTouched(false);
       setPassword(''); setRepeat(''); setCurrentPassword(''); setEditing(false);
       toast.success('Perfil actualizado', { duration: 3000 });
     } catch (error) { setError(error instanceof Error ? error.message : 'No se pudo guardar el perfil.'); }
@@ -61,7 +70,15 @@ export function MiPerfilView() {
               <p className="text-gray-400 text-sm mt-1 mb-4">{editing ? 'Actualiza tu correo y teléfono, y pulsa Guardar cambios.' : 'Pulsa Editar perfil para cambiar tu correo electrónico y teléfono.'}</p>
             <fieldset disabled={!editing || saving} className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <label className="text-gray-400 text-xs">Correo electrónico<input required type="email" autoComplete="email" name="correo" maxLength={150} value={correo} onChange={e => setCorreo(e.target.value)} className={`${field} mt-1.5`} /></label>
-              <label className="text-gray-400 text-xs">Teléfono<input type="tel" autoComplete="tel" name="telefono" maxLength={30} value={telefono} onChange={e => setTelefono(e.target.value)} className={`${field} mt-1.5`} /></label>
+              <label className="text-gray-400 text-xs">Teléfono
+                <span className="mt-1.5 flex h-[50px] overflow-hidden rounded-xl border border-[#2a2a2a] bg-[#0f0f0f] focus-within:border-amber-500 has-[:disabled]:border-[#333333] has-[:disabled]:bg-[#242424]">
+                  <span className="flex items-center pl-4 pr-2 text-white text-sm select-none" aria-hidden="true">+569</span>
+                  <input type="tel" inputMode="numeric" autoComplete="tel-national" name="telefono" maxLength={8} pattern="[0-9]{8}" value={telefono}
+                    onChange={e => { setTelefono(telefonoLocal(e.target.value)); setTelefonoTouched(true); }}
+                    aria-label="Teléfono, 8 dígitos después de +569"
+                    className="min-w-0 flex-1 bg-transparent pr-4 text-white text-sm focus:outline-none disabled:text-gray-500 disabled:cursor-not-allowed" />
+                </span>
+              </label>
             </fieldset>
             </section>
             {editing && <fieldset disabled={saving} className="space-y-4 border-t border-[#2a2a2a] pt-5">
