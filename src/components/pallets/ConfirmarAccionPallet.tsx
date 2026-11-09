@@ -20,7 +20,7 @@ export function ConfirmarAccionPallet({ id, lote, busy, error, onCancel, onAccep
       </div>
       <div className="border-t border-[#303030] p-5 flex justify-center gap-3">
         <button type="button" disabled={busy} onClick={onCancel} className="px-7 py-3 border border-[#363636] rounded-xl text-gray-300">Cancelar</button>
-        <button type="button" disabled={busy} onClick={onAccept} className="px-8 py-3 rounded-xl text-white font-semibold disabled:opacity-40 bg-red-600 hover:bg-red-700">{busy ? 'Guardando…' : 'Aceptar'}</button>
+        <button type="button" disabled={busy} onClick={onAccept} className="px-8 py-3 rounded-xl text-white font-semibold disabled:opacity-40 bg-red-600 hover:bg-red-700">{busy ? 'Eliminando…' : 'Eliminar pallet'}</button>
       </div>
     </div>
   </div>;

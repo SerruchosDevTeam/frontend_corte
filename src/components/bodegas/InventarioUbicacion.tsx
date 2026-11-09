@@ -47,8 +47,10 @@ export function InventarioUbicacion({ location, title }: { location: 'patio' | '
   const filtered = rows.filter(row => (!envase || row.envase === envase) && [row.lote, row.envase, row.cerveza, String(row.id)].some(text => text.toLowerCase().includes(search.trim().toLowerCase())))
     .sort((a, b) => sort === 'cantidad' ? b.cantidad - a.cantidad : sort === 'fecha' ? a.fechaIngreso.localeCompare(b.fechaIngreso) : a.lote.localeCompare(b.lote));
   const headers = location === 'patio'
-    ? ['Pallet', 'Lote', 'Cerveza', 'Envase', 'Cantidad', 'Estado', 'Envasado', 'Vencimiento', ...(editar ? ['Editar'] : []), 'Detalles', ...(editar ? ['Eliminar'] : []), '']
-    : ['Pallet', 'Lote', 'Cerveza', 'Envase', 'Cantidad', 'Ubicación', 'Estado', 'Vencimiento', ...(editar ? ['Editar'] : []), 'Detalles'];
+    ? ['Pallet', 'Lote', 'Cerveza', 'Envase', 'Cantidad', 'Estado', 'Envasado', 'Vencimiento', '', 'Acciones']
+    : ['Pallet', 'Lote', 'Cerveza', 'Envase', 'Cantidad', 'Ubicación', 'Estado', 'Vencimiento', 'Acciones'];
+  // Las acciones quedan fijas a la derecha para usarlas en celulares y tablets sin desplazar la tabla.
+  const acciones = 'sticky right-0 bg-[#0f0f0f] group-hover:bg-[#1e1e1e] shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.8)]';
   const handleSaved = (created: InventoryRow[]) => {
     void mutate(current => ({ configured: current?.configured ?? true, rows: [...created, ...(current?.rows ?? [])] }), { revalidate: false });
     void globalMutate(ACTIVIDAD_KEY);
@@ -69,12 +71,12 @@ export function InventarioUbicacion({ location, title }: { location: 'patio' | '
       {error && <p role="alert" className="p-5 text-red-400 text-sm">{error.message} Usa actualizar para reintentar.</p>}
       {isLoading ? <p className="p-8 flex justify-center gap-2 text-gray-400"><Loader2 className="animate-spin" />Cargando inventario…</p> : !error && (
         <div className="flex-1 overflow-auto">
-          <table className={`w-full text-sm ${location === 'patio' ? 'text-center' : 'text-left'}`}><thead className="sticky top-0 bg-[#141414] border-b border-[#2a2a2a] z-10"><tr>{headers.map(label => <th key={label || 'pasar-a-camara'} scope="col" aria-label={label || 'Pasar a cámara de frío'} className={`px-4 py-3 text-xs text-gray-500 font-medium uppercase tracking-wider whitespace-nowrap first:pl-8 last:pr-8 ${location === 'patio' ? 'text-center' : 'text-left'}`}>{label}</th>)}</tr></thead>
+          <table className={`w-full text-sm ${location === 'patio' ? 'text-center' : 'text-left'}`}><thead className="sticky top-0 bg-[#141414] border-b border-[#2a2a2a] z-10"><tr>{headers.map(label => <th key={label || 'pasar-a-camara'} scope="col" aria-label={label || 'Pasar a cámara de frío'} className={`px-4 py-3 text-xs text-gray-500 font-medium uppercase tracking-wider whitespace-nowrap first:pl-8 last:pr-8 ${location === 'patio' ? 'text-center' : 'text-left'} ${label === 'Acciones' ? 'sticky right-0 bg-[#141414]' : ''}`}>{label}</th>)}</tr></thead>
             <tbody className="divide-y divide-[#1e1e1e]">{filtered.map(row => {
               const vencimiento = calcularVencimiento(row.fechaEnvasado, row.vencimiento);
               return <tr key={row.id} className="hover:bg-[#1e1e1e] transition-colors group text-gray-300">
               <td className="px-4 py-3.5 pl-8">#{row.id}</td>
-              <td className="px-4 py-3.5 text-white font-semibold">{row.lote}</td>
+              <td className="px-4 py-3.5 text-white font-semibold whitespace-nowrap">{row.lote}</td>
               <td className="px-4 py-3.5"><span style={badge(row.cerveza)} className="inline-block px-2.5 py-1 rounded-lg border text-xs font-medium">{row.cerveza}</span></td>
               <td className={`px-4 py-3.5 ${location === 'patio' ? 'text-center' : ''}`}><span className={`${location === 'patio' ? 'inline-flex justify-center' : 'flex'} items-center gap-1.5 whitespace-nowrap`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -89,10 +91,12 @@ export function InventarioUbicacion({ location, title }: { location: 'patio' | '
                 <span className={`px-2 py-0.5 rounded border text-xs font-medium ${fifoColores[vencimiento.fifo]}`}>{fifoLabel(vencimiento.fifo)} · {Math.max(0, vencimiento.diasRestantes)} días</span>
                 <span className="text-xs text-gray-500">{fecha(row.vencimiento)}</span>
               </div> : fecha(row.vencimiento)}</td>
-              {editar && <td className="px-4 py-3.5"><EditarPalletButton id={row.id} compact /></td>}
-              <td className="px-4 py-3.5"><button type="button" onClick={() => setDetallePalletId(row.id)} title={`Ver detalles del pallet ${row.id}`} aria-label={`Ver detalles del pallet ${row.id}`} className="p-2 rounded-lg border border-[#2a2a2a] text-amber-400 hover:bg-amber-500/10 hover:border-amber-500/40 transition-colors"><Eye size={16} /></button></td>
-              {location === 'patio' && editar && <td className="px-4 py-3.5"><EliminarPalletButton id={row.id} lote={row.lote} /></td>}
-              {location === 'patio' && <td className="px-4 py-3.5 pr-8"><button type="button" disabled title="Pasar a cámara de frío (próximamente)" aria-label={`Pasar pallet ${row.id} a cámara de frío`} className="p-2 rounded-lg border border-[#2a2a2a] text-blue-400 opacity-60 cursor-not-allowed"><ArrowRight size={16} /></button></td>}
+              {location === 'patio' && <td className="px-4 py-3.5"><button type="button" disabled title="Pasar a cámara de frío (próximamente)" aria-label={`Pasar pallet ${row.id} a cámara de frío`} className="inline-flex items-center justify-center w-11 h-11 rounded-lg border border-[#2a2a2a] text-blue-400 opacity-60 cursor-not-allowed"><ArrowRight size={18} /></button></td>}
+              <td className={`px-3 py-2 pr-4 sm:pr-8 ${acciones}`}><div className="flex items-center justify-center gap-3">
+                {editar && <EditarPalletButton id={row.id} compact />}
+                <button type="button" onClick={() => setDetallePalletId(row.id)} title={`Ver detalles del pallet ${row.id}`} aria-label={`Ver detalles del pallet ${row.id}`} className="inline-flex items-center justify-center w-11 h-11 rounded-lg border border-[#2a2a2a] text-amber-400 hover:bg-amber-500/10 hover:border-amber-500/40 transition-colors"><Eye size={18} /></button>
+                {location === 'patio' && editar && <EliminarPalletButton id={row.id} lote={row.lote} />}
+              </div></td>
             </tr>;})}</tbody>
           </table>
           {!filtered.length && <div className="text-center py-16 text-gray-500"><Search size={36} className="mx-auto mb-3" /><p>{!data?.configured ? 'Esta ubicación todavía no está configurada en la base de datos.' : rows.length ? 'Sin resultados para estos filtros.' : 'No hay pallets registrados en esta ubicación.'}</p></div>}

@@ -34,12 +34,13 @@ export function CamaraView() {
               : 'Distribución en tiempo real · Toca un pallet para ver detalles'}
           </p>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
+        {/* En celular los botones se apilan: Guardar va antes que Descartar y con más separación, para no tocar el equivocado. */}
+        <div className="flex items-center gap-4 sm:gap-2 flex-wrap">
             {permissions.reorganizar && (
               <>
               <button
                 onClick={toggleReorganizar}
-                className={`flex-1 sm:flex-none px-4 py-2.5 rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2 ${
+                className={`flex-1 sm:flex-none min-h-12 px-4 py-2.5 rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2 ${
                   modoReorganizar
                     ? 'bg-[#3a3a3a] text-white border border-[#4a4a4a]'
                     : 'bg-blue-600 hover:bg-blue-700 text-white border border-blue-600'
@@ -53,7 +54,7 @@ export function CamaraView() {
                   type="button"
                   onClick={abrirDescarte}
                   disabled={moves.length === 0 || saving}
-                  className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2 border border-red-500/50 text-red-400 hover:bg-red-500/10 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="order-3 sm:order-none flex-1 sm:flex-none min-h-12 px-4 py-2.5 rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2 border border-red-500/50 text-red-400 hover:bg-red-500/10 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Undo2 size={16} />
                   Descartar cambios
@@ -64,7 +65,7 @@ export function CamaraView() {
                   type="button"
                   onClick={abrirConfirmacion}
                   disabled={moves.length === 0 || saving}
-                  className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex-1 sm:flex-none min-h-12 px-4 py-2.5 rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Move size={16} />
                   Guardar cambios

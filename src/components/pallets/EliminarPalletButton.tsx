@@ -1,5 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSWRConfig } from 'swr';
@@ -23,7 +24,7 @@ export function EliminarPalletButton({ id, lote }: { id: number; lote: string })
     inFlight.current = false; setBusy(false);
   };
   return <>
-    <button type="button" title="Eliminar pallet" aria-label={`Eliminar pallet ${id} del lote ${lote}`} onClick={() => setOpen(true)} className="p-2 rounded-lg border border-[#2a2a2a] text-red-400 hover:bg-red-500/10"><Trash2 size={16} /></button>
-    {open && <ConfirmarAccionPallet id={id} lote={lote} busy={busy} error={error} onCancel={() => { setOpen(false); setError(''); }} onAccept={() => void confirm()} />}
+    <button type="button" title="Eliminar pallet" aria-label={`Eliminar pallet ${id} del lote ${lote}`} onClick={() => setOpen(true)} className="inline-flex items-center justify-center w-11 h-11 rounded-lg border border-[#2a2a2a] text-red-400 hover:bg-red-500/10"><Trash2 size={18} /></button>
+    {open && createPortal(<ConfirmarAccionPallet id={id} lote={lote} busy={busy} error={error} onCancel={() => { setOpen(false); setError(''); }} onAccept={() => void confirm()} />, document.body)}
   </>;
 }

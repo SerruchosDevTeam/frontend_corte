@@ -51,7 +51,7 @@ export function ConfirmarEdicionPallet({ options, value, saving, error, onCancel
       </div>
       <div className="border-t border-[#303030] p-5 flex justify-center gap-3">
         <button type="button" disabled={saving} onClick={onCancel} className="px-7 py-3 border border-[#363636] rounded-xl text-gray-300">Cancelar</button>
-        <button type="button" disabled={saving || changes.length === 0} onClick={onAccept} className="px-8 py-3 bg-[#e87500] rounded-xl text-white font-semibold disabled:opacity-40">{saving ? 'Guardando…' : 'Aceptar'}</button>
+        <button type="button" disabled={saving || changes.length === 0} onClick={onAccept} className="px-8 py-3 bg-[#e87500] rounded-xl text-white font-semibold disabled:opacity-40">{saving ? 'Guardando…' : 'Guardar cambios'}</button>
       </div>
     </div>
   </div>;

@@ -15,10 +15,12 @@ export function EditarPalletModal({ id, onClose }: { id: number; onClose: () => 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const [intento, setIntento] = useState(0);
   const inFlight = useRef(false);
   const dialog = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let active = true;
+    setLoading(true); setError('');
     palletEditApi.get(id).then(result => {
       if (!active) return;
       setOptions(result);
@@ -26,9 +28,12 @@ export function EditarPalletModal({ id, onClose }: { id: number; onClose: () => 
       setValue({ revision, revisionLote: result.lote.revision, alcance: 'pallet', idCerveza, idEnvase, cantidad, fechaEnvasado, nota: '' });
     }).catch(e => active && setError(e instanceof Error ? e.message : 'No se pudo cargar el pallet.'))
       .finally(() => active && setLoading(false));
+    return () => { active = false; };
+  }, [id, intento]);
+  useEffect(() => {
     const previousFocus = document.activeElement as HTMLElement | null;
     dialog.current?.focus();
-    return () => { active = false; previousFocus?.focus(); };
+    return () => { previousFocus?.focus(); };
   }, [id]);
   useEffect(() => { if (!confirm) dialog.current?.focus(); }, [confirm]);
   const save = async () => {
@@ -77,7 +82,10 @@ export function EditarPalletModal({ id, onClose }: { id: number; onClose: () => 
           {error && <p role="alert" className="text-red-400 text-sm mb-4">{error}</p>}
           <div className="flex gap-3">
           <button type="button" disabled={saving} onClick={onClose} className="flex-1 py-3 border border-[#363636] rounded-xl text-gray-300">Cancelar</button>
-          <button type="submit" disabled={loading || !value} className="flex-1 py-3 bg-amber-600 text-white rounded-xl disabled:opacity-40">Guardar cambios</button>
+          {/* Si no se pudieron cargar los datos, la acción principal permite reintentar sin cerrar la ventana. */}
+          {!loading && !options
+            ? <button type="button" onClick={() => setIntento(n => n + 1)} className="flex-1 py-3 bg-amber-600 text-white rounded-xl">Reintentar</button>
+            : <button type="submit" disabled={loading || !value} className="flex-1 py-3 bg-amber-600 text-white rounded-xl disabled:opacity-40">Guardar cambios</button>}
           </div>
         </div>
       </form>
