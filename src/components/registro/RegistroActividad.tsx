@@ -1,11 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { PackagePlus, Truck, Move, CalendarOff } from 'lucide-react';
+import { PackagePlus, Truck, Move, CalendarOff, PackageX } from 'lucide-react';
 import { useRequireRole } from '@/hooks/useRequireRole';
 import { useActividad } from '@/hooks/useActividad';
 
-type Tipo = 'Ingreso' | 'Despacho' | 'Movimiento';
+type Tipo = 'Ingreso' | 'Despacho' | 'Movimiento' | 'Eliminación';
 type Filter = 'todos' | Tipo;
 
 const localDate = (value: Date) => `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
@@ -14,6 +14,7 @@ const tipoConfig: Record<Tipo, { icon: typeof PackagePlus; badge: string; text: 
   Ingreso:    { icon: PackagePlus, badge: 'bg-emerald-500/15 border-emerald-500/30', text: 'text-emerald-400', dot: 'bg-emerald-500' },
   Despacho:   { icon: Truck,       badge: 'bg-blue-500/15 border-blue-500/30',       text: 'text-blue-400',    dot: 'bg-blue-500' },
   Movimiento: { icon: Move,        badge: 'bg-amber-500/15 border-amber-500/30',     text: 'text-amber-400',   dot: 'bg-amber-500' },
+  Eliminación: { icon: PackageX, badge: 'bg-red-500/15 border-red-500/30', text: 'text-red-400', dot: 'bg-red-500' },
 };
 
 const TABS: { id: Filter; label: string }[] = [
@@ -21,6 +22,7 @@ const TABS: { id: Filter; label: string }[] = [
   { id: 'Ingreso',    label: 'Ingresos' },
   { id: 'Despacho',   label: 'Despachos' },
   { id: 'Movimiento', label: 'Movimientos' },
+  { id: 'Eliminación', label: 'Eliminaciones' },
 ];
 
 export function RegistroActividad() {
@@ -60,8 +62,8 @@ export function RegistroActividad() {
         </div>
 
         {/* Resumen del día */}
-        <div className="grid grid-cols-3 gap-3">
-          {(['Ingreso', 'Despacho', 'Movimiento'] as Tipo[]).map(t => {
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {(['Ingreso', 'Despacho', 'Movimiento', 'Eliminación'] as Tipo[]).map(t => {
             const cfg = tipoConfig[t];
             const Icon = cfg.icon;
             return (
@@ -69,7 +71,7 @@ export function RegistroActividad() {
                 <Icon size={18} className={`${cfg.text} shrink-0`} />
                 <div className="min-w-0">
                   <p className="text-white text-lg sm:text-xl font-bold leading-none">{count(t)}</p>
-                  <p className="text-gray-400 text-xs mt-1 truncate">{t}s</p>
+                  <p className="text-gray-400 text-xs mt-1 truncate">{t === 'Eliminación' ? 'Eliminaciones' : `${t}s`}</p>
                 </div>
               </div>
             );

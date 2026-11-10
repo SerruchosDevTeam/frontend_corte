@@ -35,7 +35,7 @@ export type CreatePalletDTO = Omit<Pallet, 'id'>;
 
 export interface ActivityEntry {
   id: string;
-  tipo: 'Ingreso' | 'Despacho' | 'Movimiento' | 'Nota';
+  tipo: 'Ingreso' | 'Despacho' | 'Movimiento' | 'Eliminación' | 'Nota';
   lote: string;
   estilo: string;
   fechaHora: string; // ISO 8601

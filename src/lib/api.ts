@@ -42,6 +42,7 @@ export const requestData = <T,>(path: string, init?: RequestInit): Promise<T> =>
 
 export const api = {
   pallets: {
+    eliminarPatio: (id: string) => request<{ success: boolean; data: { eliminado: boolean; estado: 'ELIMINADO' } }>(`/pallets/${id}/patio`, { method: 'DELETE' }),
     create: async (data: CreatePalletDTO) => {
       const response = await request<CrearPalletResponse>('/pallets', {
         method: 'POST',
