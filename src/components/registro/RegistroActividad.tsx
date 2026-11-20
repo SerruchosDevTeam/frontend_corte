@@ -1,26 +1,28 @@
 'use client';
 
 import { useState } from 'react';
-import { PackagePlus, Truck, Move, CalendarOff } from 'lucide-react';
+import { PackagePlus, Truck, Move, Pencil, Trash2, CalendarOff } from 'lucide-react';
 import { useRequireRole } from '@/hooks/useRequireRole';
 import { useActividad } from '@/hooks/useActividad';
 
-type Tipo = 'Ingreso' | 'Despacho' | 'Movimiento';
+type Tipo = 'Ingreso' | 'Despacho' | 'Movimiento' | 'Edición' | 'Eliminación';
 type Filter = 'todos' | Tipo;
 
 const localDate = (value: Date) => `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
 
-const tipoConfig: Record<Tipo, { icon: typeof PackagePlus; badge: string; text: string; dot: string }> = {
-  Ingreso:    { icon: PackagePlus, badge: 'bg-emerald-500/15 border-emerald-500/30', text: 'text-emerald-400', dot: 'bg-emerald-500' },
-  Despacho:   { icon: Truck,       badge: 'bg-blue-500/15 border-blue-500/30',       text: 'text-blue-400',    dot: 'bg-blue-500' },
-  Movimiento: { icon: Move,        badge: 'bg-amber-500/15 border-amber-500/30',     text: 'text-amber-400',   dot: 'bg-amber-500' },
+const TIPOS: Tipo[] = ['Ingreso', 'Despacho', 'Movimiento', 'Edición', 'Eliminación'];
+
+const tipoConfig: Record<Tipo, { icon: typeof PackagePlus; plural: string; badge: string; text: string; dot: string }> = {
+  Ingreso:     { icon: PackagePlus, plural: 'Ingresos',      badge: 'bg-emerald-500/15 border-emerald-500/30', text: 'text-emerald-400', dot: 'bg-emerald-500' },
+  Despacho:    { icon: Truck,       plural: 'Despachos',     badge: 'bg-blue-500/15 border-blue-500/30',       text: 'text-blue-400',    dot: 'bg-blue-500' },
+  Movimiento:  { icon: Move,        plural: 'Movimientos',   badge: 'bg-amber-500/15 border-amber-500/30',     text: 'text-amber-400',   dot: 'bg-amber-500' },
+  Edición:     { icon: Pencil,      plural: 'Ediciones',     badge: 'bg-violet-500/15 border-violet-500/30',   text: 'text-violet-400',  dot: 'bg-violet-500' },
+  Eliminación: { icon: Trash2,      plural: 'Eliminaciones', badge: 'bg-red-500/15 border-red-500/30',         text: 'text-red-400',     dot: 'bg-red-500' },
 };
 
 const TABS: { id: Filter; label: string }[] = [
-  { id: 'todos',      label: 'Todos' },
-  { id: 'Ingreso',    label: 'Ingresos' },
-  { id: 'Despacho',   label: 'Despachos' },
-  { id: 'Movimiento', label: 'Movimientos' },
+  { id: 'todos', label: 'Todos' },
+  ...TIPOS.map(tipo => ({ id: tipo, label: tipoConfig[tipo].plural })),
 ];
 
 export function RegistroActividad() {
@@ -49,7 +51,7 @@ export function RegistroActividad() {
             <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>
               Ingreso y Despacho — {fechaLabel}
             </h2>
-            <p className="text-gray-400 text-sm">Historial real · Últimos 100 movimientos, filtrados por fecha</p>
+            <p className="text-gray-400 text-sm">Historial real · Últimos 100 registros, filtrados por fecha</p>
           </div>
           <input
             type="date"
@@ -60,8 +62,8 @@ export function RegistroActividad() {
         </div>
 
         {/* Resumen del día */}
-        <div className="grid grid-cols-3 gap-3">
-          {(['Ingreso', 'Despacho', 'Movimiento'] as Tipo[]).map(t => {
+        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
+          {TIPOS.map(t => {
             const cfg = tipoConfig[t];
             const Icon = cfg.icon;
             return (
@@ -69,7 +71,7 @@ export function RegistroActividad() {
                 <Icon size={18} className={`${cfg.text} shrink-0`} />
                 <div className="min-w-0">
                   <p className="text-white text-lg sm:text-xl font-bold leading-none">{count(t)}</p>
-                  <p className="text-gray-400 text-xs mt-1 truncate">{t}s</p>
+                  <p className="text-gray-400 text-xs mt-1 truncate">{cfg.plural}</p>
                 </div>
               </div>
             );
@@ -100,7 +102,7 @@ export function RegistroActividad() {
           <div className="h-full flex flex-col items-center justify-center text-center py-12">
             <CalendarOff size={40} className="text-gray-600 mb-3" />
             <p className="text-gray-400 font-medium">Sin movimientos para esta fecha en el historial reciente</p>
-            <p className="text-gray-600 text-sm mt-1">Los ingresos y despachos del día aparecerán aquí</p>
+            <p className="text-gray-600 text-sm mt-1">Los ingresos, despachos, movimientos, ediciones y eliminaciones del día aparecerán aquí</p>
           </div>
         ) : (
           <div className="relative max-w-2xl">
