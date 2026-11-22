@@ -44,6 +44,18 @@ export interface ActivityEntry {
   cantidad?: number;
 }
 
+export interface PalletDelLote {
+  id: string;
+  estado: string;
+  cantidad: number;
+  posicion: string | null;
+}
+
+export interface TrazabilidadPallet {
+  movimientos: ActivityEntry[];
+  palletsLote: PalletDelLote[];
+}
+
 export interface ConfigFIFO {
   temperatura: { min: number; max: number; alerta: number };
   limitesPorEstilo: Record<string, number>; // horas máx fuera de cámara

@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { Pallet } from '@/lib/types';
 import { useColoresCerveza } from '@/hooks/useColoresCerveza';
+import { lotesCoincidentes } from '@/lib/busqueda-lote';
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 interface BusquedaLoteProps {
@@ -21,10 +22,12 @@ export function BusquedaLote({ pallets, lote, onBuscar, isLoading, error, onRetr
   const [sinResultados, setSinResultados] = useState(false);
   const [mostrarSugerencias, setMostrarSugerencias] = useState(false);
   const lotes = useMemo(() => Array.from(new Set(pallets.map(p => p.lote))).sort(), [pallets]);
-  const sugerencias = lotes.filter(codigo => codigo.includes(entrada.trim()));
+  const sugerencias = lotes.filter(codigo => codigo.toLowerCase().includes(entrada.trim().toLowerCase()));
   const { badge } = useColoresCerveza();
-  const total = pallets.filter(p => p.lote === lote).length;
-  const estilosLote = Array.from(new Set(pallets.filter(p => p.lote === lote).map(p => p.estilo)));
+  const encontrados = lotesCoincidentes(lotes, lote);
+  const palletsEncontrados = pallets.filter(p => encontrados.includes(p.lote));
+  const total = palletsEncontrados.length;
+  const estilosLote = Array.from(new Set(palletsEncontrados.map(p => p.estilo)));
   const disabled = isLoading || !!error;
 
   const buscar = (valor: string) => {
@@ -34,7 +37,7 @@ export function BusquedaLote({ pallets, lote, onBuscar, isLoading, error, onRetr
     inputRef.current?.blur();
     setMostrarSugerencias(false);
     onBuscar(codigo);
-    setSinResultados(!pallets.some(p => p.lote === codigo));
+    setSinResultados(!lotesCoincidentes(lotes, codigo).length);
   };
 
   return (
@@ -65,7 +68,7 @@ export function BusquedaLote({ pallets, lote, onBuscar, isLoading, error, onRetr
       <p id="resultado-busqueda-lote" role="status" className="mt-3 text-sm text-gray-300">
         {disabled ? (isLoading ? 'Cargando cámara…' : 'La búsqueda no está disponible hasta cargar los datos.')
           : lote ? <>
-            {`Lote ${lote}: ${total} pallet${total !== 1 ? 's' : ''} encontrado${total !== 1 ? 's' : ''}`}
+            {`${encontrados.length > 1 ? `${encontrados.length} lotes con «${lote}»` : `Lote ${encontrados[0] ?? lote}`}: ${total} pallet${total !== 1 ? 's' : ''} encontrado${total !== 1 ? 's' : ''}`}
             {estilosLote.map(estilo => (
               <span key={estilo} style={badge(estilo)} className="ml-2 inline-block rounded border px-1.5 py-0.5 text-xs font-semibold">{estilo}</span>
             ))}
@@ -79,7 +82,7 @@ export function BusquedaLote({ pallets, lote, onBuscar, isLoading, error, onRetr
       <AlertDialog open={sinResultados && !disabled && total === 0} onOpenChange={setSinResultados}>
         <AlertDialogContent className="bg-[#1a1a1a] text-white border-[#444]">
           <AlertDialogHeader><AlertDialogTitle>Sin coincidencias</AlertDialogTitle>
-            <AlertDialogDescription>No hay pallets de ese lote en esta cámara.</AlertDialogDescription></AlertDialogHeader>
+            <AlertDialogDescription>No hay pallets con ese lote en esta cámara.</AlertDialogDescription></AlertDialogHeader>
           <AlertDialogFooter><AlertDialogAction>Entendido</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

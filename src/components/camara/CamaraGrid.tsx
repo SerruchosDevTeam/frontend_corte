@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react';
 import { AlertTriangle, Check, Clock } from 'lucide-react';
 import { FIFOStatus, Pallet } from '@/lib/types';
 import { calcularEstadoFIFO } from '@/lib/fifo';
+import { lotesCoincidentes } from '@/lib/busqueda-lote';
 import { PalletFIFOIndicator } from './PalletFIFOIndicator';
 import { ROW_LABELS, CAMARA_CAPACIDAD, LATAS_COL_MIN, LATAS_COL_MAX, LATAS_ROW_MAX, BARRILES_COL_MIN, BARRILES_COL_MAX, EXTRA_COL, EXTRA_ROW_MAX, EXTRA_INFERIOR_ROW, EXTRA_INFERIOR_COL_MAX, POSICIONES_BLOQUEADAS, POSICION_LABELS, EXTRA_ZONE_LABEL, maxNivelesPara } from '@/lib/constants';
 import { puedeApilar, esPosicionValida } from '@/lib/apilado';
@@ -119,6 +120,7 @@ export function CamaraGrid({
   }, [loteResaltado, busquedaRevision]);
 
   const { color, rgb, estilos } = useColoresCerveza();
+  const lotesResaltados = lotesCoincidentes(pallets.map(p => p.lote), loteResaltado);
   const getStackAt = (row: number, col: number) =>
     pallets
       .filter(p => p.estado === 'En Cámara' && p.posicion.row === row && p.posicion.col === col)
@@ -244,7 +246,7 @@ export function CamaraGrid({
     } ${
       modoReorganizar && hayEspacio ? 'outline outline-1 outline-offset-1 outline-amber-500/50' : ''
     }`;
-    const topeCoincide = !!loteResaltado && palletTope?.lote === loteResaltado;
+    const topeCoincide = !!palletTope && lotesResaltados.includes(palletTope.lote);
     // Con búsqueda activa se atenúa lo que no coincide; el fondo sigue mostrando el estilo.
     const atenuado = (coincide: boolean) => (loteResaltado && !coincide ? 'opacity-35' : '');
 
@@ -263,7 +265,7 @@ export function CamaraGrid({
             const estadoNivel = calcularEstadoFIFO(p);
             const nivelSeleccionado = selectedPallet?.id === p.id;
             const estaArrastrandose = draggingPallet?.id === p.id;
-            const coincideLote = !!loteResaltado && p.lote === loteResaltado;
+            const coincideLote = lotesResaltados.includes(p.lote);
             return (
               <button
                 key={coincideLote ? `${p.id}-${busquedaRevision}` : p.id}

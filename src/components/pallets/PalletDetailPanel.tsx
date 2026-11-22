@@ -1,19 +1,26 @@
 'use client';
 
-import { X, FileText, Calendar, Package, Truck, AlertTriangle, Clock, CheckCircle } from 'lucide-react';
+import { X, FileText, Calendar, Package, Truck, AlertTriangle, Clock, CheckCircle, History, Boxes } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Pallet } from '@/lib/types';
 import { calcularVencimiento } from '@/lib/vencimiento';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
+import { useTrazabilidadPallet } from '@/hooks/useTrazabilidadPallet';
 
 interface PalletDetailPanelProps {
   pallet: Pallet | null;
   onClose: () => void;
   onUpdate: (pallet: Pallet, nota: string) => Promise<void>;
   onDespacho: (pallet: Pallet) => void;
+  pallets?: Pallet[];
+  onSelectPallet?: (pallet: Pallet) => void;
 }
 
-export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: PalletDetailPanelProps) {
+export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho, pallets = [], onSelectPallet }: PalletDetailPanelProps) {
+  const { trazabilidad, error: errorTrazabilidad, isLoading: cargandoTrazabilidad, mutate: recargarTrazabilidad } = useTrazabilidadPallet(pallet?.id);
+  // Un movimiento o despacho hecho con el panel abierto cambia estos datos.
+  const huellaPallet = pallet ? JSON.stringify([pallet.posicion, pallet.cantidad, pallet.estado]) : '';
+  useEffect(() => { if (huellaPallet) void recargarTrazabilidad(); }, [huellaPallet]);
   const [nota, setNota] = useState('');
   const [editandoNota, setEditandoNota] = useState(false);
   const [guardandoNota, setGuardandoNota] = useState(false);
@@ -169,6 +176,48 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: Pal
                 </div>
               </div>
             )}
+
+            {/* Pallets del lote */}
+            <div>
+              <div className="flex items-center gap-2 mb-2">
+                <Boxes className="text-amber-400" size={15} />
+                <span className="text-gray-400 text-sm font-medium">Pallets del Lote{trazabilidad ? ` (${trazabilidad.palletsLote.length})` : ''}</span>
+              </div>
+              {trazabilidad ? <ul className="space-y-2">
+                {trazabilidad.palletsLote.map(p => {
+                  const actual = p.id === pallet.id;
+                  const enCamara = pallets.find(item => item.id === p.id);
+                  const contenido = <>
+                    <span className="text-white">Pallet {p.id}{actual ? ' · este pallet' : ''}</span>
+                    <span className="block text-gray-500 text-xs mt-0.5">{p.estado}{p.posicion ? ` · ${p.posicion}` : ''} · {p.cantidad} {pallet.envase === 'Barril' ? 'barriles' : 'cajas'}</span>
+                  </>;
+                  return <li key={p.id}>
+                    {enCamara && !actual && onSelectPallet
+                      ? <button type="button" onClick={() => onSelectPallet(enCamara)} className="w-full text-left bg-[#0f0f0f] border border-[#2a2a2a] hover:border-amber-500/50 rounded-lg p-3 text-sm">{contenido}</button>
+                      : <div className="bg-[#0f0f0f] border border-[#2a2a2a] rounded-lg p-3 text-sm">{contenido}</div>}
+                  </li>;
+                })}
+              </ul> : !errorTrazabilidad && <p className="text-gray-500 text-sm">{cargandoTrazabilidad ? 'Cargando…' : ''}</p>}
+            </div>
+
+            {/* Historial de movimientos */}
+            <div>
+              <div className="flex items-center gap-2 mb-2">
+                <History className="text-amber-400" size={15} />
+                <span className="text-gray-400 text-sm font-medium">Historial de Movimientos</span>
+              </div>
+              {errorTrazabilidad && !trazabilidad ? <div role="alert" className="text-sm text-red-400">
+                <p>No se pudo cargar el historial de movimientos.</p>
+                <button type="button" onClick={() => { void recargarTrazabilidad(); }} className="mt-1 underline text-white">Reintentar</button>
+              </div> : trazabilidad?.movimientos.length ? <ul className="space-y-2">
+                {trazabilidad.movimientos.map(m => (
+                  <li key={m.id} className="bg-[#0f0f0f] border border-[#2a2a2a] rounded-lg p-3 text-sm">
+                    <p className="text-white">{m.descripcion}</p>
+                    <p className="text-gray-500 text-xs mt-0.5">{new Date(m.fechaHora).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' })} · {m.usuario}{m.cantidad ? ` · ${m.cantidad} ${pallet.envase === 'Barril' ? 'barriles' : 'cajas'}` : ''}</p>
+                  </li>
+                ))}
+              </ul> : <p className="text-gray-500 text-sm">{cargandoTrazabilidad ? 'Cargando…' : 'Sin movimientos registrados.'}</p>}
+            </div>
 
             {/* Nueva nota */}
             {editandoNota && <div>
