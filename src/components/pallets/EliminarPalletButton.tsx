@@ -19,7 +19,7 @@ export function EliminarPalletButton({ id, lote }: { id: number; lote: string })
     catch (e) { setError(e instanceof Error ? e.message : 'No se pudo eliminar el pallet.'); inFlight.current = false; setBusy(false); return; }
     setOpen(false);
     try {
-      await mutate(key => typeof key === 'string' ? ['/pallets/lista', '/actividad', INVENTORY_KEY].includes(key) : Array.isArray(key) && ['inventario-ubicacion', 'warehouse-pallet-detail'].includes(key[0]));
+      await mutate(key => typeof key === 'string' ? ['/pallets/lista', '/actividad', INVENTORY_KEY].includes(key) || (key.startsWith('/pallets/') && (key.endsWith('/trazabilidad') || key.endsWith('/notas'))) : Array.isArray(key) && ['inventario-ubicacion', 'warehouse-pallet-detail'].includes(key[0]));
       toast.success('Pallet marcado como Eliminado.', { position: 'top-right', duration: 4000 });
     } catch { toast.warning('El pallet se marcó como Eliminado. Actualiza la página para ver los datos.'); }
     inFlight.current = false; setBusy(false);

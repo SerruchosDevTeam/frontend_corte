@@ -48,7 +48,7 @@ export function EditarPalletModal({ id, onClose }: { id: number; onClose: () => 
     // Un error al refrescar no debe ofrecer repetir una escritura ya confirmada.
     try {
       await mutate(key => typeof key === 'string'
-        ? ['/warehouses/main/grid', '/pallets/lista', '/actividad', INVENTORY_KEY].includes(key)
+        ? ['/warehouses/main/grid', '/pallets/lista', '/actividad', INVENTORY_KEY].includes(key) || (key.startsWith('/pallets/') && (key.endsWith('/trazabilidad') || key.endsWith('/notas')))
         : Array.isArray(key) && ['inventario-ubicacion', 'warehouse-pallet-detail'].includes(key[0]));
       toast.success(value.alcance === 'lote' ? `Cambios guardados en ${options?.lote.cantidadPallets ?? 0} pallets del lote.` : 'Cambios guardados en el pallet.', { position: 'top-right', duration: 4000 });
     } catch { toast.warning('Los cambios se guardaron. Actualiza la página para verlos.'); }

@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { useColoresCerveza } from '@/hooks/useColoresCerveza';
 import { EstadoVencimiento } from '@/components/pallets/EstadoVencimiento';
 import { PalletInfoCard } from '@/components/pallets/PalletInfoCard';
+import { HistorialPallet } from '@/components/pallets/HistorialPallet';
 
 const fecha = (value: string) => new Date(value).toLocaleDateString('es-CL', { timeZone: 'UTC' });
 const fechaNota = (value: string) => new Date(value).toLocaleString('es-CL');
@@ -81,6 +82,7 @@ export function DetallePalletPatio({ id, location, onClose }: { id: number; loca
                 <p className="text-gray-500 text-xs mt-2">{nota.autor} · {fechaNota(nota.fecha)}</p>
               </article>)}</div>}
           </section>
+          <HistorialPallet idPallet={String(id)} envase={data.envase} />
           {editandoNota && <div>
             <label htmlFor="ubicacion-nota-calidad" className="text-gray-400 text-sm font-medium block mb-2">Nueva nota de calidad</label>
             <textarea id="ubicacion-nota-calidad" autoFocus maxLength={2000} disabled={guardando} value={nota} onChange={e => setNota(e.target.value)} rows={3}

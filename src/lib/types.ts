@@ -45,6 +45,18 @@ export interface ActivityEntry {
   unidad?: string;
 }
 
+export interface PalletDelLote {
+  id: string;
+  estado: string;
+  cantidad: number;
+  posicion: string | null;
+}
+
+export interface TrazabilidadPallet {
+  movimientos: ActivityEntry[];
+  palletsLote: PalletDelLote[];
+}
+
 export type FIFOStatus = 'critico' | 'preventivo' | 'activo';
 
 export interface UpdatePalletDTO {

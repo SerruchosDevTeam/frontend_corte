@@ -27,7 +27,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return result.data;
 }
 export const palletEditApi = {
-  permissions: () => request<{ editar: boolean; reorganizar: boolean }>('/permisos'),
+  permissions: () => request<{ editar: boolean; reorganizar: boolean; historial: boolean }>('/permisos'),
   get: (id: number) => request<EditOptions>(`/${id}/edicion`),
   save: (id: number, data: EditInput) => request<{ guardado: boolean; ids: number[] }>(`/${id}/datos`, { method: 'PUT', body: JSON.stringify(data) }),
 };

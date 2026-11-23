@@ -1,5 +1,8 @@
 'use client';
 
+import { useState } from 'react';
+import { usePallets } from '@/hooks/usePallets';
+import { BusquedaLote } from './BusquedaLote';
 import { usePalletPermissions } from '@/hooks/usePalletPermissions';
 import { Move, Undo2, X } from 'lucide-react';
 import { CamaraGrid } from './CamaraGrid';
@@ -18,6 +21,9 @@ export function CamaraView() {
     abrirDescarte, cancelarDescarte, descartarCambios,
     applyDrop, handlePalletClick, setMovingPallet, handleCellDragOver, handleCellDragLeave,
   } = useReorganizarCamara(pallets, selectPallet, reorganizarPallets, logout);
+  const { isLoading, error, mutate } = usePallets();
+  const [loteBuscado, setLoteBuscado] = useState('');
+  const [busquedaRevision, setBusquedaRevision] = useState(0);
 
   return (
     <div className="p-4 sm:p-8">
@@ -82,7 +88,14 @@ export function CamaraView() {
           {moves.length} movimiento{moves.length !== 1 ? 's' : ''} pendiente{moves.length !== 1 ? 's' : ''} de guardar
         </div>
       )}
-
+      <BusquedaLote
+         pallets={projectedEnCamara}
+         lote={loteBuscado}
+         onBuscar={lote => { setLoteBuscado(lote); setBusquedaRevision(r => r + 1); }}
+         isLoading={isLoading}
+         error={error}
+         onRetry={() => { void mutate().catch(() => undefined); }}
+       />
       <CamaraGrid
         pallets={projectedEnCamara}
         onPalletClick={handlePalletClick}
@@ -98,6 +111,8 @@ export function CamaraView() {
         onCellDragOver={handleCellDragOver}
         onCellDragLeave={handleCellDragLeave}
         onCellDrop={applyDrop}
+        loteResaltado={!isLoading && !error && !modoReorganizar ? loteBuscado : ''}
+        busquedaRevision={busquedaRevision}
       />
 
       {confirmOpen && (
