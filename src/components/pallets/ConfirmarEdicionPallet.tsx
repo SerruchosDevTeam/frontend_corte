@@ -19,12 +19,12 @@ export function ConfirmarEdicionPallet({ options, value, saving, error, onCancel
     `Envase: ${envase(value.idEnvase)}`,
     `Cantidad por pallet: ${value.cantidad}`,
     `Fecha de envase: ${fecha(value.fechaEnvasado)}; el vencimiento se ajustará si cambia la fecha o la cerveza.`,
-    ...value.notas.map(nota => `Se actualizará la nota #${nota.idNota} del pallet #${nota.idPallet}.`),
+    value.nota.trim() && 'Se agregará la nota de calidad a cada pallet.',
   ] : [
     current.idEnvase !== value.idEnvase && `Envase: ${envase(current.idEnvase)} → ${envase(value.idEnvase)}`,
     current.cantidad !== value.cantidad && `Cantidad: ${current.cantidad} → ${value.cantidad}`,
     current.fechaEnvasado !== value.fechaEnvasado && `Fecha de envase: ${fecha(current.fechaEnvasado)} → ${fecha(value.fechaEnvasado)}; el vencimiento se ajustará.`,
-    ...value.notas.map(nota => `Se actualizará la nota #${nota.idNota} del pallet #${nota.idPallet}.`),
+    value.nota.trim() && 'Se agregará una nota de calidad.',
   ]).filter((item): item is string => typeof item === 'string' && item.length > 0);
   return <div className="fixed inset-0 z-[80] bg-black/75 flex items-center justify-center p-3">
     <div ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="confirmar-edicion-title"
@@ -51,7 +51,7 @@ export function ConfirmarEdicionPallet({ options, value, saving, error, onCancel
       </div>
       <div className="border-t border-[#303030] p-5 flex justify-center gap-3">
         <button type="button" disabled={saving} onClick={onCancel} className="px-7 py-3 border border-[#363636] rounded-xl text-gray-300">Cancelar</button>
-        <button type="button" disabled={saving || changes.length === 0} onClick={onAccept} className="px-8 py-3 bg-[#e87500] rounded-xl text-white font-semibold disabled:opacity-40">{saving ? 'Guardando…' : 'Aceptar'}</button>
+        <button type="button" disabled={saving || changes.length === 0} onClick={onAccept} className="px-8 py-3 bg-[#e87500] rounded-xl text-white font-semibold disabled:opacity-40">{saving ? 'Guardando…' : 'Guardar cambios'}</button>
       </div>
     </div>
   </div>;

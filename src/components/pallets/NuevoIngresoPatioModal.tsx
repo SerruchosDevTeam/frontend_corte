@@ -15,7 +15,9 @@ const CANTIDAD_MAX = 60;
 const PALLETS_MAX = 999;
 const cantidadesIniciales: Record<string, number> = { lager: 48, ipa: 36, ambar: 40, stout: 32 };
 
-const anioLote = () => new Intl.DateTimeFormat('en-US', { year: '2-digit', timeZone: 'America/Santiago' }).format(new Date());
+// Extraer la parte del año evita literales como el apóstrofo de «’26» en algunas versiones de Intl.
+const anioLote = () => new Intl.DateTimeFormat('en-US', { year: 'numeric', timeZone: 'America/Santiago' })
+  .formatToParts(new Date()).find(part => part.type === 'year')!.value.slice(-2);
 
 function generarLote(): string {
   return `${anioLote()}-${String(Math.floor(Math.random() * 999) + 1).padStart(3, '0')}`;

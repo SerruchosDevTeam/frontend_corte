@@ -108,6 +108,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
               </div>
               <button
                 onClick={logout}
+                data-cerrar-sesion
                 title="Cerrar sesión"
                 className="text-gray-500 hover:text-amber-500 transition-colors flex-shrink-0"
               >
@@ -119,6 +120,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
         {collapsed && (
           <button
             onClick={logout}
+            data-cerrar-sesion
             title="Cerrar sesión"
             className="text-gray-500 hover:text-amber-500 transition-colors flex-shrink-0"
           >

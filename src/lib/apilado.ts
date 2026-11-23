@@ -83,6 +83,16 @@ export const aplicarMovimiento = (pallets: Pallet[], palletId: string, destino: 
   return next;
 };
 
+// Resultado neto de reorganizar: solo los pallets cuya posición final difiere de la
+// inicial, incluidos los que cambiaron de nivel al compactarse o insertarse otro.
+export const movimientosNetos = (base: Pallet[], proyectado: Pallet[]): Pallet[] =>
+  proyectado.filter(p => {
+    const inicial = base.find(b => b.id === p.id);
+    if (!inicial) return false;
+    const { row, col, nivel = 1 } = inicial.posicion;
+    return p.posicion.row !== row || p.posicion.col !== col || (p.posicion.nivel ?? 1) !== nivel;
+  });
+
 // Red de seguridad: recompacta todas las celdas (idempotente) para que nunca
 // haya niveles duplicados ni huecos en los datos persistidos.
 export const compactarTodasLasCeldas = (pallets: Pallet[]): Pallet[] => {

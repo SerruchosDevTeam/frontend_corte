@@ -2,7 +2,7 @@
 import { useEffect, useRef } from 'react';
 import { PackageX } from 'lucide-react';
 
-export function ConfirmarEliminarPallet({ id, lote, busy, error, onCancel, onAccept }: {
+export function ConfirmarAccionPallet({ id, lote, busy, error, onCancel, onAccept }: {
   id: number; lote: string; busy: boolean; error: string;
   onCancel: () => void; onAccept: () => void;
 }) {
@@ -20,7 +20,7 @@ export function ConfirmarEliminarPallet({ id, lote, busy, error, onCancel, onAcc
       </div>
       <div className="border-t border-[#303030] p-5 flex justify-center gap-3">
         <button type="button" disabled={busy} onClick={onCancel} className="px-7 py-3 border border-[#363636] rounded-xl text-gray-300">Cancelar</button>
-        <button type="button" disabled={busy} onClick={onAccept} className="px-8 py-3 rounded-xl text-white font-semibold disabled:opacity-40 bg-red-600 hover:bg-red-700">{busy ? 'Guardando…' : 'Aceptar'}</button>
+        <button type="button" disabled={busy} onClick={onAccept} className="px-8 py-3 rounded-xl text-white font-semibold disabled:opacity-40 bg-red-600 hover:bg-red-700">{busy ? 'Actualizando…' : 'Aceptar'}</button>
       </div>
     </div>
   </div>;

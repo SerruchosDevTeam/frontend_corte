@@ -1,84 +1,64 @@
 'use client';
-import { CheckCircle, ChevronDown } from 'lucide-react';
+import { Boxes, CheckCircle, Package } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useColoresCerveza } from '@/hooks/useColoresCerveza';
 import type { EditInput, EditOptions } from '@/lib/pallet-edit-api';
 import { EditarNotasCalidad } from './EditarNotasCalidad';
 
 const control = 'block w-full min-h-[52px] bg-[#0f0f0f] border border-[#363636] rounded-xl px-4 py-3 text-white text-base disabled:opacity-60';
-function Paso({ numero, children }: { numero: number; children: React.ReactNode }) {
-  return <h3 className="flex items-center gap-2 mb-3 text-white font-medium text-sm">
-    <span className="w-6 h-6 rounded-full bg-amber-600 text-white text-xs flex items-center justify-center font-bold shrink-0">{numero}</span>{children}
-  </h3>;
+function Paso({ numero, children }: { numero: number; children: ReactNode }) {
+  return <h3 className="flex items-center gap-2 mb-3 text-white font-medium text-sm"><span className="w-7 h-7 rounded-full bg-amber-600 text-white flex items-center justify-center font-bold">{numero}</span>{children}</h3>;
 }
-export function EditarPalletCampos({ options, value, onChange }: {
+
+export function EditarPalletCampos({ options, value, onChange, alcanceSeleccionado, onSeleccionarAlcance }: {
   options: EditOptions; value: EditInput; onChange: (next: EditInput) => void;
+  alcanceSeleccionado: boolean; onSeleccionarAlcance: (alcance: EditInput['alcance']) => void;
 }) {
   const { color, rgb } = useColoresCerveza();
   const set = (key: 'idCerveza' | 'idEnvase' | 'cantidad' | 'fechaEnvasado', next: string | number) => onChange({ ...value, [key]: next });
   const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date());
-  const states: Record<string, string> = { PATIO: 'En patio' };
-  const posicion = options.pallet.posicion;
   const soloPallet = value.alcance === 'pallet';
-  return <div className="space-y-6">
-    <section>
-      <Paso numero={1}>¿Qué deseas editar?</Paso>
-      <div className="grid grid-cols-2 gap-2" role="group" aria-label="Alcance de la edición">
-        <button type="button" aria-pressed={soloPallet}
-          onClick={() => onChange({ ...value, alcance: 'pallet', idCerveza: options.pallet.idCerveza,
-            notas: value.notas.filter(nota => nota.idPallet === options.pallet.id) })}
-          className={`rounded-xl border px-3 py-3 text-sm transition-all hover:scale-[1.02] ${soloPallet ? 'border-amber-500 bg-amber-500/15 text-white' : 'border-[#363636] text-gray-400 hover:border-amber-500/50 hover:text-white'}`}>Solo pallet #{options.pallet.id}</button>
-        <button type="button" aria-pressed={!soloPallet} disabled={!options.lote.edicionMasivaDisponible}
-          onClick={() => onChange({ ...value, alcance: 'lote' })}
-          className={`rounded-xl border px-3 py-3 text-sm transition-all hover:scale-[1.02] disabled:opacity-40 disabled:hover:scale-100 ${!soloPallet ? 'border-amber-500 bg-amber-500/15 text-white' : 'border-[#363636] text-gray-400 hover:border-amber-500/50 hover:text-white'}`}>Todo el lote · {options.lote.cantidadPallets} pallets</button>
-      </div>
-      <p className="text-sm text-gray-400 mt-3">{soloPallet
-        ? 'Los cambios se aplicarán solo a este pallet. Para cambiar la cerveza, selecciona todo el lote.'
-        : `La cerveza y los demás valores se aplicarán a los ${options.lote.cantidadPallets} pallets del lote. Cada nota se edita por separado.`}</p>
-      {!options.lote.edicionMasivaDisponible && <p className="text-xs text-amber-400 mt-2">La edición masiva requiere que todos los pallets activos del lote estén disponibles en Patio.</p>}
-    </section>
-    <section>
-      <Paso numero={2}>Tipo de cerveza</Paso>
-      <div className="grid grid-cols-2 gap-3" role="group" aria-label="Tipo de cerveza">
-        {options.cervezas.map((cerveza, index) => {
-          const selected = value.idCerveza === cerveza.idCerveza;
-          const disabled = soloPallet || (!cerveza.activo && !selected);
-          return <button key={cerveza.idCerveza} type="button" aria-pressed={selected} disabled={disabled}
-            onClick={() => set('idCerveza', cerveza.idCerveza)}
-            style={{ backgroundColor: rgb(cerveza.nombreCerveza).bg, borderColor: selected ? '#ffffff' : color(cerveza.nombreCerveza) }}
-            className={`${options.cervezas.length % 2 === 1 && index === options.cervezas.length - 1 ? 'col-span-2 w-[calc(50%_-_0.375rem)] justify-self-center' : ''} border-2 rounded-xl p-3.5 text-left transition-all duration-200 ease-out ${selected ? 'ring-2 ring-white ring-offset-2 ring-offset-[#1a1a1a] scale-[1.02] shadow-lg shadow-white/10' : 'hover:brightness-110 hover:scale-[1.01]'} disabled:cursor-not-allowed disabled:hover:scale-100`}>
-            <span className="flex items-center justify-between gap-2 text-white font-semibold text-sm">{cerveza.nombreCerveza}{selected && <CheckCircle size={16} aria-hidden="true" />}</span>
-            <span className="block text-gray-400 text-xs mt-1">Máx. {cerveza.horasMaxFueraACamara}h fuera de cámara{!cerveza.activo ? ' · Inactiva' : ''}</span>
-          </button>;
-        })}
-      </div>
-      {soloPallet && <p className="text-xs text-gray-500 mt-2">Para cambiar la cerveza, selecciona «Todo el lote».</p>}
-    </section>
-    <section>
-      <Paso numero={3}>Envase</Paso>
-      <div className="relative">
-        <select aria-label="Envase" className={`${control} h-[52px] appearance-none pr-12`} value={value.idEnvase} onChange={e => set('idEnvase', Number(e.target.value))}>
-          {options.envases.map(item => <option key={item.idEnvase} value={item.idEnvase} disabled={!item.activo && item.idEnvase !== options.pallet.idEnvase}>{item.nombreEnvase}{!item.activo ? ' (inactivo)' : ''}</option>)}
-        </select>
-        <ChevronDown aria-hidden="true" size={20} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-gray-400" />
-      </div>
-    </section>
-    <section>
-      <Paso numero={4}>Cantidad de cajas o barriles</Paso>
-      <input aria-label="Cantidad de cajas o barriles" required type="number" min={1} max={60} step={1} className={control} value={value.cantidad || ''} onChange={e => set('cantidad', Number(e.target.value))} />
-    </section>
-    <section>
-      <Paso numero={5}>Fecha de envase</Paso>
-      <input aria-label="Fecha de envase" required type="date" max={hoy} className={control} value={value.fechaEnvasado} onChange={e => set('fechaEnvasado', e.target.value)} />
-      <p className="text-xs text-gray-500 mt-2">Puedes elegir una fecha hasta hoy. Al cambiarla, el vencimiento se ajusta automáticamente.</p>
-    </section>
-    <div className="rounded-xl bg-[#0f0f0f] p-3 text-sm text-gray-400">
-      <p>Estado: {states[options.pallet.estado] ?? options.pallet.estado}</p>
-      <p>Ubicación: {options.pallet.bodega} · {posicion}</p>
-      <p className="text-xs mt-1">La posición no se modifica desde este formulario.</p>
-    </div>
-    <section>
-      <Paso numero={6}>Notas de calidad existentes</Paso>
-      <EditarNotasCalidad options={options} value={value} onChange={onChange} />
-    </section>
+  const pasoEnvase = soloPallet ? 2 : 3;
+  const alcance = <div className="grid grid-cols-2 gap-3" role="group" aria-label="¿Qué deseas editar?">
+    {(['pallet', 'lote'] as const).map(tipo => {
+      const selected = alcanceSeleccionado && value.alcance === tipo;
+      return <button key={tipo} type="button" aria-pressed={selected} disabled={tipo === 'lote' && !options.lote.edicionMasivaDisponible}
+        onClick={() => onSeleccionarAlcance(tipo)}
+        className={`border-2 rounded-xl px-3 py-4 flex flex-col items-center justify-center gap-2 transition-all duration-200 ease-out disabled:opacity-40 ${selected ? 'border-white bg-amber-500/15 ring-1 ring-amber-400 scale-[1.05] -translate-y-1 shadow-lg shadow-black/30' : 'border-[#2a2a2a] bg-[#0f0f0f] hover:border-[#3a3a3a] hover:scale-[1.01]'}`}>
+        {tipo === 'pallet' ? <Package aria-hidden="true" size={28} className="text-gray-300" /> : <Boxes aria-hidden="true" size={28} className="text-gray-300" />}
+        <span className={`text-sm font-medium ${selected ? 'text-amber-300' : 'text-gray-300'}`}>{tipo === 'pallet' ? `Solo pallet #${options.pallet.id}` : `Todo el lote ${options.pallet.lote} · ${options.lote.cantidadPallets} pallets`}</span>
+      </button>;
+    })}
+  </div>;
+  if (!alcanceSeleccionado) return <section><Paso numero={1}>¿Qué deseas editar?</Paso>{alcance}</section>;
+  return <div className="space-y-5">
+    <section><Paso numero={1}>¿Qué deseas editar?</Paso>{alcance}</section>
+    <p className="text-sm text-gray-400">{soloPallet ? 'Los cambios se aplicarán solo a este pallet. Para cambiar la cerveza, elige todo el lote.' : `Los cambios se aplicarán a los ${options.lote.cantidadPallets} pallets del lote.`}</p>
+    {!soloPallet && <section><Paso numero={2}>Tipo de cerveza</Paso><div className="grid grid-cols-2 gap-3">
+      {options.cervezas.map((cerveza, index) => {
+        const selected = value.idCerveza === cerveza.idCerveza;
+        return <button key={cerveza.idCerveza} type="button" disabled={!cerveza.activo && !selected} aria-pressed={selected}
+          onClick={() => set('idCerveza', cerveza.idCerveza)} style={{ backgroundColor: rgb(cerveza.nombreCerveza).bg, borderColor: selected ? '#ffffff' : color(cerveza.nombreCerveza) }}
+          className={`${options.cervezas.length % 2 === 1 && index === options.cervezas.length - 1 ? 'col-span-2 w-[calc(50%_-_0.375rem)] justify-self-center' : ''} border-2 rounded-xl p-3.5 text-left transition-all duration-200 ease-out ${selected ? 'border-white ring-2 ring-white ring-offset-2 ring-offset-[#1a1a1a] scale-[1.03] -translate-y-1 shadow-lg shadow-white/10' : 'enabled:hover:brightness-110 enabled:hover:scale-[1.01]'}`}>
+          <div className="flex items-center justify-between mb-1"><span className="text-white font-semibold text-sm">{cerveza.nombreCerveza}</span>{selected && <CheckCircle aria-hidden="true" size={14} className="text-white" />}</div>
+          <p className="text-gray-400 text-xs leading-tight">Máx. {cerveza.horasMaxFueraACamara}h fuera de cámara desde el envasado</p></button>;
+      })}
+    </div></section>}
+    <section><Paso numero={pasoEnvase}>Envase</Paso><div className="grid grid-cols-2 gap-3" role="group" aria-label="Tipo de envase">
+      {options.envases.map(envase => {
+        const selected = value.idEnvase === envase.idEnvase;
+        const lata = envase.nombreEnvase.toLowerCase().includes('lata');
+        return <button key={envase.idEnvase} type="button" aria-pressed={selected}
+          disabled={!envase.activo && envase.idEnvase !== options.pallet.idEnvase} onClick={() => set('idEnvase', envase.idEnvase)}
+          className={`border-2 rounded-xl px-3 py-4 flex flex-col items-center justify-center gap-2 transition-all duration-200 ease-out disabled:opacity-40 ${selected ? 'border-white bg-amber-500/15 ring-1 ring-amber-400 scale-[1.05] -translate-y-1 shadow-lg shadow-black/30' : 'border-[#2a2a2a] bg-[#0f0f0f] hover:border-[#3a3a3a] hover:scale-[1.01]'}`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={lata ? '/lata.webp' : '/barril.webp'} alt="" aria-hidden="true" className={`object-contain ${lata ? 'w-9 h-9' : 'w-12 h-12'}`} />
+          <span className={`text-sm font-medium ${selected ? 'text-amber-300' : 'text-gray-300'}`}>{envase.nombreEnvase}{!envase.activo ? ' (inactivo)' : ''}</span>
+        </button>;
+      })}
+    </div></section>
+    <section><Paso numero={pasoEnvase + 1}>Cantidad de cajas o barriles</Paso><input required type="number" min={1} max={60} step={1} className={control} value={value.cantidad || ''} onChange={e => set('cantidad', Number(e.target.value))} /></section>
+    <section><Paso numero={pasoEnvase + 2}>Fecha de envase</Paso><input aria-label="Fecha de envase" required type="date" max={hoy} className={control} value={value.fechaEnvasado} onChange={e => set('fechaEnvasado', e.target.value)} /><p className="mt-2 text-xs text-gray-500">Puedes elegir una fecha hasta hoy. El vencimiento se ajusta automáticamente.</p></section>
+    <section><Paso numero={pasoEnvase + 3}>Notas de calidad existentes</Paso><EditarNotasCalidad options={options} value={value} onChange={onChange} /></section>
   </div>;
 }

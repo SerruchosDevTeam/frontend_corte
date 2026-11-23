@@ -1,4 +1,4 @@
-import { API_BASE } from './api';
+import { API_BASE, conectar } from './api';
 
 export interface PalletEditData {
   id: number; lote: string; revision: string; idCerveza: number; idEnvase: number;
@@ -12,14 +12,14 @@ export interface EditOptions {
   envases: { idEnvase: number; nombreEnvase: string; activo: boolean }[];
   notas: { idNota: number; idPallet: number; contenido: string; fecha: string }[];
 }
-export interface NotaEditada { idNota: number; idPallet: number; contenidoOriginal: string; contenido: string }
 export type EditInput = Pick<PalletEditData, 'revision' | 'idCerveza' | 'idEnvase' | 'cantidad' | 'fechaEnvasado'> & {
-  revisionLote: string; alcance: 'pallet' | 'lote'; notas: NotaEditada[];
+  revisionLote: string; alcance: 'pallet' | 'lote'; nota: string;
+  notas: { idNota: number; idPallet: number; contenidoOriginal: string; contenido: string }[];
 };
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const token = localStorage.getItem('corte_token');
   if (!token) throw new Error('Inicia sesión para editar pallets.');
-  const response = await fetch(`${API_BASE}/pallets${path}`, {
+  const response = await conectar(`${API_BASE}/pallets${path}`, {
     ...init, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
   });
   const result = await response.json();
@@ -27,7 +27,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return result.data;
 }
 export const palletEditApi = {
-  permissions: () => request<{ editar: boolean }>('/permisos'),
+  permissions: () => request<{ editar: boolean; reorganizar: boolean }>('/permisos'),
   get: (id: number) => request<EditOptions>(`/${id}/edicion`),
   save: (id: number, data: EditInput) => request<{ guardado: boolean; ids: number[] }>(`/${id}/datos`, { method: 'PUT', body: JSON.stringify(data) }),
 };

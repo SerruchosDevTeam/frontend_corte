@@ -618,3 +618,26 @@ Las decisiones de UX están respaldadas por una [evaluación heurística de Niel
 | Coordenadas A–E / 1–5 unificadas | H4 Consistencia | Eliminar doble estándar (0-indexado vs letras) |
 
 **No modificar estas decisiones sin re-validar con la evaluación heurística.**
+
+## HU-12 — Editar pallets y reorganizar
+
+La edición actual requiere el backend Express de HU-12 con el esquema original de
+`lote` y `pallet` (ver README del backend). Se abre desde **Editar pallet** en el detalle
+o desde los lápices de **Patio** y **Bodega 2**. Los permisos actuales se consultan
+al backend: Jefe de planta y Calidad pueden editar y reorganizar.
+
+- `EditarPalletButton.tsx`: puntos de entrada compartidos.
+- `EditarPalletModal.tsx`: carga, guardado y actualización de vistas.
+- `EditarPalletCampos.tsx`: permite escoger entre corregir un pallet o todos los pallets disponibles del lote. Cerveza se habilita con el alcance del lote.
+- `ConfirmarEdicionPallet.tsx`: confirmación separada con resumen de los cambios antes de guardar.
+- `pallet-edit-api.ts` / `usePalletPermissions.ts`: comunicación y permisos.
+- `useReorganizarCamara.ts`: estado local, movimientos, guardado y salida de reorganización.
+- `ConfirmarReorganizacion.tsx`: confirmación, cancelación y descarte.
+
+Con **Solo pallet**, envase, cantidad, ingreso, vencimiento y nota cambian únicamente
+en el pallet identificado en Detalles. Con **Todo el lote**, el formulario aplica
+esos valores a todos sus pallets y permite corregir la cerveza compartida. La
+confirmación explica el alcance antes de guardar. Envasado permanece en el lote. El estado y la
+ubicación dependen del flujo operativo; para mover dentro de cámara se usa
+**Reorganizar**. La edición no conserva fotos. Un conflicto de revisión solicita
+cerrar y reabrir el formulario, evitando sobrescribir una edición ajena.
