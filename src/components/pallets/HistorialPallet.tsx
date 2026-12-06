@@ -1,7 +1,6 @@
 'use client';
 import { History, Boxes } from 'lucide-react';
 import { useTrazabilidadPallet } from '@/hooks/useTrazabilidadPallet';
-import { usePalletPermissions } from '@/hooks/usePalletPermissions';
 import { ApiError } from '@/lib/api';
 
 interface Props {
@@ -13,10 +12,7 @@ interface Props {
 const unidad = (envase: string) => /barril/i.test(envase) ? 'barriles' : 'cajas';
 
 export function HistorialPallet({ idPallet, envase, onSelectPallet }: Props) {
-  const { historial } = usePalletPermissions();
-  // Los hooks no pueden ir dentro de un if: se llama siempre, con id undefined si no hay permiso.
-  const { trazabilidad, error, isLoading, mutate } = useTrazabilidadPallet(historial ? idPallet : undefined);
-  if (!historial) return null;
+  const { trazabilidad, error, isLoading, mutate } = useTrazabilidadPallet(idPallet);
   if (error instanceof ApiError && error.status === 403) return null;
 
   return <>
