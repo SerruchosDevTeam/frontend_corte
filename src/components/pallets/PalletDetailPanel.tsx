@@ -8,15 +8,18 @@ import useSWR from 'swr';
 import { requestData } from '@/lib/api';
 import { Pallet } from '@/lib/types';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
+import { HistorialPallet } from './HistorialPallet';
 
 interface PalletDetailPanelProps {
   pallet: Pallet | null;
   onClose: () => void;
   onUpdate: (pallet: Pallet, nota: string) => Promise<void>;
   onDespacho: (pallet: Pallet) => void;
+  pallets?: Pallet[];                          // para poder abrir otro pallet del lote
+  onSelectPallet?: (pallet: Pallet) => void;
 }
 
-export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: PalletDetailPanelProps) {
+export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho, pallets = [], onSelectPallet }: PalletDetailPanelProps) {
   const [nota, setNota] = useState('');
   const [editandoNota, setEditandoNota] = useState(false);
   const [guardandoNota, setGuardandoNota] = useState(false);
@@ -143,6 +146,14 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho }: Pal
                 </div>
               </div>
             )}
+            <HistorialPallet
+              idPallet={pallet.id}
+              envase={pallet.envase}
+              onSelectPallet={onSelectPallet && (id => {
+                const otro = pallets.find(p => p.id === id);   // solo si está en la Cámara
+                if (otro) onSelectPallet(otro);
+              })}
+            />
 
             {/* Nueva nota */}
             {editandoNota && <div>

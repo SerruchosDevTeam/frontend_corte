@@ -2,3 +2,11 @@
 @source '../**/*.{js,ts,jsx,tsx}';
 
 @import 'tw-animate-css';
+/* HU-08: pulso acotado del halo al encontrar un lote (3 ciclos, luego queda fijo). */
+@keyframes lote-pulso {
+  50% { outline-color: transparent; outline-offset: 7px; }
+}
+.lote-pulso { animation: lote-pulso 0.8s ease-in-out 3; }
+@media (prefers-reduced-motion: reduce) {
+  .lote-pulso { animation: none; }
+}
