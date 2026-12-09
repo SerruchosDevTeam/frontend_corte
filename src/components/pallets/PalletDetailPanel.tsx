@@ -143,7 +143,7 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho, palle
                 <label htmlFor="detalle-nota-calidad" className="text-gray-400 text-sm font-medium">Nueva Nota de Calidad</label>
               </div>
               <textarea
-                id="detalle-nota-calidad" autoFocus maxLength={2000} disabled={guardandoNota}
+                id="detalle-nota-calidad" autoFocus maxLength={1000} disabled={guardandoNota}
                 value={nota}
                 onChange={(e) => setNota(e.target.value)}
                 placeholder="Temperatura, estado etiquetado, observaciones…"

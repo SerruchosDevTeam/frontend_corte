@@ -18,6 +18,7 @@ export function EditarPalletCampos({ options, value, onChange, alcanceSelecciona
   const set = (key: 'idCerveza' | 'idEnvase' | 'cantidad' | 'fechaEnvasado', next: string | number) => onChange({ ...value, [key]: next });
   const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date());
   const soloPallet = value.alcance === 'pallet';
+  const cantidadMax = options.envases.find(envase => envase.idEnvase === value.idEnvase)?.cantidadMaxima ?? 1;
   const pasoEnvase = soloPallet ? 2 : 3;
   const alcance = <div className="grid grid-cols-2 gap-3" role="group" aria-label="¿Qué deseas editar?">
     {(['pallet', 'lote'] as const).map(tipo => {
@@ -57,7 +58,7 @@ export function EditarPalletCampos({ options, value, onChange, alcanceSelecciona
         </button>;
       })}
     </div></section>
-    <section><Paso numero={pasoEnvase + 1}>Cantidad de cajas o barriles</Paso><input required type="number" min={1} max={60} step={1} className={control} value={value.cantidad || ''} onChange={e => set('cantidad', Number(e.target.value))} /></section>
+    <section><Paso numero={pasoEnvase + 1}>Cantidad de cajas o barriles <span className="text-gray-500 text-xs">(1 a {cantidadMax})</span></Paso><input required type="number" min={1} max={cantidadMax} step={1} className={control} value={value.cantidad || ''} onChange={e => set('cantidad', Number(e.target.value))} /></section>
     <section><Paso numero={pasoEnvase + 2}>Fecha de envase</Paso><input aria-label="Fecha de envase" required type="date" max={hoy} className={control} value={value.fechaEnvasado} onChange={e => set('fechaEnvasado', e.target.value)} /><p className="mt-2 text-xs text-gray-500">Puedes elegir una fecha hasta hoy. El vencimiento se ajusta automáticamente.</p></section>
     <section><Paso numero={pasoEnvase + 3}>Notas de calidad existentes</Paso><EditarNotasCalidad options={options} value={value} onChange={onChange} /></section>
   </div>;

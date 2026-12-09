@@ -34,7 +34,7 @@ const menuItems: MenuItem[] = [
 ];
 
 const ROLE_LABEL: Record<AppRole, string> = {
-  JEFE_PLANTA: 'Jefe de planta',
+  JEFE_PLANTA: 'Jefe de Planta',
   PERSONAL_REPARTO: 'Personal de reparto',
   OPERARIO: 'Operario',
   ENCARGADO: 'Encargado',

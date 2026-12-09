@@ -9,7 +9,7 @@ export interface EditOptions {
   pallet: PalletEditData;
   lote: { cantidadPallets: number; edicionMasivaDisponible: boolean; revision: string };
   cervezas: { idCerveza: number; nombreCerveza: string; activo: boolean; vidaUtil: number; horasMaxFueraACamara: number }[];
-  envases: { idEnvase: number; nombreEnvase: string; activo: boolean }[];
+  envases: { idEnvase: number; nombreEnvase: string; activo: boolean; cantidadMaxima: number }[];
   notas: { idNota: number; idPallet: number; contenido: string; fecha: string }[];
 }
 export type EditInput = Pick<PalletEditData, 'revision' | 'idCerveza' | 'idEnvase' | 'cantidad' | 'fechaEnvasado'> & {

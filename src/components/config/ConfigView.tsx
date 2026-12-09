@@ -16,7 +16,7 @@ const input = 'mt-2 w-full bg-[#111111] border border-[#363636] rounded-lg px-3 
 const cell = 'px-4 py-3.5 text-sm text-gray-300';
 const tipos = { STOCK_MINIMO: 'Stock mínimo', STOCK_MAXIMO: 'Stock máximo', VENCIMIENTO: 'Vencimiento', ORDEN: 'FEFO / Orden' };
 const permisos = ['Consultar inventario', 'Ver cámara y alertas', 'Ingresos y despachos', 'Administrar usuarios', 'Configuración'];
-const cargos = ['Jefe de planta', 'Ayudante', 'Calidad', 'Personal de reparto'];
+const cargos = ['Jefe de Planta', 'Ayudante', 'Calidad', 'Personal de reparto'];
 
 type StatusTarget = { tipo: 'envase'; row: Envase } | { tipo: 'cerveza'; row: Cerveza } | { tipo: 'alerta'; row: AlertaConfig };
 const labels = { envase: 'Envase', cerveza: 'Cerveza', alerta: 'Alerta' };
@@ -103,8 +103,8 @@ export function ConfigView() {
       </Table>
     </Section>
     <Section title="Tipos de envase" description="Administra los envases registrados en la base de datos." icon={<Package size={18} />} action={<button className={primary} onClick={() => setEditor({ tipo: 'envase' })}><Plus size={16} />Nuevo envase</button>}>
-      <Table title="Tipos de envase" headers={['Envase', 'Estado', 'Editar']}>
-        {envases.data?.map(row => <tr key={row.idEnvase}><td className={cell}>{row.nombreEnvase}</td><td className={cell}><Status active={row.activo} label={row.nombreEnvase} disabled={savingStatus} onClick={() => openStatus({ tipo: 'envase', row })} /></td><td className={cell}><Edit label={row.nombreEnvase} onClick={() => setEditor({ tipo: 'envase', row })} /></td></tr>)}
+      <Table title="Tipos de envase" headers={['Envase', 'Máx. por pallet', 'Estado', 'Editar']}>
+        {envases.data?.map(row => <tr key={row.idEnvase}><td className={cell}>{row.nombreEnvase}</td><td className={cell}>{row.cantidadMaxima}</td><td className={cell}><Status active={row.activo} label={row.nombreEnvase} disabled={savingStatus} onClick={() => openStatus({ tipo: 'envase', row })} /></td><td className={cell}><Edit label={row.nombreEnvase} onClick={() => setEditor({ tipo: 'envase', row })} /></td></tr>)}
       </Table><State loading={envases.isLoading} error={envases.error} empty={!envases.data?.length} retry={() => void envases.mutate()} />
     </Section>
     <Section title="Tipos de cerveza" description="Vida útil y tiempo máximo fuera de cámara para cada cerveza." icon={<Beer size={18} />} action={<button className={primary} onClick={() => setEditor({ tipo: 'cerveza' })}><Plus size={16} />Nueva cerveza</button>}>
@@ -143,6 +143,7 @@ function ConfigEditor({ editor, onClose, onSaved }: { editor: Editor; onClose: (
   const [nombre, setNombre] = useState(editor.tipo === 'envase' ? editor.row?.nombreEnvase ?? '' : editor.tipo === 'cerveza' ? editor.row?.nombreCerveza ?? '' : editor.row?.nombre ?? '');
   const [color, setColor] = useState(editor.tipo === 'cerveza' ? editor.row?.color ?? colorPredeterminado(editor.row?.nombreCerveza ?? '') : COLORES_CERVEZA[0].color);
   const [activo, setActivo] = useState(editor.row?.activo ?? true);
+  const [maximo, setMaximo] = useState(editor.tipo === 'envase' ? String(editor.row?.cantidadMaxima ?? '') : '');
   const [vidaUtil, setVidaUtil] = useState(editor.tipo === 'cerveza' ? String(editor.row?.vidaUtil ?? '') : '');
   const [horas, setHoras] = useState(editor.tipo === 'cerveza' ? String(editor.row?.horasMaxFueraACamara ?? '') : '');
   const [tipo, setTipo] = useState<AlertaConfig['tipo']>(editor.tipo === 'alerta' ? editor.row?.tipo ?? 'STOCK_MINIMO' : 'STOCK_MINIMO');
@@ -155,7 +156,7 @@ function ConfigEditor({ editor, onClose, onSaved }: { editor: Editor; onClose: (
     if (saving) return;
     setError(''); setSaving(true);
     try {
-      if (editor.tipo === 'envase') await configApi.guardarEnvase({ nombreEnvase: nombre.trim(), activo }, editor.row?.idEnvase);
+      if (editor.tipo === 'envase') await configApi.guardarEnvase({ nombreEnvase: nombre.trim(), cantidadMaxima: Number(maximo), activo }, editor.row?.idEnvase);
       if (editor.tipo === 'cerveza') await configApi.guardarCerveza({ nombreCerveza: nombre.trim(), color, activo, vidaUtil: Number(vidaUtil), horasMaxFueraACamara: Number(horas) }, editor.row?.idCerveza);
       if (editor.tipo === 'alerta') await configApi.guardarAlerta({ nombre: nombre.trim(), activo, tipo, valor: tipo === 'ORDEN' ? null : Number(valor), orden }, editor.row?.clave);
     } catch (err) { const message = err instanceof Error ? err.message : 'No se pudo guardar.'; setError(message); notify.error(`Falló el guardado de ${editor.tipo}: ${message}`); setSaving(false); return; }
@@ -171,6 +172,7 @@ function ConfigEditor({ editor, onClose, onSaved }: { editor: Editor; onClose: (
       <form onSubmit={submit} aria-busy={saving}>
         <fieldset disabled={saving} className="space-y-4">
           <label className="block text-sm text-gray-300">Nombre<input autoFocus required maxLength={100} value={nombre} onChange={e => setNombre(e.target.value)} className={input} /></label>
+          {editor.tipo === 'envase' && <label className="block text-sm text-gray-300">Cantidad máxima por pallet<input type="number" required min={1} max={9999} step={1} value={maximo} onChange={e => setMaximo(e.target.value)} className={input} /><span className="mt-1 block text-xs text-gray-400">Límite de cajas o barriles por pallet al ingresar o editar. Los pallets ya registrados no cambian.</span></label>}
           {editor.tipo === 'cerveza' && <><div className="text-sm text-gray-300"><label id="cerveza-color-label">Color</label><Select value={color} onValueChange={setColor} disabled={saving}><SelectTrigger aria-labelledby="cerveza-color-label" className="mt-2 bg-[#111111] border-[#363636] text-white"><SelectValue /></SelectTrigger><SelectContent className="bg-[#1a1a1a] text-white border-[#363636]">{[...COLORES_CERVEZA, ...(!COLORES_CERVEZA.some(c => c.color === color) ? [{ nombre: color, color }] : [])].map(c => <SelectItem key={c.color} value={c.color}><span className="inline-flex items-center gap-2"><span className="w-4 h-4 rounded-full border border-white/30" style={{ backgroundColor: c.color }} />{c.nombre}</span></SelectItem>)}</SelectContent></Select></div><label className="block text-sm text-gray-300">Vida útil (días)<input type="number" required min={1} max={2147483647} step={1} value={vidaUtil} onChange={e => setVidaUtil(e.target.value)} className={input} /></label><label className="block text-sm text-gray-300">Máximo fuera de cámara (horas)<input type="number" required min={1} max={2147483647} step={1} value={horas} onChange={e => setHoras(e.target.value)} className={input} /></label><p className="text-xs text-gray-400">Cambiar la vida útil no modifica las fechas de vencimiento de pallets ya registrados.</p></>}
           {editor.tipo === 'alerta' && <><label className="block text-sm text-gray-300">Tipo de alerta<span className="mt-2 flex items-center bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl px-3 py-2.5 focus-within:border-amber-500"><select value={tipo} onChange={e => setTipo(e.target.value as AlertaConfig['tipo'])} className="w-full bg-transparent text-white text-sm focus:outline-none">{Object.entries(tipos).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></span></label>{tipo === 'ORDEN' ? <label className="block text-sm text-gray-300">Orden de salida<select value={orden} onChange={e => setOrden(e.target.value as AlertaConfig['orden'])} className={input}><option value="FEFO">FEFO — Primero en vencer</option><option value="FIFO">FIFO — Primero en ingresar</option></select></label> : <label className="block text-sm text-gray-300">{tipo === 'VENCIMIENTO' ? 'Anticipación al vencimiento (días)' : 'Umbral de stock (unidades)'}<input type="number" required min={0} max={2147483647} step={1} value={valor} onChange={e => setValor(e.target.value)} className={input} /></label>}</>}
           {editor.row && <label className="flex items-center gap-2 text-sm text-gray-300"><input type="checkbox" checked={activo} onChange={e => setActivo(e.target.checked)} className="accent-amber-500 w-4 h-4" />Registro activo</label>}

@@ -4,15 +4,15 @@ import { useRef, useState } from 'react';
 import useSWR from 'swr';
 import { toast } from 'sonner';
 import { Boxes, CheckCircle, Package, X } from 'lucide-react';
-import { configApi, type Cerveza } from '@/lib/config-api';
+import { configApi, type Cerveza, type Envase } from '@/lib/config-api';
 import { createPatioIngreso, type InventoryRow } from '@/lib/account-inventory-api';
 import { normalizarCerveza } from '@/lib/colores-cerveza';
 import { useColoresCerveza } from '@/hooks/useColoresCerveza';
 import { IngresoNumeroControl } from './IngresoNumeroControl';
 import { IngresoFotos } from './IngresoFotos';
 
-const CANTIDAD_MAX = 60;
 const PALLETS_MAX = 999;
+const esLata = (envase: Envase) => envase.nombreEnvase.toLowerCase().includes('lata');
 const cantidadesIniciales: Record<string, number> = { lager: 48, ipa: 36, ambar: 40, stout: 32 };
 
 // Extraer la parte del año evita literales como el apóstrofo de «’26» en algunas versiones de Intl.
@@ -36,7 +36,11 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
   const cervezasActivas = (catalogo.data ?? []).filter(cerveza => cerveza.activo);
   const [tipoIngreso, setTipoIngreso] = useState<'uno' | 'varios' | null>(null);
   const [estilo, setEstilo] = useState<string | null>(null);
-  const [envase, setEnvase] = useState<'Barril' | 'Lata' | null>(null);
+  const envasesCatalogo = useSWR('config/envases-activos', configApi.envasesActivos, { refreshInterval: 30000 });
+  const envasesActivos = envasesCatalogo.data ?? [];
+  const [idEnvase, setIdEnvase] = useState<number | null>(null);
+  const envase = envasesActivos.find(item => item.idEnvase === idEnvase) ?? null;
+  const cantidadMax = envase?.cantidadMaxima ?? 1;
   const [lote, setLote] = useState('');
   const [cantidad, setCantidad] = useState<number | ''>(48);
   const [pallets, setPallets] = useState<number | ''>(2);
@@ -59,7 +63,7 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
   const seleccionarEstilo = (cerveza: Cerveza) => {
     if (estilo === cerveza.nombreCerveza) return;
     if (estilo) {
-      setEnvase(null);
+      setIdEnvase(null);
       setLote(generarLote());
       setNota('');
       setFotos([]);
@@ -77,7 +81,7 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
     try {
       const result = await createPatioIngreso({
         codigoLote: lote.trim(), idCerveza: cervezaSeleccionada.idCerveza,
-        envase, cantidad: Number(cantidad), numeroPallets: tipoIngreso === 'uno' ? 1 : Number(pallets),
+        idEnvase: envase.idEnvase, cantidad: Number(cantidad), numeroPallets: tipoIngreso === 'uno' ? 1 : Number(pallets),
         fechaEnvasado: new Date().toISOString(), notaCalidad: nota.trim(),
       });
       onSaved(result.rows);
@@ -90,8 +94,8 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
     }
   };
 
-  const valido = !!tipoIngreso && !!cervezaSeleccionada && !!envase && loteValido && nota.trim().length <= 2000 &&
-    cantidad !== '' && Number.isInteger(cantidad) && cantidad >= 1 && cantidad <= CANTIDAD_MAX &&
+  const valido = !!tipoIngreso && !!cervezaSeleccionada && !!envase && loteValido && nota.trim().length <= 1000 &&
+    cantidad !== '' && Number.isInteger(cantidad) && cantidad >= 1 && cantidad <= cantidadMax &&
     (tipoIngreso === 'uno' || (pallets !== '' && Number.isInteger(pallets) && pallets >= 2 && pallets <= PALLETS_MAX));
 
   return <div className="fixed inset-0 bg-black/75 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
@@ -162,12 +166,15 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
 
         {cervezaSeleccionada && <div>
           <Paso numero={pasoEstilo + 1}>¿Qué tipo de envase vas a ingresar?</Paso>
+          {envasesCatalogo.isLoading && <p className="text-gray-400 text-sm">Cargando envases activos…</p>}
+          {envasesCatalogo.error && <p role="alert" className="text-red-400 text-sm">No se pudieron cargar los envases activos. <button type="button" onClick={() => void envasesCatalogo.mutate()} className="underline">Reintentar</button></p>}
           <div className="grid grid-cols-2 gap-3">
-            {(['Lata', 'Barril'] as const).map(tipo => <button key={tipo} type="button" onClick={() => setEnvase(tipo)}
-              className={`border-2 rounded-xl py-4 flex flex-col items-center justify-center gap-2 transition-all duration-200 ease-out ${envase === tipo ? 'border-white bg-amber-500/15 ring-1 ring-amber-400 scale-[1.05] -translate-y-1 shadow-lg shadow-black/30' : 'border-[#2a2a2a] bg-[#0f0f0f] hover:border-[#3a3a3a] hover:scale-[1.01]'}`}>
+            {envasesActivos.map(item => <button key={item.idEnvase} type="button" aria-pressed={idEnvase === item.idEnvase} onClick={() => { setIdEnvase(item.idEnvase); if (typeof cantidad === 'number' && cantidad > item.cantidadMaxima) setCantidad(item.cantidadMaxima); }}
+              className={`border-2 rounded-xl py-4 flex flex-col items-center justify-center gap-2 transition-all duration-200 ease-out ${idEnvase === item.idEnvase ? 'border-white bg-amber-500/15 ring-1 ring-amber-400 scale-[1.05] -translate-y-1 shadow-lg shadow-black/30' : 'border-[#2a2a2a] bg-[#0f0f0f] hover:border-[#3a3a3a] hover:scale-[1.01]'}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={tipo === 'Barril' ? '/barril.webp' : '/lata.webp'} alt={tipo} className={`object-contain ${tipo === 'Barril' ? 'w-12 h-12' : 'w-9 h-9'}`} />
-              <span className={`text-sm font-medium ${envase === tipo ? 'text-amber-300' : 'text-gray-300'}`}>{tipo}</span>
+              <img src={esLata(item) ? '/lata.webp' : '/barril.webp'} alt="" className={`object-contain ${esLata(item) ? 'w-9 h-9' : 'w-12 h-12'}`} />
+              <span className={`text-sm font-medium ${idEnvase === item.idEnvase ? 'text-amber-300' : 'text-gray-300'}`}>{item.nombreEnvase}</span>
+              <span className="text-xs text-gray-500">Máx. {item.cantidadMaxima} por pallet</span>
             </button>)}
           </div>
         </div>}
@@ -190,15 +197,15 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
                     className="min-w-0 flex-1 bg-transparent py-3.5 pr-4 text-white focus:outline-none text-sm" />
                 </div>
                 <p id="patio-ingreso-lote-ayuda" className="mt-1.5 text-xs text-gray-500">Formato: {prefijoLote}001 a {prefijoLote}999. Puedes reutilizar un lote de este año que ya esté en Patio o Cámara si tiene la misma cerveza; el envase puede ser distinto y se conservará la fecha de envasado.</p></div>
-              <IngresoNumeroControl id="patio-ingreso-cantidad" label={envase === 'Barril' ? 'Número de barriles' : 'Cantidad (cajas)'}
-                value={cantidad} onChange={setCantidad} max={CANTIDAD_MAX}
-                help={`La cantidad debe estar entre 1 y ${CANTIDAD_MAX} ${envase === 'Barril' ? 'barriles' : 'cajas'} por pallet.`} />
+              <IngresoNumeroControl id="patio-ingreso-cantidad" label={esLata(envase) ? 'Cantidad (cajas)' : 'Cantidad (barriles)'}
+                value={cantidad} onChange={setCantidad} max={cantidadMax}
+                help={`La cantidad debe estar entre 1 y ${cantidadMax} ${esLata(envase) ? 'cajas' : 'barriles'} por pallet para ${envase.nombreEnvase}.`} />
             </div>
           </div>
           <IngresoFotos fotos={fotos} onChange={setFotos} paso={pasoEstilo + 3} />
           <div><Paso numero={pasoEstilo + 4}>Nota de calidad</Paso>
-            <label htmlFor="patio-ingreso-nota" className="text-gray-400 text-xs block mb-2">Observaciones <span className="text-gray-600">(opcional)</span></label>
-            <textarea id="patio-ingreso-nota" maxLength={2000} value={nota} onChange={event => setNota(event.target.value)}
+            <label htmlFor="patio-ingreso-nota" className="text-gray-400 text-xs block mb-2">Observaciones <span className="text-gray-600">(opcional, hasta 1000 caracteres)</span></label>
+            <textarea id="patio-ingreso-nota" maxLength={1000} value={nota} onChange={event => setNota(event.target.value)}
               placeholder="Temperatura al ingreso, observaciones del lote…"
               className="w-full h-20 bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl p-3 text-white placeholder-gray-600 resize-none focus:border-amber-500 focus:outline-none text-sm" />
           </div>

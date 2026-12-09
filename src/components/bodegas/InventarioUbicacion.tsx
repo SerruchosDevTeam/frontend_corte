@@ -33,8 +33,9 @@ const fecha = (value?: string) => value ? new Date(value).toLocaleDateString('es
 export function InventarioUbicacion({ location, title }: { location: 'patio' | 'bodega-2'; title: string }) {
   const { mutate: globalMutate } = useSWRConfig();
   const { badge } = useColoresCerveza();
-  const { currentRole, isLoggedIn, sessionReady } = useApp();
-  const canRegisterPatio = location === 'patio' && sessionReady && isLoggedIn && currentRole === 'JEFE_PLANTA';
+  const { isLoggedIn, sessionReady } = useApp();
+  // HU-09 CA-01: todos los cargos registran ingresos en Patio.
+  const canRegisterPatio = location === 'patio' && sessionReady && isLoggedIn;
   const { editar } = usePalletPermissions();
   const { data, error, isLoading, isValidating, mutate } = useSWR(['inventario-ubicacion', location], () => locationInventory(location), { refreshInterval: 30000 });
   const [search, setSearch] = useState('');

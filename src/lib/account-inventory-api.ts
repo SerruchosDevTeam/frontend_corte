@@ -17,7 +17,7 @@ export interface PatioPalletDetail {
   notas: { id: number; contenido: string; fecha: string; autor: string }[];
 }
 export interface PatioIngresoInput {
-  codigoLote: string; idCerveza: number; envase: 'Lata' | 'Barril';
+  codigoLote: string; idCerveza: number; idEnvase: number;
   cantidad: number; numeroPallets: number; fechaEnvasado: string;
   notaCalidad: string;
 }
