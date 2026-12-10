@@ -11,6 +11,7 @@ import { lotesCoincidentes } from '@/lib/busqueda-lote';
 import { PalletFIFOIndicator } from './PalletFIFOIndicator';
 import { ROW_LABELS, CAMARA_CAPACIDAD, LATAS_COL_MIN, LATAS_COL_MAX, LATAS_ROW_MAX, EXTRA_COL, EXTRA_ROW_MAX, EXTRA_INFERIOR_ROW, EXTRA_INFERIOR_COL_MAX, POSICIONES_BLOQUEADAS, POSICION_LABELS, EXTRA_ZONE_LABEL, maxNivelesPara } from '@/lib/constants';
 import { puedeApilar, esPosicionValida } from '@/lib/apilado';
+import { palletIcon, palletIconAlt } from '@/lib/envase-icon';
 import { posicionVisibleCamara } from '@/lib/posiciones-camara';
 
 
@@ -43,7 +44,7 @@ const createDragImage = (pallet: Pallet, c: { bg: string; border: string }): HTM
   el.appendChild(label);
 
   const img = document.createElement('img');
-  img.src = pallet.envase === 'Petainer' ? '/petainer.svg' : pallet.envase === 'Lata' ? '/lata.svg' : '/barril.svg';
+  img.src = palletIcon(pallet);
   img.style.cssText = 'width:44px;height:44px;object-fit:contain;opacity:0.95;margin-top:4px;';
   el.appendChild(img);
 
@@ -203,13 +204,13 @@ export function CamaraGrid({
           : 'border-2 border-white'
       }`;
       const content = esGhostTarget ? (
-        <img draggable={false} src={draggingPallet!.envase === 'Lata' ? '/lata.svg' : '/barril.svg'} alt="" className="w-full h-full object-contain p-[18%] opacity-40" />
+        <img draggable={false} src={palletIcon(draggingPallet!)} alt="" className="w-full h-full object-contain p-[18%] opacity-40" />
       ) : isSuggested ? (
         <span className="text-amber-400 text-[9px] font-bold">AQUÍ</span>
       ) : (
         <div className="flex flex-col items-center justify-center gap-0.5">
           <span className={`text-[10px] ${modoReorganizar ? 'text-amber-500/70' : 'text-gray-700'}`}>{cellRowLabel}{zonaColLabel}</span>
-          {zona === 'barriles' && <img draggable={false} src="/barril.svg" alt="" className="w-9 h-12 object-contain opacity-10" />}
+          {zona === 'barriles' && <img draggable={false} src="/barril-euro.svg" alt="" className="w-9 h-12 object-contain opacity-10" />}
           {zona === 'latas' && <img draggable={false} src="/lata.svg" alt="" className="w-8 h-12 object-contain opacity-10" />}
         </div>
       );
@@ -264,7 +265,7 @@ export function CamaraGrid({
               return (
                 <div key={`ghost-${p.id}`} className="relative flex-1 min-h-0 min-w-0 rounded-[4px] border-2 border-dashed border-amber-400 bg-amber-500/10 opacity-70 flex items-center justify-center overflow-hidden">
                   <span className="absolute top-0.5 left-0.5 z-10 px-1 rounded-sm text-[10px] font-bold leading-tight bg-amber-400 text-black">N{p.posicion.nivel}</span>
-                   <img draggable={false} src={p.envase === 'Lata' ? '/lata.svg' : '/barril.svg'} alt="" className={`object-contain ${p.envase === 'Lata' ? 'w-[55%] h-[55%]' : 'w-[75%] h-[75%]'} opacity-50`} />
+                   <img draggable={false} src={palletIcon(p)} alt="" className={`object-contain ${p.envase === 'Lata' ? 'w-[55%] h-[55%]' : 'w-[75%] h-[75%]'} opacity-50`} />
                 </div>
               );
             }
@@ -295,7 +296,7 @@ export function CamaraGrid({
               >
                 {coincideLote && <span aria-hidden="true" className="absolute bottom-0.5 right-0.5 rounded-full bg-cyan-200 p-0.5 text-cyan-950"><Check size={12} strokeWidth={3} /></span>}
                 <span style={{ backgroundColor: color(p.estilo) }} className={`absolute top-0.5 left-0.5 z-10 px-1 rounded-sm text-[10px] font-bold leading-tight text-black`}>N{p.posicion.nivel ?? i + 1}</span>
-                 <img draggable={false} src={p.envase === 'Lata' ? '/lata.svg' : '/barril.svg'} alt={p.envase === 'Lata' ? 'Lata de cerveza' : 'Barril de cerveza'} className={`object-contain shrink-0 min-h-0 ${p.envase === 'Lata' ? 'w-[40%] h-[40%]' : 'w-[55%] h-[55%]'}`} />
+                 <img draggable={false} src={palletIcon(p)} alt={palletIconAlt(p)} className={`object-contain shrink-0 min-h-0 ${p.envase === 'Lata' ? 'w-[40%] h-[40%]' : 'w-[55%] h-[55%]'}`} />
                 <span className={`text-[9px] ${coincideLote ? 'text-white' : 'text-gray-400'} font-semibold leading-none truncate max-w-full px-0.5`}>{p.lote}</span>
                 {showFIFOIndicator && <PalletFIFOIndicator estado={estadoNivel} />}
               </button>
@@ -326,7 +327,7 @@ export function CamaraGrid({
         {showFIFOIndicator && <PalletFIFOIndicator estado={estado} grande={alertasGrandes} />}
         {topeCoincide && <span aria-hidden="true" className="absolute bottom-1 right-1 z-10 rounded-full bg-cyan-200 p-1 text-cyan-950"><Check size={14} strokeWidth={3} /></span>}
         <div className="relative z-[1] w-full h-full min-w-0 min-h-0 flex flex-col items-center justify-center gap-0.5">
-          <img draggable={false} src={palletTope.envase === 'Lata' ? '/lata.svg' : '/barril.svg'} alt={palletTope.envase === 'Lata' ? 'Lata de cerveza' : 'Barril de cerveza'}
+          <img draggable={false} src={palletIcon(palletTope)} alt={palletIconAlt(palletTope)}
             className={`object-contain shrink-0 min-h-0 max-w-[96px] max-h-[112px] ${alertasGrandes ? (palletTope.envase === 'Lata' ? 'w-[55%] h-[55%]' : 'w-[65%] h-[65%]') : (palletTope.envase === 'Lata' ? 'w-[45%] h-[45%]' : 'w-[55%] h-[55%]')}`} />
           <span className={`text-[10px] ${topeCoincide ? 'text-white' : 'text-gray-400'} font-semibold leading-none truncate max-w-full px-0.5`}>{palletTope.lote}</span>
         </div>
