@@ -111,6 +111,8 @@ cantidad de cada envase se lee de la base, no está fija en el código.
 
 ## Flujo general
 
+Diagrama de secuencia en el repositorio de documentación: `Diagramas/Diagramas de Secuencia/Gestion_Ingresos_Patio[HU-09].png`.
+
 ```mermaid
 sequenceDiagram
     actor U as Usuario con permiso
