@@ -44,6 +44,8 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
   const [lote, setLote] = useState('');
   const [cantidad, setCantidad] = useState<number | ''>(48);
   const [pallets, setPallets] = useState<number | ''>(2);
+  const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date());
+  const [fechaEnvasado, setFechaEnvasado] = useState(hoy);
   const [nota, setNota] = useState('');
   const [fotos, setFotos] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -82,7 +84,7 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
       const result = await createPatioIngreso({
         codigoLote: lote.trim(), idCerveza: cervezaSeleccionada.idCerveza,
         idEnvase: envase.idEnvase, cantidad: Number(cantidad), numeroPallets: tipoIngreso === 'uno' ? 1 : Number(pallets),
-        fechaEnvasado: new Date().toISOString(), notaCalidad: nota.trim(),
+        fechaEnvasado: `${fechaEnvasado}T12:00:00.000Z`, notaCalidad: nota.trim(),
       });
       onSaved(result.rows);
       onClose();
@@ -94,7 +96,8 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
     }
   };
 
-  const valido = !!tipoIngreso && !!cervezaSeleccionada && !!envase && loteValido && nota.trim().length <= 1000 &&
+  const fechaValida = /^\d{4}-\d{2}-\d{2}$/.test(fechaEnvasado) && fechaEnvasado <= hoy;
+  const valido = fechaValida && !!tipoIngreso && !!cervezaSeleccionada && !!envase && loteValido && nota.trim().length <= 1000 &&
     cantidad !== '' && Number.isInteger(cantidad) && cantidad >= 1 && cantidad <= cantidadMax &&
     (tipoIngreso === 'uno' || (pallets !== '' && Number.isInteger(pallets) && pallets >= 2 && pallets <= PALLETS_MAX));
 
@@ -197,6 +200,10 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
                     className="min-w-0 flex-1 bg-transparent py-3.5 pr-4 text-white focus:outline-none text-sm" />
                 </div>
                 <p id="patio-ingreso-lote-ayuda" className="mt-1.5 text-xs text-gray-500">Formato: {prefijoLote}001 a {prefijoLote}999. Puedes reutilizar un lote de este año que ya esté en Patio o Cámara si tiene la misma cerveza; el envase puede ser distinto y se conservará la fecha de envasado.</p></div>
+              <div><label htmlFor="patio-ingreso-fecha" className="text-gray-400 text-xs mb-1.5 block">Fecha de envasado</label>
+                <input id="patio-ingreso-fecha" type="date" required max={hoy} value={fechaEnvasado} onChange={event => setFechaEnvasado(event.target.value)} aria-invalid={!fechaValida}
+                  className="w-full bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl px-4 py-3.5 text-white focus:border-amber-500 focus:outline-none text-sm" />
+                <p className={`mt-1.5 text-xs ${fechaValida ? 'text-gray-500' : 'text-red-400'}`}>{fechaValida ? 'Puede ser hoy o una fecha anterior; el vencimiento se calcula desde ella.' : 'La fecha de envasado no puede estar vacía ni ser futura.'}</p></div>
               <IngresoNumeroControl id="patio-ingreso-cantidad" label={esLata(envase) ? 'Cantidad (cajas)' : 'Cantidad (barriles)'}
                 value={cantidad} onChange={setCantidad} max={cantidadMax}
                 help={`La cantidad debe estar entre 1 y ${cantidadMax} ${esLata(envase) ? 'cajas' : 'barriles'} por pallet para ${envase.nombreEnvase}.`} />

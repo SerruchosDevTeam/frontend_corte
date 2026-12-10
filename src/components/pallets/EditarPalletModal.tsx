@@ -36,6 +36,8 @@ export function EditarPalletModal({ id, onClose }: { id: number; onClose: () => 
     dialog.current?.focus();
     return () => { previousFocus?.focus(); };
   }, [id]);
+  const cantidadMax = options?.envases.find(envase => envase.idEnvase === value?.idEnvase)?.cantidadMaxima ?? 0;
+  const cantidadValida = !value || (Number.isInteger(value.cantidad) && value.cantidad >= 1 && value.cantidad <= cantidadMax);
   const save = async () => {
     if (!value || !alcanceSeleccionado || inFlight.current) return;
     inFlight.current = true; setSaving(true); setError('');
@@ -83,7 +85,7 @@ export function EditarPalletModal({ id, onClose }: { id: number; onClose: () => 
           {/* Si no se pudieron cargar los datos, la acción principal permite reintentar sin cerrar la ventana. */}
           {!loading && !options
             ? <button type="button" onClick={() => setIntento(n => n + 1)} className="flex-1 py-3 bg-amber-600 text-white rounded-xl">Reintentar</button>
-            : <button type="submit" disabled={saving || loading || !value || !alcanceSeleccionado} className="flex-1 py-3 bg-amber-600 text-white rounded-xl disabled:opacity-40">{saving ? 'Guardando…' : 'Guardar cambios'}</button>}
+            : <button type="submit" disabled={saving || loading || !value || !alcanceSeleccionado || !cantidadValida} className="flex-1 py-3 bg-amber-600 text-white rounded-xl disabled:opacity-40">{saving ? 'Guardando…' : 'Guardar cambios'}</button>}
           </div>
         </div>
       </form>
