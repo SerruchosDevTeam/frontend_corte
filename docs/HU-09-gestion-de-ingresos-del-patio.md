@@ -44,7 +44,7 @@ son `OPERARIO`.
 Cuerpo: `codigoLote`, `idCerveza`, `idEnvase`, `cantidad`, `numeroPallets`, `fechaEnvasado`
 (ISO) y `notaCalidad`. Reglas:
 
-- Lote con formato `AA-001` a `AA-999` y el año actual (zona America/Santiago).
+- Lote con formato `AA-001` a `AA-999`. El año es libre hasta el actual (zona America/Santiago): se admite un lote del año anterior, por ejemplo envasado en diciembre e ingresado en enero; un año futuro se rechaza (PO, 10-12-2026; backend `5ac57f7`, frontend `7084be0`).
 - `cantidad` entre 1 y el máximo del envase (`tipo_envase.cantidad_maxima`); `numeroPallets`
   entre 1 y 999.
 - La fecha de envasado no puede ser futura. El vencimiento se calcula desde ella con la vida útil
