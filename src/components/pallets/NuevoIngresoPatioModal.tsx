@@ -55,9 +55,10 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
   const pointerEndedOnBackdrop = useRef(false);
   const cervezaSeleccionada = cervezasActivas.find(cerveza => cerveza.nombreCerveza === estilo);
   const pasoEstilo = tipoIngreso === 'varios' ? 3 : 2;
-  const prefijoLote = `${anioLote()}-`;
-  const sufijoLote = lote.startsWith(prefijoLote) ? lote.slice(3) : '';
-  const loteValido = /^[0-9]{3}$/.test(sufijoLote) && Number(sufijoLote) >= 1;
+  const anioActual = anioLote();
+  // El año es libre hasta el actual: un lote envasado en diciembre puede ingresarse en enero.
+  const partesLote = /^([0-9]{2})-([0-9]{3})$/.exec(lote);
+  const loteValido = !!partesLote && Number(partesLote[1]) <= Number(anioActual) && Number(partesLote[2]) >= 1;
 
   const seleccionarTipoIngreso = (tipo: 'uno' | 'varios') => {
     setTipoIngreso(tipo);
@@ -188,19 +189,15 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
             <Paso numero={pasoEstilo + 2}>Datos del lote</Paso>
             <div className="space-y-3">
               <div><label htmlFor="patio-ingreso-lote" className="text-gray-400 text-xs mb-1.5 block">ID de Lote</label>
-                <div className="flex items-center w-full bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl focus-within:border-amber-500">
-                  <span aria-hidden="true" className="pl-4 py-3.5 text-white text-sm select-none">{prefijoLote}</span>
-                  <input id="patio-ingreso-lote" inputMode="numeric" autoComplete="off" pattern="[0-9]{3}"
-                    aria-describedby="patio-ingreso-lote-ayuda" value={sufijoLote}
-                    onChange={event => {
-                      const raw = event.target.value;
-                      if (/^[0-9]{2}-/.test(raw) && !raw.startsWith(prefijoLote)) return;
-                      const sufijo = raw.startsWith(prefijoLote) ? raw.slice(3) : raw;
-                      setLote(`${prefijoLote}${sufijo.replace(/\D/g, '').slice(0, 3)}`);
-                    }}
-                    className="min-w-0 flex-1 bg-transparent py-3.5 pr-4 text-white focus:outline-none text-sm" />
-                </div>
-                <p id="patio-ingreso-lote-ayuda" className="mt-1.5 text-xs text-gray-500">Formato: {prefijoLote}001 a {prefijoLote}999. Puedes reutilizar un lote de este año que ya esté en Patio o Cámara si tiene la misma cerveza; el envase puede ser distinto y se conservará la fecha de envasado.</p></div>
+                <input id="patio-ingreso-lote" inputMode="numeric" autoComplete="off" maxLength={6} placeholder={`${anioActual}-001`}
+                  aria-describedby="patio-ingreso-lote-ayuda" aria-invalid={!!lote && !loteValido} value={lote}
+                  onChange={event => {
+                    const digitos = event.target.value.replace(/\D/g, '').slice(0, 5);
+                    // El guion se agrega solo tras los 2 dígitos del año; con Retroceso se puede borrar.
+                    setLote(digitos.length > 2 || (digitos.length === 2 && event.target.value.endsWith('-')) ? `${digitos.slice(0, 2)}-${digitos.slice(2)}` : digitos);
+                  }}
+                  className="w-full bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl px-4 py-3.5 text-white focus:border-amber-500 focus:outline-none text-sm" />
+                <p id="patio-ingreso-lote-ayuda" className="mt-1.5 text-xs text-gray-500">Formato: AA-001 a AA-999, con el año que corresponda al lote (hasta {anioActual}; por ejemplo, un lote de diciembre ingresado en enero). Puedes reutilizar un lote que ya esté en Patio o Cámara si tiene la misma cerveza; el envase puede ser distinto y se conservará la fecha de envasado.</p></div>
               <div><label htmlFor="patio-ingreso-fecha" className="text-gray-400 text-xs mb-1.5 block">Fecha de envasado</label>
                 <input id="patio-ingreso-fecha" type="date" required max={hoy} value={fechaEnvasado} onChange={event => setFechaEnvasado(event.target.value)} aria-invalid={!fechaValida}
                   className="w-full bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl px-4 py-3.5 text-white focus:border-amber-500 focus:outline-none text-sm" />
