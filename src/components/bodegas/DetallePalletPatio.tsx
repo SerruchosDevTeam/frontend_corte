@@ -3,16 +3,17 @@
 import { useEffect, useRef, useState } from 'react';
 import useSWR from 'swr';
 import { toast } from 'sonner';
-import { CalendarDays, FileText, Loader2, Package, RefreshCw, X } from 'lucide-react';
+import { CalendarDays, FileText, Loader2, RefreshCw, X } from 'lucide-react';
 import { warehousePalletDetail } from '@/lib/account-inventory-api';
 import { api } from '@/lib/api';
 import { useColoresCerveza } from '@/hooks/useColoresCerveza';
 import { EstadoVencimiento } from '@/components/pallets/EstadoVencimiento';
+import { PalletInfoCard } from '@/components/pallets/PalletInfoCard';
 import { HistorialPallet } from '@/components/pallets/HistorialPallet';
 
 const fecha = (value: string) => new Date(value).toLocaleDateString('es-CL', { timeZone: 'UTC' });
 const fechaNota = (value: string) => new Date(value).toLocaleString('es-CL');
-const estados: Record<string, string> = { PATIO: 'En patio', EN_CAMARA: 'En cámara', RESERVADO: 'Reservado', EN_CAMION: 'En camión' };
+const estados: Record<string, string> = { PATIO: 'En patio', EN_CAMARA: 'En cámara', RESERVADO: 'Reservado', EN_CAMION: 'En camión', DESPACHADO: 'Despachado', ENTREGADO: 'Entregado' };
 
 export function DetallePalletPatio({ id, location, onClose }: { id: number; location: 'patio' | 'bodega-2'; onClose: () => void }) {
   const { badge } = useColoresCerveza();
@@ -63,18 +64,9 @@ export function DetallePalletPatio({ id, location, onClose }: { id: number; loca
         </div>}
         {data && !error && <>
           <EstadoVencimiento fechaEnvasado={data.fechaEnvasado} vencimiento={data.vencimiento} />
-          <section aria-label="Información del pallet">
-            <h3 className="flex items-center gap-2 text-gray-300 font-medium mb-2"><Package size={16} className="text-amber-400" />Información del pallet</h3>
-            <div className="bg-[#0f0f0f] rounded-xl p-4 grid grid-cols-2 gap-4 text-sm">
-              <Field label="ID pallet" value={`#${data.id}`} />
-              <Field label="ID lote" value={data.lote} />
-              <div><p className="text-gray-500 text-xs mb-1">Cerveza</p><span style={badge(data.cerveza)} className="inline-block px-2 py-1 rounded-lg border text-xs font-medium">{data.cerveza}</span></div>
-              <Field label="Envase" value={data.envase} />
-              <Field label="Cantidad" value={`${data.cantidad} ${data.envase.toLowerCase().includes('lata') ? 'cajas' : 'barriles'}`} />
-              <Field label="Estado" value={estados[data.estado] ?? data.estado} />
-              <div className="col-span-2"><Field label="Ubicación" value={`${data.bodega} · ${data.posicion}`} /></div>
-            </div>
-          </section>
+          <PalletInfoCard id={data.id} lote={data.lote} cerveza={data.cerveza} cervezaStyle={badge(data.cerveza)}
+            envase={data.envase} cantidad={`${data.cantidad} ${data.envase.toLowerCase().includes('lata') ? 'cajas' : 'barriles'}`}
+            estado={estados[data.estado] ?? data.estado} estadoStyle={estadoColor(data.estado, location)} />
           <section aria-label="Fechas del pallet">
             <h3 className="flex items-center gap-2 text-gray-300 font-medium mb-2"><CalendarDays size={16} className="text-amber-400" />Fechas</h3>
             <div className="bg-[#0f0f0f] rounded-xl p-4 grid grid-cols-2 gap-4 text-sm">
@@ -82,9 +74,9 @@ export function DetallePalletPatio({ id, location, onClose }: { id: number; loca
               <Field label="Vencimiento" value={fecha(data.vencimiento)} />
             </div>
           </section>
-          <section aria-label="Comentarios del pallet">
-            <h3 className="flex items-center gap-2 text-gray-300 font-medium mb-2"><FileText size={16} className="text-amber-400" />Comentarios y notas de calidad ({data.notas.length})</h3>
-            {data.notas.length === 0 ? <p className="bg-[#0f0f0f] rounded-xl p-4 text-sm text-gray-400">Este pallet no tiene comentarios registrados.</p>
+          <section aria-label="Historial de notas de calidad">
+            <h3 className="flex items-center gap-2 text-gray-300 font-medium mb-2"><FileText size={16} className="text-amber-400" />Historial de notas de calidad</h3>
+            {data.notas.length === 0 ? <p className="bg-[#0f0f0f] rounded-xl p-4 text-sm text-gray-400">Este pallet no tiene notas de calidad registradas.</p>
               : <div className="space-y-2">{data.notas.map(nota => <article key={nota.id} className="bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl p-4">
                 <p className="text-gray-200 text-sm whitespace-pre-wrap break-words">{nota.contenido}</p>
                 <p className="text-gray-500 text-xs mt-2">{nota.autor} · {fechaNota(nota.fecha)}</p>
@@ -111,4 +103,11 @@ export function DetallePalletPatio({ id, location, onClose }: { id: number; loca
 
 function Field({ label, value }: { label: string; value: string }) {
   return <div><p className="text-gray-500 text-xs mb-1">{label}</p><p className="text-white">{value}</p></div>;
+}
+
+function estadoColor(estado: string, location: 'patio' | 'bodega-2') {
+  if (estado === 'EN_CAMARA') return 'bg-blue-500/20 text-blue-400';
+  if (estado === 'RESERVADO') return 'bg-purple-500/20 text-purple-400';
+  if (estado === 'EN_CAMION') return 'bg-amber-500/20 text-amber-400';
+  return location === 'patio' ? 'bg-amber-500/20 text-amber-400' : 'bg-violet-500/20 text-violet-400';
 }

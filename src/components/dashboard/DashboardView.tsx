@@ -13,7 +13,7 @@ import { calcularEstadoFIFO } from '@/lib/fifo';
 import { CAMARA_CAPACIDAD } from '@/lib/constants';
 
 export function DashboardView() {
-  const { isAllowed, currentRole } = useRequireRole(['JEFE_PLANTA', 'PERSONAL_REPARTO', 'OPERARIO', 'ENCARGADO']);
+  const { isAllowed, currentRole } = useRequireRole(['JEFE_PLANTA', 'PERSONAL_REPARTO', 'OPERARIO', 'ENCARGADO_CALIDAD']);
   const { pallets, selectedPallet, selectPallet } = useApp();
 
   const capacidadPct = Math.round((pallets.filter(p => p.estado === 'En Cámara').length / CAMARA_CAPACIDAD) * 100);

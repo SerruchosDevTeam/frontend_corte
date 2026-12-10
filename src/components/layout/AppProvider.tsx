@@ -10,9 +10,9 @@ import { notify } from '@/lib/notifications';
 import { usePallets, PALLETS_KEY } from '@/hooks/usePallets';
 import { ACTIVIDAD_KEY } from '@/hooks/useActividad';
 
-export type AppRole = 'JEFE_PLANTA' | 'PERSONAL_REPARTO' | 'OPERARIO' | 'ENCARGADO';
+export type AppRole = 'JEFE_PLANTA' | 'PERSONAL_REPARTO' | 'OPERARIO' | 'ENCARGADO_CALIDAD';
 
-const APP_ROLES: AppRole[] = ['JEFE_PLANTA', 'PERSONAL_REPARTO', 'OPERARIO', 'ENCARGADO'];
+const APP_ROLES: AppRole[] = ['JEFE_PLANTA', 'PERSONAL_REPARTO', 'OPERARIO', 'ENCARGADO_CALIDAD'];
 const TOKEN_KEY = 'corte_token';
 
 interface SesionGuardada { rut: string | null; role: AppRole }

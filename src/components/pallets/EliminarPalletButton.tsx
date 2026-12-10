@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { useSWRConfig } from 'swr';
 import { api } from '@/lib/api';
 import { ConfirmarAccionPallet } from './ConfirmarAccionPallet';
+import { INVENTORY_KEY } from '@/lib/account-inventory-api';
 
 export function EliminarPalletButton({ id, lote }: { id: number; lote: string }) {
   const { mutate } = useSWRConfig();
@@ -18,9 +19,9 @@ export function EliminarPalletButton({ id, lote }: { id: number; lote: string })
     catch (e) { setError(e instanceof Error ? e.message : 'No se pudo eliminar el pallet.'); inFlight.current = false; setBusy(false); return; }
     setOpen(false);
     try {
-      await mutate(key => typeof key === 'string' ? ['/pallets/lista', '/actividad'].includes(key) : Array.isArray(key) && key[0] === 'inventario-ubicacion');
-      toast.success('Pallet eliminado de Patio.');
-    } catch { toast.warning('El pallet se eliminó. Actualiza la página para ver los datos.'); }
+      await mutate(key => typeof key === 'string' ? ['/pallets/lista', '/actividad', INVENTORY_KEY].includes(key) || (key.startsWith('/pallets/') && (key.endsWith('/trazabilidad') || key.endsWith('/notas'))) : Array.isArray(key) && ['inventario-ubicacion', 'warehouse-pallet-detail'].includes(key[0]));
+      toast.success('Pallet marcado como Eliminado.', { position: 'top-right', duration: 4000 });
+    } catch { toast.warning('El pallet se marcó como Eliminado. Actualiza la página para ver los datos.'); }
     inFlight.current = false; setBusy(false);
   };
   return <>
