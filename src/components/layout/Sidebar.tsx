@@ -17,7 +17,7 @@ type MenuItem = {
   roles: AppRole[];
 };
 
-const REPARTO: AppRole[] = ['PERSONAL_REPARTO', 'OPERARIO', 'ENCARGADO'];
+const REPARTO: AppRole[] = ['PERSONAL_REPARTO', 'OPERARIO', 'ENCARGADO_CALIDAD'];
 
 const menuItems: MenuItem[] = [
   { href: '/dashboard', icon: Home, label: 'Panel principal', roles: ['JEFE_PLANTA', ...REPARTO] },
@@ -36,15 +36,15 @@ const menuItems: MenuItem[] = [
 const ROLE_LABEL: Record<AppRole, string> = {
   JEFE_PLANTA: 'Jefe de Planta',
   PERSONAL_REPARTO: 'Personal de reparto',
-  OPERARIO: 'Operario',
-  ENCARGADO: 'Encargado',
+  OPERARIO: 'Operario/Ayudante',
+  ENCARGADO_CALIDAD: 'Encargado de calidad',
 };
 
 const PROFILE_INITIALS: Record<AppRole, string> = {
   JEFE_PLANTA: 'JP',
   PERSONAL_REPARTO: 'PR',
   OPERARIO: 'OP',
-  ENCARGADO: 'EN',
+  ENCARGADO_CALIDAD: 'EC',
 };
 
 export function Sidebar({ collapsed, onToggle }: SidebarProps) {
