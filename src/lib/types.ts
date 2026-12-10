@@ -28,6 +28,8 @@ export interface Pallet {
   estado: EstadoPallet;
   cantidad: number;
   envase: TipoEnvase;
+  /** Nombre real del envase («Barril Euro», «Barril Slim»…); `envase` agrupa ambos como «Barril». */
+  envaseNombre?: string;
   notasCalidad?: string[];
 }
 

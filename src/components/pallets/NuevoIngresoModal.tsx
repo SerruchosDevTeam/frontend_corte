@@ -261,9 +261,9 @@ const handleConfirm = async () => {
                       }`}
                     >
                       <img
-                        src={t === 'Barril' ? '/barril.webp' : '/lata.webp'} alt={t}
+                        src={t === 'Barril' ? '/barril-euro.webp' : '/lata.webp'} alt={t}
                         width={48} height={48} loading="lazy" decoding="async"
-                        className={`object-contain transition-all duration-200 ${t === 'Barril' ? 'w-12 h-12' : 'w-9 h-9'}`}
+                        className="object-contain transition-all duration-200 w-9 h-9"
                       />
                       <span
                         className={`text-sm font-medium ${
