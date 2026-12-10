@@ -43,7 +43,7 @@ const createDragImage = (pallet: Pallet, c: { bg: string; border: string }): HTM
   el.appendChild(label);
 
   const img = document.createElement('img');
-  img.src = pallet.envase === 'Lata' ? '/lata.svg' : '/barril.svg';
+  img.src = pallet.envase === 'Petainer' ? '/petainer.svg' : pallet.envase === 'Lata' ? '/lata.svg' : '/barril.svg';
   img.style.cssText = 'width:44px;height:44px;object-fit:contain;opacity:0.95;margin-top:4px;';
   el.appendChild(img);
 

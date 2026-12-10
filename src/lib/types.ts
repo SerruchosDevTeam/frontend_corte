@@ -8,7 +8,7 @@ export type EstiloCerveza = string;
 // 'Despachado' queda reservado para el cierre del ciclo en el backend.
 export type EstadoPallet = 'En Cámara' | 'En Camión' | 'Despachado' | 'Entregado' | 'Reservado';
 
-export type TipoEnvase = 'Barril' | 'Lata';
+export type TipoEnvase = 'Barril' | 'Lata' | 'Petainer';
 
 export interface Posicion {
   row: number;

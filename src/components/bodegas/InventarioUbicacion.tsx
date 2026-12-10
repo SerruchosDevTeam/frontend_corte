@@ -14,6 +14,7 @@ import { useColoresCerveza } from '@/hooks/useColoresCerveza';
 import { usePalletPermissions } from '@/hooks/usePalletPermissions';
 import { calcularVencimiento } from '@/lib/vencimiento';
 import { fifoLabel } from '@/lib/fifo';
+import { envaseEsAlto, envaseIcon } from '@/lib/envase-icon';
 
 const estados: Record<string, string> = { PATIO: 'En patio', EN_CAMARA: 'En cámara', EN_CAMION: 'En camión', DESPACHADO: 'Despachado', ENTREGADO: 'Entregado', RESERVADO: 'Reservado' };
 const estadoColores: Record<string, string> = {
@@ -81,7 +82,7 @@ export function InventarioUbicacion({ location, title }: { location: 'patio' | '
               <td className="px-4 py-3.5"><span style={badge(row.cerveza)} className="inline-block px-2.5 py-1 rounded-lg border text-xs font-medium">{row.cerveza}</span></td>
               <td className={`px-4 py-3.5 ${location === 'patio' ? 'text-center' : ''}`}><span className={`${location === 'patio' ? 'inline-flex justify-center' : 'flex'} items-center gap-1.5 whitespace-nowrap`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={row.envase.toLowerCase().includes('lata') ? '/lata.webp' : '/barril.webp'} alt="" className="w-5 h-5 object-contain" />
+                <img src={envaseIcon(row.envase)} alt="" className="w-5 h-5 object-contain" />
                 {row.envase}
               </span>{!row.envaseActivo && <span className="block text-xs text-gray-500 mt-1">Tipo inactivo</span>}</td>
               <td className={`px-4 py-3.5 ${location === 'patio' ? 'text-center' : ''}`}>{row.cantidad}</td>

@@ -10,6 +10,7 @@ import { normalizarCerveza } from '@/lib/colores-cerveza';
 import { useColoresCerveza } from '@/hooks/useColoresCerveza';
 import { IngresoNumeroControl } from './IngresoNumeroControl';
 import { IngresoFotos } from './IngresoFotos';
+import { envaseEsAlto, envaseIcon } from '@/lib/envase-icon';
 
 const PALLETS_MAX = 999;
 const esLata = (envase: Envase) => envase.nombreEnvase.toLowerCase().includes('lata');
@@ -175,7 +176,7 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: { onClose: () => vo
             {envasesActivos.map(item => <button key={item.idEnvase} type="button" aria-pressed={idEnvase === item.idEnvase} onClick={() => { setIdEnvase(item.idEnvase); if (typeof cantidad === 'number' && cantidad > item.cantidadMaxima) setCantidad(item.cantidadMaxima); }}
               className={`border-2 rounded-xl py-4 flex flex-col items-center justify-center gap-2 transition-all duration-200 ease-out ${idEnvase === item.idEnvase ? 'border-white bg-amber-500/15 ring-1 ring-amber-400 scale-[1.05] -translate-y-1 shadow-lg shadow-black/30' : 'border-[#2a2a2a] bg-[#0f0f0f] hover:border-[#3a3a3a] hover:scale-[1.01]'}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={esLata(item) ? '/lata.webp' : '/barril.webp'} alt="" className={`object-contain ${esLata(item) ? 'w-9 h-9' : 'w-12 h-12'}`} />
+              <img src={envaseIcon(item.nombreEnvase)} alt="" className={`object-contain ${envaseEsAlto(item.nombreEnvase) ? 'w-9 h-9' : 'w-12 h-12'}`} />
               <span className={`text-sm font-medium ${idEnvase === item.idEnvase ? 'text-amber-300' : 'text-gray-300'}`}>{item.nombreEnvase}</span>
               <span className="text-xs text-gray-500">Máx. {item.cantidadMaxima} por pallet</span>
             </button>)}

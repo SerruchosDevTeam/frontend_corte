@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { useColoresCerveza } from '@/hooks/useColoresCerveza';
 import type { EditInput, EditOptions } from '@/lib/pallet-edit-api';
 import { EditarNotasCalidad } from './EditarNotasCalidad';
+import { envaseEsAlto, envaseIcon } from '@/lib/envase-icon';
 
 const control = 'block w-full min-h-[52px] bg-[#0f0f0f] border border-[#363636] rounded-xl px-4 py-3 text-white text-base disabled:opacity-60';
 function Paso({ numero, children }: { numero: number; children: ReactNode }) {
@@ -48,12 +49,12 @@ export function EditarPalletCampos({ options, value, onChange, alcanceSelecciona
     <section><Paso numero={pasoEnvase}>Envase</Paso><div className="grid grid-cols-2 gap-3" role="group" aria-label="Tipo de envase">
       {options.envases.map(envase => {
         const selected = value.idEnvase === envase.idEnvase;
-        const lata = envase.nombreEnvase.toLowerCase().includes('lata');
+        const alto = envaseEsAlto(envase.nombreEnvase);
         return <button key={envase.idEnvase} type="button" aria-pressed={selected}
           disabled={!envase.activo && envase.idEnvase !== options.pallet.idEnvase} onClick={() => onChange({ ...value, idEnvase: envase.idEnvase, cantidad: Math.min(value.cantidad, envase.cantidadMaxima) })}
           className={`border-2 rounded-xl px-3 py-4 flex flex-col items-center justify-center gap-2 transition-all duration-200 ease-out disabled:opacity-40 ${selected ? 'border-white bg-amber-500/15 ring-1 ring-amber-400 scale-[1.05] -translate-y-1 shadow-lg shadow-black/30' : 'border-[#2a2a2a] bg-[#0f0f0f] hover:border-[#3a3a3a] hover:scale-[1.01]'}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={lata ? '/lata.webp' : '/barril.webp'} alt="" aria-hidden="true" className={`object-contain ${lata ? 'w-9 h-9' : 'w-12 h-12'}`} />
+          <img src={envaseIcon(envase.nombreEnvase)} alt="" aria-hidden="true" className={`object-contain ${alto ? 'w-9 h-9' : 'w-12 h-12'}`} />
           <span className={`text-sm font-medium ${selected ? 'text-amber-300' : 'text-gray-300'}`}>{envase.nombreEnvase}{!envase.activo ? ' (inactivo)' : ''}</span>
         </button>;
       })}

@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { Package } from 'lucide-react';
+import { envaseEsAlto, envaseIcon } from '@/lib/envase-icon';
 
 export function PalletInfoCard({ id, lote, cerveza, cervezaStyle, envase, cantidad, estado, estadoStyle, posicionCamara }: {
   id: number; lote: string; cerveza: string; cervezaStyle: CSSProperties; envase: string;
@@ -16,7 +17,7 @@ export function PalletInfoCard({ id, lote, cerveza, cervezaStyle, envase, cantid
       <div><p className="text-gray-500 text-xs mb-1">Estado</p><span className={`inline-block px-2 py-0.5 rounded text-xs ${estadoStyle}`}>{estado}</span></div>
       <div className="col-span-2 border-t border-[#2a2a2a] pt-3 flex items-center gap-2">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={envase.toLowerCase().includes('lata') ? '/lata.webp' : '/barril.webp'} alt="" aria-hidden="true" className="w-6 h-6 object-contain" />
+        <img src={envaseIcon(envase)} alt="" aria-hidden="true" className="w-6 h-6 object-contain" />
         <Field label="Envase" value={envase} />
       </div>
     </div>
