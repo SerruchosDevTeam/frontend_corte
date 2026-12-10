@@ -1,6 +1,6 @@
 'use client';
 
-export const TIPOS_USUARIO = ['Jefe de plata', 'Ayudante', 'Calidad', 'Personal de reparto'];
+export const TIPOS_USUARIO = ['Jefe de plata', 'Ayudante', 'Encargado de calidad', 'Personal de reparto'];
 export const usuarioFieldClass = 'w-full h-[50px] bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl px-4 py-3.5 text-white focus:border-amber-500 focus:outline-none text-sm disabled:opacity-50';
 export interface UsuarioForm {
   rut: string; nombre: string; apellido: string; apellido_materno: string;

@@ -16,7 +16,7 @@ const input = 'mt-2 w-full bg-[#111111] border border-[#363636] rounded-lg px-3 
 const cell = 'px-4 py-3.5 text-sm text-gray-300';
 const tipos = { STOCK_MINIMO: 'Stock mínimo', STOCK_MAXIMO: 'Stock máximo', VENCIMIENTO: 'Vencimiento', ORDEN: 'FEFO / Orden' };
 const permisos = ['Consultar inventario', 'Ver cámara y alertas', 'Ingresos y despachos', 'Administrar usuarios', 'Configuración'];
-const cargos = ['Jefe de Planta', 'Ayudante', 'Calidad', 'Personal de reparto'];
+const cargos = ['Jefe de Planta', 'Ayudante', 'Encargado de calidad', 'Personal de reparto'];
 
 type StatusTarget = { tipo: 'envase'; row: Envase } | { tipo: 'cerveza'; row: Cerveza } | { tipo: 'alerta'; row: AlertaConfig };
 const labels = { envase: 'Envase', cerveza: 'Cerveza', alerta: 'Alerta' };
