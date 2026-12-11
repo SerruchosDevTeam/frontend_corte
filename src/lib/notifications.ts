@@ -23,6 +23,11 @@ export const notify = {
       description: `Lote ${lote} movido${destino ? ` a ${destino}` : ''}`,
     }),
 
+  devueltoAPatio: (lote: string) =>
+    toast.success('Pallet devuelto a Patio', {
+      description: `Lote ${lote} trasladado a Patio conservando sus notas`,
+    }),
+
   reorganizacion: (pallets: number) =>
     toast.success('Cámara reorganizada', {
       description: `${pallets} pallet${pallets === 1 ? '' : 's'} cambiado${pallets === 1 ? '' : 's'} de posición`,
