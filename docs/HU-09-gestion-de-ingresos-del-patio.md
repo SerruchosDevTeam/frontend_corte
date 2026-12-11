@@ -1,6 +1,7 @@
 # HU-09 — Gestión de ingresos del Patio
 
-Historia: tarjeta HU-09 del tablero Trello (checklist "Criterios de Aceptación (PO)", CA-01 a CA-16).
+Historia: tarjeta HU-09 del tablero Trello (checklist "Criterios de Aceptación (PO)", CA-01 a CA-15). El CA-16 (nota de calidad en el detalle de
+Patio) se retiró de la tarjeta porque lo cubre HU09-CP-12.
 PR: backend_corte #12 y frontend_corte #26, rama `codex/hu-09-gestion-de-ingresos-del-patio`
 (fusionadas en `main` el 10-12-2026).
 
@@ -12,10 +13,10 @@ aún no se ubican en la cámara. Todo ingreso es manual: no hay carga por archiv
 Decisiones del PO que fijan el comportamiento:
 
 1. Ingresar lo puede hacer **cualquier cargo**. Editar y eliminar solo **Encargado de calidad** y
-   **Jefe de planta** (antes el cargo se llamaba Calidad). Los demás cargos no ven los botones
+   **Jefe de Planta** (antes el cargo se llamaba Calidad). Los demás cargos no ven los botones
    y el backend responde 403.
 2. El máximo de elementos por pallet **depende del envase**, se guarda en la base y lo cambia el
-   Jefe de planta. Valores iniciales: Caja Latas 72, Barril Euro 16, Barril Slim 14, Petainer 9
+   Jefe de Planta. Valores iniciales: Caja Latas 72, Barril Euro 16, Barril Slim 14, Petainer 9
    (el Petainer se corrigió de 72 a 9 el 09-12-2026).
 3. La nota de calidad del ingreso admite hasta **1000 caracteres**.
 4. Eliminar es una **baja lógica**: el pallet pasa a `ELIMINADO` y no se borra del sistema, para
@@ -29,9 +30,9 @@ Decisiones del PO que fijan el comportamiento:
 | Acción | Endpoint | Permiso |
 | --- | --- | --- |
 | Ingresar 1 o varios pallets | `POST /api/warehouses/locations/patio/ingresos` | Todos los cargos activos |
-| Leer los datos para editar | `GET /api/pallets/:id/edicion` | Encargado de calidad, Jefe de planta |
-| Guardar la edición | `PUT /api/pallets/:id/datos` | Encargado de calidad, Jefe de planta |
-| Eliminar de Patio | `DELETE /api/pallets/:id/patio` | Encargado de calidad, Jefe de planta |
+| Leer los datos para editar | `GET /api/pallets/:id/edicion` | Encargado de calidad, Jefe de Planta |
+| Guardar la edición | `PUT /api/pallets/:id/datos` | Encargado de calidad, Jefe de Planta |
+| Eliminar de Patio | `DELETE /api/pallets/:id/patio` | Encargado de calidad, Jefe de Planta |
 | Consultar permisos | `GET /api/pallets/permisos` | Cualquier sesión |
 
 Los permisos se deciden por el nombre del cargo (`pallet-permissions.service.ts`):
@@ -44,7 +45,7 @@ son `OPERARIO`.
 Cuerpo: `codigoLote`, `idCerveza`, `idEnvase`, `cantidad`, `numeroPallets`, `fechaEnvasado`
 (ISO) y `notaCalidad`. Reglas:
 
-- Lote con formato `AA-001` a `AA-999`. El año es libre hasta el actual (zona America/Santiago): se admite un lote del año anterior, por ejemplo envasado en diciembre e ingresado en enero; un año futuro se rechaza (PO, 10-12-2026; backend `5ac57f7`, frontend `7084be0`).
+- Lote con formato `AA-001` a `AA-999`. El año lo escribe el usuario: el criterio solo exige el formato, así se puede ingresar un lote envasado en diciembre e ingresado en enero (decisión del PO, 11-12-2026; backend `5ac57f7`, frontend `7084be0`).
 - `cantidad` entre 1 y el máximo del envase (`tipo_envase.cantidad_maxima`); `numeroPallets`
   entre 1 y 999.
 - La fecha de envasado no puede ser futura. El vencimiento se calcula desde ella con la vida útil
@@ -145,6 +146,7 @@ Planilla `CORTE_Sprint2_Casos_de_Prueba_PLANTILLA`, pestaña HU-09 (16 casos).
 | --- | --- | --- |
 | 05-12-2026 | backend `23c9768` · frontend `c2b0c29` | Casos ejecutados con hallazgos: el límite de cantidad al editar y al cambiar de envase, y los permisos por cargo |
 | 10-12-2026 | backend `d737eef` · frontend `a3976f4` | Re-ejecución de CP-02 (ingreso con cada cargo, 201 Created), CP-08 (valores inválidos al editar), CP-12 (trazabilidad de la baja) y CP-15 (permisos, 403 para Operario/Ayudante y Personal de reparto). Los 16 casos quedan aprobados |
+| 11-12-2026 | backend `5ac57f7` · frontend `7084be0` | HU09-CP-03 con el criterio corregido (solo el formato AA-001 a AA-999; el año lo escribe el usuario), misma evidencia del 05-12. Los 16 casos quedan aprobados |
 
 Pruebas automáticas al integrar: backend 58 aprobadas y 63 con `RUN_DB_TESTS=1`; frontend sin
 errores de tipos. Existe una prueba anterior y ajena (`US21-CP-01`, consistencia FIFO) que falla

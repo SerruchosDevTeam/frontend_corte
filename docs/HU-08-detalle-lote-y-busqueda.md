@@ -43,8 +43,8 @@ Decisiones del PO (30-11-2026) que fijan el comportamiento:
   eliminación en Patio). Se ordena del más reciente al más antiguo. Cada evento lleva
   fecha y hora, usuario, descripción y cantidad. Las ediciones muestran el valor anterior y el nuevo.
 - **Pallets del lote:** todos los pallets con el mismo `idLote` en `PATIO`, `EN_CAMARA`,
-  `EN_CAMION`, `DESPACHADO`, `ENTREGADO` o `RESERVADO`, ordenados por ID. Se excluye
-  `ELIMINADO` con un filtro adicional, ya que el enum llega con HU-09.
+  `EN_CAMION`, `DESPACHADO`, `ENTREGADO` o `RESERVADO`, ordenados por ID. Los pallets
+  `ELIMINADO` no aparecen ni cuentan en el total.
 - **Permiso:** `palletPermissions()` agrega `historial`, que `canViewHistory()` concede a
   todos los cargos. El controlador lo revisa igualmente en el servidor y responde 403 si falta.
   Una cuenta inactiva recibe 403 («La cuenta no está activa.»).
@@ -67,7 +67,8 @@ Decisiones del PO (30-11-2026) que fijan el comportamiento:
 Comportamiento del buscador:
 
 - Solo considera los pallets **En Cámara** de esta cámara. Un lote inexistente y uno que solo
-  está en Patio muestran el mismo mensaje: «No hay pallets con «X» en esta cámara.».
+  está en Patio muestran el mismo mensaje: «No hay pallets con «X» en esta cámara.». Es un mensaje en
+  pantalla, bajo el buscador (CA-09), que reemplazó a la ventana emergente prevista en el plan de desarrollo.
 - Un código completo muestra «Lote X: N pallets encontrados» con el estilo de cada pallet.
   Un texto parcial muestra «N lotes con «X»».
 - Buscar se deshabilita con el campo vacío o con solo espacios. Limpiar se deshabilita cuando
