@@ -8,6 +8,7 @@ import { useColoresCerveza } from '@/hooks/useColoresCerveza';
 import { calcularVencimiento } from '@/lib/vencimiento';
 import { fifoLabel } from '@/lib/fifo';
 import { envaseIcon } from '@/lib/envase-icon';
+import { BotonTraspasos } from '@/components/traspasos/BotonTraspasos';
 
 const fifoColores = {
   critico: 'bg-red-500/20 text-red-400 border-red-500/30',
@@ -62,7 +63,8 @@ export function Bodega2View() {
               Cajas de latas disponibles por lote (almacenamiento sin pallets)
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <BotonTraspasos origenInicial="BODEGA_2" />
             <button
               type="button"
               onClick={() => void mutate()}
