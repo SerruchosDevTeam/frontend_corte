@@ -103,19 +103,19 @@ sequenceDiagram
 
 ## Validación QA
 
-Planilla `CORTE_Sprint2_Casos_de_Prueba_PLANTILLA`, pestaña HU-08 (13 casos).
+Los 13 casos, sus resultados y sus evidencias están en la planilla «Casos de prueba QA Sprint 2»
+(pestaña HU-08), que se encuentra en la lista Recursos del tablero de Trello.
 
 | Ronda | Versión | Resultado |
 | --- | --- | --- |
 | 02-12-2026 | backend `5d2ce0a` · frontend `b8264b0` | 10 aprobados, 2 fallidos (CP-06 Reparto sin historial; CP-09 eliminados visibles), 1 bloqueado (CP-08) |
-| 07-12-2026 | backend `75547f1` · frontend `4711cd3` | CP-06 y CP-09 aprobados. Total: 12 aprobados, 1 bloqueado |
+| 07-12-2026 | backend `75547f1` · frontend `4711cd3` | CP-06 y CP-09 aprobados |
+| 07-12-2026 | `main`: backend `86442cd` · frontend `2c33e12` | Con HU-09 integrada: CP-08 aprobado (lote 26-801 con 2 pallets En Cámara y 1 Despachado). Re-ejecución de CP-02, 03, 05, 11 y 12 con evidencia. **Total: 13 aprobados.** |
 
-Pendiente: **HU08-CP-08** (pallets despachados en la lista del lote) queda bloqueado hasta
-integrar HU-09; se vuelve a ejecutar después de ese merge.
+Limitación de QA: en CP-06 no se probó el cargo Ayudante porque no hay cuentas con ese cargo en la base de QA.
 
 ## Integración
 
 - Desplegar backend y frontend juntos: el frontend llama a `/trazabilidad`.
 - No hay cambios en `prisma/schema.prisma`, así que no se requiere migración.
-- Quien integre después entre HU-08 y HU-09 debe comprobar que el filtro de `ELIMINADO`
-  siga activo cuando el enum exista en el cliente de Prisma.
+- El filtro de `ELIMINADO` ya usa el enum de HU-09 (integrado en `main`) y lo verifica CP-09.
