@@ -314,7 +314,7 @@ export function OrganizarView() {
   }, [plan, modo]);
 
   return (
-    <div className="p-4 sm:p-8 max-w-[1440px] mx-auto">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-[1520px] mx-auto">
       {/* Cabecera principal */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between mb-6">
         <div className="min-w-0 flex-1">
@@ -677,8 +677,8 @@ export function OrganizarView() {
             </section>
           )}
 
-          {/* Layout principal: más espacio horizontal para el mapa de cámara (panel derecho compacto 350px) */}
-          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_350px] 2xl:grid-cols-[minmax(0,1fr)_380px] gap-5 items-start">
+          {/* Layout principal: máximo espacio para el mapa de cámara con panel derecho compacto */}
+          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_330px] 2xl:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start">
             {/* Columna izquierda: Mapa + barra de simulación (solo en modo resumen) */}
             <div className="space-y-4 min-w-0">
               <OrganizarCamaraMap
@@ -989,7 +989,13 @@ export function OrganizarView() {
                           style={{ backgroundColor: c.bg, borderColor: c.border }}
                           className="rounded-lg border p-2 flex items-center gap-2"
                         >
-                          <img src={envaseIcon(p.envaseNombre, 'svg')} alt={p.envaseNombre} className="w-6 h-6 object-contain flex-shrink-0" />
+                          <img
+                            src={envaseIcon(p.envaseNombre, 'svg')}
+                            alt={p.envaseNombre}
+                            className={`w-8 h-8 object-contain flex-shrink-0 drop-shadow-[0_0_0.75px_rgba(255,255,255,0.5)] ${
+                              p.envaseNombre.toLowerCase().includes('euro') ? 'scale-[1.25]' : ''
+                            }`}
+                          />
                           <div className="min-w-0">
                             <p className="text-[11px] font-bold text-white truncate">{p.lote}</p>
                             <p className="text-[10px] text-gray-200 truncate">
