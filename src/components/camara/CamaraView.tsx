@@ -1,10 +1,11 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { usePallets } from '@/hooks/usePallets';
 import { BusquedaLote } from './BusquedaLote';
 import { usePalletPermissions } from '@/hooks/usePalletPermissions';
-import { Move, Undo2, X } from 'lucide-react';
+import { Move, Sparkles, Undo2, X } from 'lucide-react';
 import { CamaraGrid } from './CamaraGrid';
 import { ConfirmarDescarte } from './ConfirmarDescarte';
 import { ConfirmarReorganizacion } from './ConfirmarReorganizacion';
@@ -42,6 +43,15 @@ export function CamaraView() {
         </div>
         {/* En celular los botones se apilan: Guardar va antes que Descartar y con más separación, para no tocar el equivocado. */}
         <div className="flex items-center gap-4 sm:gap-2 flex-wrap">
+            {!modoReorganizar && (
+              <Link
+                href="/organizar"
+                className="flex-1 sm:flex-none min-h-12 px-4 py-2.5 rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2 bg-amber-600 hover:bg-amber-500 text-white border border-amber-500"
+              >
+                <Sparkles size={16} />
+                Organizar cámara
+              </Link>
+            )}
             {permissions.reorganizar && (
               <>
               <button
