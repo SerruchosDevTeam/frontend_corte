@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, LayoutGrid, AlertTriangle, ClipboardList, Boxes, FileText, Settings, ChevronLeft, ChevronRight, LogOut, User, Users, Fence, Warehouse } from 'lucide-react';
+import { Home, LayoutGrid, AlertTriangle, ClipboardList, Boxes, FileText, Settings, ChevronLeft, ChevronRight, LogOut, User, Users, Fence, Warehouse, History } from 'lucide-react';
 import { useApp, AppRole } from './AppProvider';
 
 interface SidebarProps {
@@ -28,6 +28,7 @@ const menuItems: MenuItem[] = [
   { href: '/patio', icon: Fence, label: 'Patio', roles: ['JEFE_PLANTA', ...REPARTO] },
   { href: '/bodega-2', icon: Warehouse, label: 'Bodega 2', roles: ['JEFE_PLANTA', ...REPARTO] },
   { href: '/registro', icon: FileText, label: 'Ingresos y Despachos', roles: ['JEFE_PLANTA'] },
+  { href: '/bitacora', icon: History, label: 'Bitácora', roles: ['JEFE_PLANTA', 'ENCARGADO_CALIDAD'] },
   { href: '/config', icon: Settings, label: 'Configuración', roles: ['JEFE_PLANTA'] },
   { href: '/usuarios', icon: Users, label: 'Usuarios', roles: ['JEFE_PLANTA'] },
   { href: '/mi-perfil', icon: User, label: 'Mi perfil', roles: ['JEFE_PLANTA', ...REPARTO] },

@@ -50,6 +50,25 @@ export const fetcher = request;
 export const requestData = <T,>(path: string, init?: RequestInit): Promise<T> =>
   request<{ data: T }>(path, init).then(result => result.data);
 
+// HU-19: tipos de la bitácora de auditoría.
+export interface RegistroBitacora {
+  id: number;
+  usuario: string;
+  accion: string;
+  entidad: string;
+  idEntidad: number | null;
+  detalle: string | null;
+  motivo: string | null;
+  fechaHora: string;
+}
+export interface BitacoraPagina {
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  registros: RegistroBitacora[];
+}
+
 export const api = {
   pallets: {
     eliminarPatio: (id: string) => request<{ success: boolean; data: { eliminado: boolean } }>(`/pallets/${id}/patio`, { method: 'DELETE' }),
@@ -82,5 +101,13 @@ export const api = {
       request<PalletOperationResponse>('/pallets/despachar-varios', { method: 'POST', body: JSON.stringify({ ids: ids.map(Number), destino }) }),
     despachar: (id: string, destino?: string, cantidad?: number) =>
       request<DespachoResponse>(`/pallets/${id}/despacho`, { method: 'POST', body: JSON.stringify({ destino, cantidad }) }),
+  },
+  bitacora: {
+    list: (params: { page?: number; pageSize?: number; accion?: string; entidad?: string; desde?: string; hasta?: string }) => {
+      const qs = new URLSearchParams();
+      Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== '') qs.set(k, String(v)); });
+      const query = qs.toString();
+      return requestData<BitacoraPagina>(`/bitacora${query ? `?${query}` : ''}`);
+    },
   },
 };
