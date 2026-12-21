@@ -1,5 +1,6 @@
 'use client';
 
+import type React from 'react';
 import { useRef, useState } from 'react';
 import useSWR from 'swr';
 import { toast } from 'sonner';
@@ -16,9 +17,8 @@ import {
   generarLotePatio,
   getCantidadInicialPatio,
   getHoyChile,
-  getSufijoLote,
   isFechaEnvasadoValida,
-  isLoteSufijoValido,
+  isLotePatioValido,
   isPatioIngresoValido,
   shouldCloseOnBackdrop,
 } from './patioIngresoHelpers';
@@ -62,9 +62,8 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: NuevoIngresoPatioMo
   const cantidadMax = envase?.cantidadMaxima ?? 1;
   const cervezaSeleccionada = cervezasActivas.find(cerveza => cerveza.nombreCerveza === estilo);
   const pasoEstilo = tipoIngreso === 'varios' ? 3 : 2;
-  const prefijoLote = `${anioLoteChile()}-`;
-  const sufijoLote = getSufijoLote(lote, prefijoLote);
-  const loteValido = isLoteSufijoValido(sufijoLote);
+  const anioActual = anioLoteChile();
+  const loteValido = isLotePatioValido(lote, anioActual);
   const fechaValida = isFechaEnvasadoValida(fechaEnvasado, hoy);
 
   const valido = isPatioIngresoValido({
@@ -232,8 +231,9 @@ export function NuevoIngresoPatioModal({ onClose, onSaved }: NuevoIngresoPatioMo
                 <>
                   <DatosLotePatioStep
                     paso={pasoEstilo + 2}
-                    prefijoLote={prefijoLote}
-                    sufijoLote={sufijoLote}
+                    anioActual={anioActual}
+                    lote={lote}
+                    loteValido={loteValido}
                     onLoteChange={setLote}
                     hoy={hoy}
                     fechaEnvasado={fechaEnvasado}

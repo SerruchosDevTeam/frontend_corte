@@ -52,6 +52,8 @@ export interface CamaraCellDisplayOptions {
   alertasGrandes: boolean;
   suggestedPosition?: CellCoord | null;
   selectedPallet?: Pallet | null;
+  selectedPalletIds: string[];
+  resaltarDisponibles: boolean;
 }
 
 export interface CamaraCellProps {
@@ -147,23 +149,23 @@ interface EmptyCellProps {
   zona: Zona;
   isSuggested: boolean;
   esGhostTarget: boolean;
+  celdaIncompatible: boolean;
   drag: DragContext;
   dropHandlers: DropEventHandlers;
   onEmptyCellClick?: (row: number, col: number) => void;
 }
 
-function EmptyCell({
-  coord,
-  zona,
-  isSuggested,
-  esGhostTarget,
-  drag,
-  dropHandlers,
-  onEmptyCellClick,
-}: EmptyCellProps) {
+const canClickEmptyCell = (props: EmptyCellProps): boolean => {
+  if (props.celdaIncompatible) return false;
+  return Boolean(props.drag.modoReorganizar && props.onEmptyCellClick);
+};
+
+function EmptyCell(props: EmptyCellProps) {
+  const { coord, zona, isSuggested, esGhostTarget, celdaIncompatible, drag, dropHandlers, onEmptyCellClick } = props;
   const borderClass = getEmptyCellBorderClass({
     isSuggested,
     esGhostTarget,
+    celdaIncompatible,
     modoReorganizar: drag.modoReorganizar,
   });
   const cellClass = `min-w-0 min-h-0 overflow-hidden rounded-lg flex items-center justify-center transition-all ${ZONA_STYLES[zona].cellBg} ${borderClass}`;
@@ -178,9 +180,9 @@ function EmptyCell({
     />
   );
 
-  if (drag.modoReorganizar && onEmptyCellClick) {
+  if (canClickEmptyCell(props)) {
     return (
-      <button onClick={() => onEmptyCellClick(coord.row, coord.col)} className={cellClass} {...dropHandlers}>
+      <button type="button" onClick={() => onEmptyCellClick?.(coord.row, coord.col)} className={cellClass} {...dropHandlers}>
         {content}
       </button>
     );
@@ -219,6 +221,7 @@ interface PalletStackLevelProps {
 
 interface LevelVisualFlags {
   coincideLote: boolean;
+  marcadoMulti: boolean;
   nivelSeleccionado: boolean;
   styleRgb: ColorPalette;
 }
@@ -227,27 +230,48 @@ interface StackAriaInput {
   pallet: Pallet;
   nivel: number;
   coincide: boolean;
+  marcadoMulti: boolean;
 }
 
 const getStackLevelHighlightClass = (flags: LevelVisualFlags): string => {
   if (flags.coincideLote) return 'z-10 lote-pulso';
+  if (flags.marcadoMulti) return 'z-10 ring-2 ring-amber-400 ring-offset-1 ring-offset-[#1a1a1a]';
   if (flags.nivelSeleccionado) return 'ring-2 ring-white ring-offset-1 ring-offset-[#1a1a1a]';
   return '';
 };
 
 const getStackLevelStyle = (flags: LevelVisualFlags): React.CSSProperties => ({
   backgroundColor: flags.nivelSeleccionado ? '#000000' : flags.styleRgb.bg,
-  borderColor: flags.styleRgb.border,
+  borderColor: flags.marcadoMulti ? '#f59e0b' : flags.styleRgb.border,
   ...(flags.coincideLote && { outline: '3px solid #22d3ee', outlineOffset: '2px', boxShadow: '0 0 14px #22d3ee66' }),
 });
 
 const getStackImgSize = (pallet: Pallet): string =>
   pallet.envase === 'Lata' ? 'w-[40%] h-[40%]' : 'w-[55%] h-[55%]';
 
-const buildStackAriaLabel = ({ pallet, nivel, coincide }: StackAriaInput): string => {
-  const base = `Pallet ${pallet.id}, lote ${pallet.lote}, ${pallet.estilo}, nivel ${nivel}`;
-  return coincide ? `${base}, coincide con la búsqueda` : base;
+const buildStackAriaLabel = ({ pallet, nivel, coincide, marcadoMulti }: StackAriaInput): string => {
+  const parts = [`Pallet ${pallet.id}, lote ${pallet.lote}, ${pallet.estilo}, nivel ${nivel}`];
+  if (coincide) parts.push('coincide con la búsqueda');
+  if (marcadoMulti) parts.push('seleccionado');
+  return parts.join(', ');
 };
+
+interface CheckBadgeProps {
+  visible: boolean;
+  marcadoMulti: boolean;
+  compact?: boolean;
+}
+
+function SelectionCheckBadge({ visible, marcadoMulti, compact = false }: CheckBadgeProps) {
+  if (!visible) return null;
+  const tone = marcadoMulti ? 'bg-amber-400 text-black' : 'bg-cyan-200 text-cyan-950';
+  const pos = compact ? 'bottom-0.5 right-0.5 p-0.5' : 'bottom-1 right-1 z-10 p-1';
+  return (
+    <span aria-hidden="true" className={`absolute rounded-full ${pos} ${tone}`}>
+      <Check size={compact ? 12 : 14} strokeWidth={3} />
+    </span>
+  );
+}
 
 function PalletStackLevel({
   pallet,
@@ -261,10 +285,11 @@ function PalletStackLevel({
   onSelect,
 }: PalletStackLevelProps) {
   const nivel = pallet.posicion.nivel ?? nivelFallback;
-  const nivelSeleccionado = options.selectedPallet?.id === pallet.id;
+  const marcadoMulti = options.selectedPalletIds.includes(pallet.id);
+  const nivelSeleccionado = options.selectedPallet?.id === pallet.id || marcadoMulti;
   const coincideLote = search.lotesResaltados.includes(pallet.lote);
   const styleRgb = palette.rgb(pallet.estilo);
-  const visualFlags: LevelVisualFlags = { coincideLote, nivelSeleccionado, styleRgb };
+  const visualFlags: LevelVisualFlags = { coincideLote, marcadoMulti, nivelSeleccionado, styleRgb };
   const opacityClass = getPalletOpacityClass({
     isDragging: drag.draggingPallet?.id === pallet.id,
     hasSearch: Boolean(search.loteResaltado),
@@ -275,7 +300,8 @@ function PalletStackLevel({
 
   return (
     <button
-      aria-label={buildStackAriaLabel({ pallet, nivel, coincide: coincideLote })}
+      type="button"
+      aria-label={buildStackAriaLabel({ pallet, nivel, coincide: coincideLote, marcadoMulti })}
       data-lote-coincidente={coincideLote || undefined}
       style={getStackLevelStyle(visualFlags)}
       onClick={() => onSelect(pallet)}
@@ -284,11 +310,7 @@ function PalletStackLevel({
       onDragEnd={() => handlers.onCellDragLeave?.()}
       className={`relative flex-1 min-h-0 min-w-0 rounded-[4px] border flex flex-col items-center justify-center transition-all hover:scale-[1.03] hover:z-10 active:scale-95 ${highlightClass} ${opacityClass}`}
     >
-      {coincideLote && (
-        <span aria-hidden="true" className="absolute bottom-0.5 right-0.5 rounded-full bg-cyan-200 p-0.5 text-cyan-950">
-          <Check size={12} strokeWidth={3} />
-        </span>
-      )}
+      <SelectionCheckBadge visible={coincideLote || marcadoMulti} marcadoMulti={marcadoMulti} compact />
       <span
         style={{ backgroundColor: palette.color(pallet.estilo) }}
         className="absolute top-0.5 left-0.5 z-10 px-1 rounded-sm text-[10px] font-bold leading-tight text-black"
@@ -377,16 +399,24 @@ interface SinglePalletCellProps {
 
 interface SingleCellStyleInput {
   isSelected: boolean;
+  marcadoMulti: boolean;
   topeCoincide: boolean;
   styleRgb: ColorPalette;
 }
 
-const getSingleCellStyle = ({ isSelected, topeCoincide, styleRgb }: SingleCellStyleInput): React.CSSProperties => ({
+const getSingleCellStyle = ({ isSelected, marcadoMulti, topeCoincide, styleRgb }: SingleCellStyleInput): React.CSSProperties => ({
   backgroundColor: isSelected ? '#000000' : styleRgb.bg,
-  borderColor: '#ffffff',
+  borderColor: marcadoMulti ? '#f59e0b' : '#ffffff',
   boxShadow: `inset 0 0 0 2px ${styleRgb.border}${topeCoincide ? ', 0 0 18px #22d3ee66' : ''}`,
   ...(topeCoincide && { outline: '3px solid #22d3ee', outlineOffset: '3px' }),
 });
+
+const buildSingleAriaLabel = ({ pallet, coincide, marcadoMulti }: { pallet: Pallet; coincide: boolean; marcadoMulti: boolean }): string => {
+  const parts = [`Pallet ${pallet.id}, lote ${pallet.lote}, ${pallet.estilo}`];
+  if (coincide) parts.push('coincide con la búsqueda');
+  if (marcadoMulti) parts.push('seleccionado');
+  return parts.join(', ');
+};
 
 function SinglePalletCell({
   pallet,
@@ -402,6 +432,7 @@ function SinglePalletCell({
   onSelectPallet,
 }: SinglePalletCellProps) {
   const topeCoincide = search.lotesResaltados.includes(pallet.lote);
+  const marcadoMulti = options.selectedPalletIds.includes(pallet.id);
   const styleRgb = palette.rgb(pallet.estilo);
   const opacityClass = getPalletOpacityClass({
     isDragging: drag.draggingPallet?.id === pallet.id,
@@ -409,13 +440,13 @@ function SinglePalletCell({
     matchesSearch: topeCoincide,
   });
   const imgSize = getSinglePalletImageSize({ envase: pallet.envase, alertasGrandes: options.alertasGrandes });
-  const matchSuffix = topeCoincide ? ', coincide con la búsqueda' : '';
 
   return (
     <button
-      aria-label={`Pallet ${pallet.id}, lote ${pallet.lote}, ${pallet.estilo}${matchSuffix}`}
+      type="button"
+      aria-label={buildSingleAriaLabel({ pallet, coincide: topeCoincide, marcadoMulti })}
       data-lote-coincidente={topeCoincide || undefined}
-      style={getSingleCellStyle({ isSelected, topeCoincide, styleRgb })}
+      style={getSingleCellStyle({ isSelected, marcadoMulti, topeCoincide, styleRgb })}
       onClick={() => onSelectPallet(pallet)}
       draggable={drag.modoReorganizar}
       onDragStart={(e) => startPalletDrag(e, pallet, styleRgb, handlers.onPalletDragStart)}
@@ -424,11 +455,7 @@ function SinglePalletCell({
       {...dropHandlers}
     >
       {options.showFIFOIndicator && <PalletFIFOIndicator estado={estado} grande={options.alertasGrandes} />}
-      {topeCoincide && (
-        <span aria-hidden="true" className="absolute bottom-1 right-1 z-10 rounded-full bg-cyan-200 p-1 text-cyan-950">
-          <Check size={14} strokeWidth={3} />
-        </span>
-      )}
+      <SelectionCheckBadge visible={topeCoincide || marcadoMulti} marcadoMulti={marcadoMulti} />
       <div className="relative z-[1] w-full h-full min-w-0 min-h-0 flex flex-col items-center justify-center gap-0.5">
         <img
           draggable={false}
@@ -464,6 +491,8 @@ const shouldRedirectToEmptyClick = ({ drag, options, handlers, hayEspacio }: Red
 
 interface OccupiedCellProps extends CamaraCellProps {
   esGhostTarget: boolean;
+  hayEspacio: boolean;
+  celdaIncompatible: boolean;
   dropHandlers: DropEventHandlers;
 }
 
@@ -477,20 +506,20 @@ function OccupiedCell({
   options,
   handlers,
   esGhostTarget,
+  hayEspacio,
+  celdaIncompatible,
   dropHandlers,
 }: OccupiedCellProps) {
   const displayStack = buildDisplayStack(stack, coord, drag, esGhostTarget);
   const palletTope = displayStack[displayStack.length - 1];
-  const isSelected = isStackSelected(stack, options.selectedPallet);
-  const hayEspacio = tieneEspacioParaPallet(stack, coord, {
-    modoReorganizar: drag.modoReorganizar,
-    selectedPallet: options.selectedPallet,
-  });
   const estaApilado = displayStack.length > 1;
+  const isSingleMulti = !estaApilado && options.selectedPalletIds.includes(palletTope.id);
+  const isSelected = isStackSelected(stack, options.selectedPallet) || isSingleMulti;
   const cellClassName = getOccupiedCellClassName({
     estaApilado,
     isSelected,
     canPlaceHere: drag.modoReorganizar && hayEspacio,
+    celdaIncompatible,
   });
 
   const handleSelectPallet = (pallet: Pallet) => {
@@ -536,6 +565,11 @@ function OccupiedCell({
   );
 }
 
+const isCellIncompatible = (options: CamaraCellDisplayOptions, drag: DragContext, hayEspacio: boolean): boolean => {
+  if (!options.resaltarDisponibles || !drag.modoReorganizar) return false;
+  return Boolean(options.selectedPallet) && !hayEspacio;
+};
+
 export function CamaraCell(props: CamaraCellProps) {
   const { coord, stack, drag, options, handlers } = props;
   if (isPosicionBloqueada(coord)) {
@@ -545,6 +579,11 @@ export function CamaraCell(props: CamaraCellProps) {
   const zona = getZona(coord);
   const isSuggested = isSuggestedCell(coord, options.suggestedPosition);
   const esGhostTarget = esDestinoGhost(stack, coord, drag);
+  const hayEspacio = tieneEspacioParaPallet(stack, coord, {
+    modoReorganizar: drag.modoReorganizar,
+    selectedPallet: options.selectedPallet,
+  });
+  const celdaIncompatible = isCellIncompatible(options, drag, hayEspacio);
   const dropHandlers = buildDropHandlers(coord, stack, drag, handlers);
 
   if (stack.length === 0) {
@@ -554,6 +593,7 @@ export function CamaraCell(props: CamaraCellProps) {
         zona={zona}
         isSuggested={isSuggested}
         esGhostTarget={esGhostTarget}
+        celdaIncompatible={celdaIncompatible}
         drag={drag}
         dropHandlers={dropHandlers}
         onEmptyCellClick={handlers.onEmptyCellClick}
@@ -561,5 +601,13 @@ export function CamaraCell(props: CamaraCellProps) {
     );
   }
 
-  return <OccupiedCell {...props} esGhostTarget={esGhostTarget} dropHandlers={dropHandlers} />;
+  return (
+    <OccupiedCell
+      {...props}
+      esGhostTarget={esGhostTarget}
+      hayEspacio={hayEspacio}
+      celdaIncompatible={celdaIncompatible}
+      dropHandlers={dropHandlers}
+    />
+  );
 }

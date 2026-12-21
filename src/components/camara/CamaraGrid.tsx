@@ -28,6 +28,12 @@ interface CamaraGridProps {
   busquedaRevision?: number;
   onPalletClick: (pallet: Pallet) => void;
   selectedPallet?: Pallet | null;
+  /** Selección múltiple de pallets en el mapa (p. ej. asistente de traspasos). */
+  selectedPalletIds?: string[];
+  /** Muestra la grilla más compacta para encajar dentro de un modal/asistente. */
+  compacto?: boolean;
+  /** Atenúa celdas no compatibles cuando se elige destino para `selectedPallet`. */
+  resaltarDisponibles?: boolean;
   showFIFOIndicator?: boolean;
   showLabels?: boolean;
   showZoneNames?: boolean;
@@ -146,12 +152,18 @@ function ZonaBarriles({ showLabels, showZoneNames, zonaHeight, renderCell }: Zon
   );
 }
 
+const getContainerCellHeight = (compacto: boolean): string =>
+  (compacto ? 'clamp(102px, 12cqw, 146px)' : 'clamp(144px, 18cqw, 205px)');
+
 export function CamaraGrid({
   pallets,
   loteResaltado = '',
   busquedaRevision = 0,
   onPalletClick,
   selectedPallet,
+  selectedPalletIds = [],
+  compacto = false,
+  resaltarDisponibles = false,
   showFIFOIndicator = true,
   showLabels = false,
   showZoneNames = false,
@@ -189,7 +201,14 @@ export function CamaraGrid({
   const drag = { modoReorganizar, draggingPallet, dragPreviewDestino };
   const palette = { color, rgb };
   const search = { loteResaltado, lotesResaltados, busquedaRevision };
-  const options = { showFIFOIndicator, alertasGrandes, suggestedPosition, selectedPallet };
+  const options = {
+    showFIFOIndicator,
+    alertasGrandes,
+    suggestedPosition,
+    selectedPallet,
+    selectedPalletIds,
+    resaltarDisponibles,
+  };
   const handlers = {
     onPalletClick,
     onEmptyCellClick,
@@ -222,8 +241,8 @@ export function CamaraGrid({
   return (
     <div
       ref={gridRef}
-      className="@container bg-[#1a1a1a] rounded-xl border border-[#2a2a2a] p-5"
-      style={{ '--camara-cell-height': 'clamp(144px, 18cqw, 205px)' } as React.CSSProperties}
+      className={`@container bg-[#1a1a1a] rounded-xl border border-[#2a2a2a] ${compacto ? 'p-3' : 'p-5'}`}
+      style={{ '--camara-cell-height': getContainerCellHeight(compacto) } as React.CSSProperties}
     >
       <div className="mb-4 flex items-center justify-between">
         <div>

@@ -22,11 +22,6 @@ export interface PatioValidationState {
   nota: string;
 }
 
-export interface LoteInputUpdate {
-  raw: string;
-  prefijo: string;
-}
-
 export interface BackdropClickCheck {
   startedOnBackdrop: boolean;
   endedOnBackdrop: boolean;
@@ -53,20 +48,25 @@ export const generarLotePatio = (): string =>
 export const getCantidadInicialPatio = (cerveza: Cerveza): number =>
   CANTIDADES_INICIALES[normalizarCerveza(cerveza.nombreCerveza)] ?? 48;
 
-export const getSufijoLote = (lote: string, prefijo: string): string =>
-  (lote.startsWith(prefijo) ? lote.slice(3) : '');
+// El año es libre hasta el actual: un lote envasado en diciembre puede ingresarse en enero.
+export const isLotePatioValido = (lote: string, anioActual: string): boolean => {
+  const partes = /^([0-9]{2})-([0-9]{3})$/.exec(lote);
+  if (!partes) return false;
+  return Number(partes[1]) <= Number(anioActual) && Number(partes[2]) >= 1;
+};
 
-export const isLoteSufijoValido = (sufijo: string): boolean =>
-  /^[0-9]{3}$/.test(sufijo) && Number(sufijo) >= 1;
+// El guion se agrega solo tras los 2 dígitos del año; con Retroceso se puede borrar.
+export const formatLoteEditableInput = (raw: string): string => {
+  const digitos = raw.replace(/\D/g, '').slice(0, 5);
+  const keepHyphen = digitos.length === 2 && raw.endsWith('-');
+  if (digitos.length > 2 || keepHyphen) {
+    return `${digitos.slice(0, 2)}-${digitos.slice(2)}`;
+  }
+  return digitos;
+};
 
 export const isFechaEnvasadoValida = (fecha: string, hoy: string): boolean =>
   /^\d{4}-\d{2}-\d{2}$/.test(fecha) && fecha <= hoy;
-
-export const sanitizeLoteInput = ({ raw, prefijo }: LoteInputUpdate): string | null => {
-  if (/^[0-9]{2}-/.test(raw) && !raw.startsWith(prefijo)) return null;
-  const sufijo = raw.startsWith(prefijo) ? raw.slice(3) : raw;
-  return `${prefijo}${sufijo.replace(/\D/g, '').slice(0, 3)}`;
-};
 
 const isCantidadEnRango = (state: PatioValidationState): boolean => {
   if (state.cantidad === '' || !Number.isInteger(state.cantidad)) return false;

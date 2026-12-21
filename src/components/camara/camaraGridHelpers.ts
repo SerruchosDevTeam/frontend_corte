@@ -47,6 +47,7 @@ export interface ReorganizarSelection {
 export interface EmptyCellVisual {
   isSuggested: boolean;
   esGhostTarget: boolean;
+  celdaIncompatible: boolean;
   modoReorganizar: boolean;
 }
 
@@ -54,6 +55,7 @@ export interface OccupiedCellVisual {
   estaApilado: boolean;
   isSelected: boolean;
   canPlaceHere: boolean;
+  celdaIncompatible: boolean;
 }
 
 export interface PalletOpacityState {
@@ -127,6 +129,7 @@ export const tieneEspacioParaPallet = (
 ): boolean => {
   if (stack.length >= maxNivelesPara(coord.row, coord.col)) return false;
   if (!selection.modoReorganizar || !selection.selectedPallet) return true;
+  if (stack.some(p => p.envase === 'Petainer')) return false;
   if (!esPosicionValida(coord.row, coord.col, selection.selectedPallet.envase)) return false;
   return puedeApilar(stack, selection.selectedPallet, coord.row, coord.col);
 };
@@ -216,6 +219,7 @@ export const startPalletDrag = (
 export const getEmptyCellBorderClass = (visual: EmptyCellVisual): string => {
   if (visual.isSuggested) return 'bg-amber-500/20 border-2 border-amber-400 animate-pulse';
   if (visual.esGhostTarget) return 'bg-amber-500/20 border-2 border-amber-400';
+  if (visual.celdaIncompatible) return 'border border-[#242424] opacity-25 cursor-not-allowed';
   if (visual.modoReorganizar) return 'border border-dashed border-amber-500/50 hover:bg-amber-500/15 cursor-pointer';
   return 'border-2 border-white';
 };
@@ -223,10 +227,11 @@ export const getEmptyCellBorderClass = (visual: EmptyCellVisual): string => {
 export const getOccupiedCellClassName = (visual: OccupiedCellVisual): string => {
   const padding = visual.estaApilado ? 'p-[3px]' : 'p-1.5';
   const selectedRing = !visual.estaApilado && visual.isSelected
-    ? 'ring-2 ring-white ring-offset-1 ring-offset-[#1a1a1a] scale-105'
+    ? 'ring-2 ring-amber-400 ring-offset-1 ring-offset-[#1a1a1a] scale-[1.03]'
     : '';
   const reorganizeOutline = visual.canPlaceHere ? 'outline outline-1 outline-offset-1 outline-amber-500/50' : '';
-  return `relative min-w-0 min-h-0 border-2 rounded-lg ${padding} flex flex-col items-center justify-center transition-all hover:scale-105 active:scale-95 ${selectedRing} ${reorganizeOutline}`;
+  const incompatibleClass = visual.celdaIncompatible ? 'opacity-30' : '';
+  return `relative min-w-0 min-h-0 border-2 rounded-lg ${padding} flex flex-col items-center justify-center transition-all hover:scale-105 active:scale-95 ${selectedRing} ${reorganizeOutline} ${incompatibleClass}`;
 };
 
 export const getSinglePalletImageSize = (config: SingleImageConfig): string => {

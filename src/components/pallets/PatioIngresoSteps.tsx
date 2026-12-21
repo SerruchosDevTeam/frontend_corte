@@ -5,7 +5,7 @@ import { Boxes, CheckCircle, Package } from 'lucide-react';
 import type { Cerveza, Envase } from '@/lib/config-api';
 import { envaseEsAlto, envaseIcon } from '@/lib/envase-icon';
 import { IngresoNumeroControl } from './IngresoNumeroControl';
-import { esEnvaseLata, sanitizeLoteInput } from './patioIngresoHelpers';
+import { esEnvaseLata, formatLoteEditableInput } from './patioIngresoHelpers';
 
 export function PatioPasoHeading({ numero, children }: { numero: number; children: React.ReactNode }) {
   return (
@@ -215,8 +215,9 @@ export function EnvasePatioStep({
 
 interface DatosLotePatioStepProps {
   paso: number;
-  prefijoLote: string;
-  sufijoLote: string;
+  anioActual: string;
+  lote: string;
+  loteValido: boolean;
   onLoteChange: (nextLote: string) => void;
   hoy: string;
   fechaEnvasado: string;
@@ -230,8 +231,9 @@ interface DatosLotePatioStepProps {
 
 export function DatosLotePatioStep({
   paso,
-  prefijoLote,
-  sufijoLote,
+  anioActual,
+  lote,
+  loteValido,
   onLoteChange,
   hoy,
   fechaEnvasado,
@@ -245,32 +247,26 @@ export function DatosLotePatioStep({
   const isLata = esEnvaseLata(envase);
   const unidad = isLata ? 'cajas' : 'barriles';
 
-  const handleLoteInput = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const next = sanitizeLoteInput({ raw: event.target.value, prefijo: prefijoLote });
-    if (next !== null) onLoteChange(next);
-  };
-
   return (
     <div>
       <PatioPasoHeading numero={paso}>Datos del lote</PatioPasoHeading>
       <div className="space-y-3">
         <div>
           <label htmlFor="patio-ingreso-lote" className="text-gray-400 text-xs mb-1.5 block">ID de Lote</label>
-          <div className="flex items-center w-full bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl focus-within:border-amber-500">
-            <span aria-hidden="true" className="pl-4 py-3.5 text-white text-sm select-none">{prefijoLote}</span>
-            <input
-              id="patio-ingreso-lote"
-              inputMode="numeric"
-              autoComplete="off"
-              pattern="[0-9]{3}"
-              aria-describedby="patio-ingreso-lote-ayuda"
-              value={sufijoLote}
-              onChange={handleLoteInput}
-              className="min-w-0 flex-1 bg-transparent py-3.5 pr-4 text-white focus:outline-none text-sm"
-            />
-          </div>
+          <input
+            id="patio-ingreso-lote"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={6}
+            placeholder={`${anioActual}-001`}
+            aria-describedby="patio-ingreso-lote-ayuda"
+            aria-invalid={Boolean(lote) && !loteValido}
+            value={lote}
+            onChange={event => onLoteChange(formatLoteEditableInput(event.target.value))}
+            className="w-full bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl px-4 py-3.5 text-white focus:border-amber-500 focus:outline-none text-sm"
+          />
           <p id="patio-ingreso-lote-ayuda" className="mt-1.5 text-xs text-gray-500">
-            Formato: {prefijoLote}001 a {prefijoLote}999. Puedes reutilizar un lote de este año que ya esté en Patio o Cámara si tiene la misma cerveza; el envase puede ser distinto y se conservará la fecha de envasado.
+            Formato: AA-001 a AA-999, con el año que corresponda al lote (hasta {anioActual}; por ejemplo, un lote de diciembre ingresado en enero). Puedes reutilizar un lote que ya esté en Patio o Cámara si tiene la misma cerveza; el envase puede ser distinto y se conservará la fecha de envasado.
           </p>
         </div>
 

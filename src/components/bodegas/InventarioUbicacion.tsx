@@ -7,6 +7,8 @@ import { ArrowRight, Eye, Loader2, Plus, RefreshCw, Search } from 'lucide-react'
 import { EditarPalletButton } from '@/components/pallets/EditarPalletButton';
 import { EliminarPalletButton } from '@/components/pallets/EliminarPalletButton';
 import { NuevoIngresoPatioModal } from '@/components/pallets/NuevoIngresoPatioModal';
+import { BotonTraspasos } from '@/components/traspasos/BotonTraspasos';
+import { TraspasosModal } from '@/components/traspasos/TraspasosModal';
 import { locationInventory, type InventoryRow } from '@/lib/account-inventory-api';
 import { ACTIVIDAD_KEY } from '@/hooks/useActividad';
 import { useApp } from '@/components/layout/AppProvider';
@@ -55,8 +57,8 @@ const BODEGA2_HEADERS = [
 const STICKY_ACTIONS_CLASS =
   'sticky right-0 bg-[#0f0f0f] group-hover:bg-[#1e1e1e] shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.8)]';
 
-const formatUtcDate = (value?: string): string =>
-  (value ? new Date(value).toLocaleDateString('es-CL', { timeZone: 'UTC' }) : '—');
+const formatUtcDate = (row: { value?: string }): string =>
+  (row.value ? new Date(row.value).toLocaleDateString('es-CL', { timeZone: 'UTC' }) : '—');
 
 interface LocationFilterInput {
   rows: InventoryRow[];
@@ -65,25 +67,26 @@ interface LocationFilterInput {
   sort: string;
 }
 
-const compareLocationRows = (a: InventoryRow, b: InventoryRow, sort: string): number => {
-  if (sort === 'cantidad') return b.cantidad - a.cantidad;
-  if (sort === 'fecha') return a.fechaIngreso.localeCompare(b.fechaIngreso);
+const compareLocationRows = (a: InventoryRow, b: InventoryRow, criteria: LocationFilterInput): number => {
+  if (criteria.sort === 'cantidad') return b.cantidad - a.cantidad;
+  if (criteria.sort === 'fecha') return a.fechaIngreso.localeCompare(b.fechaIngreso);
   return a.lote.localeCompare(b.lote);
 };
 
-const filterLocationRows = ({ rows, search, envase, sort }: LocationFilterInput): InventoryRow[] => {
-  const query = search.trim().toLowerCase();
-  return rows
+const filterLocationRows = (criteria: LocationFilterInput): InventoryRow[] => {
+  const query = criteria.search.trim().toLowerCase();
+  return criteria.rows
     .filter(row => {
-      if (envase && row.envase !== envase) return false;
+      if (criteria.envase && row.envase !== criteria.envase) return false;
       const fields = [row.lote, row.envase, row.cerveza, String(row.id)];
       return fields.some(text => text.toLowerCase().includes(query));
     })
-    .sort((a, b) => compareLocationRows(a, b, sort));
+    .sort((a, b) => compareLocationRows(a, b, criteria));
 };
 
 interface UbicacionHeaderProps {
   title: string;
+  isPatio: boolean;
   rows: InventoryRow[];
   isLoading: boolean;
   hasError: boolean;
@@ -101,6 +104,7 @@ interface UbicacionHeaderProps {
 
 function UbicacionHeader({
   title,
+  isPatio,
   rows,
   isLoading,
   hasError,
@@ -131,9 +135,10 @@ function UbicacionHeader({
           </h1>
           <p className="text-gray-400 text-sm mt-1">Inventario y tipos de envase por ubicación</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          {isPatio && <BotonTraspasos origenInicial="PATIO" />}
           {canRegisterPatio && (
-            <button type="button" onClick={onOpenIngreso} className="flex items-center justify-center gap-2 px-4 py-2.5 text-white rounded-xl font-semibold text-sm transition-colors btn-golden">
+            <button type="button" onClick={onOpenIngreso} className="flex items-center justify-center gap-2 min-h-12 px-4 py-2.5 text-white rounded-xl font-semibold text-sm transition-colors btn-golden">
               <Plus size={16} />
               Nuevo ingreso
             </button>
@@ -184,17 +189,63 @@ interface VencimientoCellProps {
 }
 
 function VencimientoCell({ row, isPatio }: VencimientoCellProps) {
-  if (isPatio) return <>{formatUtcDate(row.vencimiento)}</>;
+  if (isPatio) return <>{formatUtcDate({ value: row.vencimiento })}</>;
   const vencimiento = calcularVencimiento(row.fechaEnvasado, row.vencimiento);
-  if (!vencimiento) return <>{formatUtcDate(row.vencimiento)}</>;
+  if (!vencimiento) return <>{formatUtcDate({ value: row.vencimiento })}</>;
 
   return (
     <div className="flex flex-col items-start gap-1">
       <span className={`px-2 py-0.5 rounded border text-xs font-medium ${FIFO_COLORES[vencimiento.fifo]}`}>
         {fifoLabel(vencimiento.fifo)} · {Math.max(0, vencimiento.diasRestantes)} días
       </span>
-      <span className="text-xs text-gray-500">{formatUtcDate(row.vencimiento)}</span>
+      <span className="text-xs text-gray-500">{formatUtcDate({ value: row.vencimiento })}</span>
     </div>
+  );
+}
+
+interface RowActionsCellsProps {
+  row: InventoryRow;
+  isPatio: boolean;
+  editar: boolean;
+  onOpenDetail: (id: number) => void;
+  onOpenTraspaso: (id: number) => void;
+}
+
+function RowActionsCells({ row, isPatio, editar, onOpenDetail, onOpenTraspaso }: RowActionsCellsProps) {
+  if (!isPatio) {
+    return (
+      <td className={`px-3 py-2 pr-4 sm:pr-8 ${STICKY_ACTIONS_CLASS}`}>
+        <div className="flex items-center justify-center gap-3">
+          <button type="button" onClick={() => onOpenDetail(row.id)} title={`Ver detalles del pallet ${row.id}`} aria-label={`Ver detalles del pallet ${row.id}`} className="inline-flex items-center justify-center w-11 h-11 rounded-lg border border-[#2a2a2a] text-amber-400 hover:bg-amber-500/10 hover:border-amber-500/40 transition-colors">
+            <Eye size={18} />
+          </button>
+        </div>
+      </td>
+    );
+  }
+  return (
+    <>
+      <td className="px-3 py-2">{editar && <EditarPalletButton id={row.id} compact />}</td>
+      <td className="px-3 py-2">
+        <button type="button" onClick={() => onOpenDetail(row.id)} title={`Ver detalles del pallet ${row.id}`} aria-label={`Ver detalles del pallet ${row.id}`} className="inline-flex items-center justify-center w-11 h-11 rounded-lg border border-[#2a2a2a] text-amber-400 hover:bg-amber-500/10">
+          <Eye size={18} />
+        </button>
+      </td>
+      <td className="px-3 py-2">{editar && <EliminarPalletButton id={row.id} lote={row.lote} />}</td>
+      <td className="px-3 py-2 pr-4 sm:pr-8">
+        {editar && (
+          <button
+            type="button"
+            onClick={() => onOpenTraspaso(row.id)}
+            title="Pasar a cámara de frío"
+            aria-label={`Pasar pallet ${row.id} a cámara de frío`}
+            className="inline-flex items-center justify-center w-11 h-11 rounded-lg border border-[#2a2a2a] text-blue-400 hover:bg-blue-500/10 hover:border-blue-500/40 transition-colors"
+          >
+            <ArrowRight size={18} />
+          </button>
+        )}
+      </td>
+    </>
   );
 }
 
@@ -204,9 +255,10 @@ interface UbicacionRowProps {
   editar: boolean;
   badgeStyle: React.CSSProperties;
   onOpenDetail: (id: number) => void;
+  onOpenTraspaso: (id: number) => void;
 }
 
-function UbicacionRow({ row, isPatio, editar, badgeStyle, onOpenDetail }: UbicacionRowProps) {
+function UbicacionRow({ row, isPatio, editar, badgeStyle, onOpenDetail, onOpenTraspaso }: UbicacionRowProps) {
   const alignClass = isPatio ? 'text-center' : '';
   const envaseFlex = isPatio ? 'inline-flex justify-center' : 'flex';
 
@@ -239,39 +291,21 @@ function UbicacionRow({ row, isPatio, editar, badgeStyle, onOpenDetail }: Ubicac
           {ESTADOS_LABEL[row.estado] ?? row.estado}
         </span>
       </td>
-      {isPatio && <td className="px-4 py-3.5">{formatUtcDate(row.fechaEnvasado)}</td>}
+      {isPatio && <td className="px-4 py-3.5">{formatUtcDate({ value: row.fechaEnvasado })}</td>}
       <td className="px-4 py-3.5 whitespace-nowrap">
         <VencimientoCell row={row} isPatio={isPatio} />
       </td>
-      {isPatio ? (
-        <>
-          <td className="px-3 py-2">{editar && <EditarPalletButton id={row.id} compact />}</td>
-          <td className="px-3 py-2">
-            <button type="button" onClick={() => onOpenDetail(row.id)} title={`Ver detalles del pallet ${row.id}`} aria-label={`Ver detalles del pallet ${row.id}`} className="inline-flex items-center justify-center w-11 h-11 rounded-lg border border-[#2a2a2a] text-amber-400 hover:bg-amber-500/10">
-              <Eye size={18} />
-            </button>
-          </td>
-          <td className="px-3 py-2">{editar && <EliminarPalletButton id={row.id} lote={row.lote} />}</td>
-          <td className="px-3 py-2 pr-4 sm:pr-8">
-            <button type="button" disabled title="Pasar a cámara de frío (próximamente)" aria-label={`Pasar pallet ${row.id} a cámara de frío`} className="inline-flex items-center justify-center w-11 h-11 rounded-lg border border-[#2a2a2a] text-blue-400 opacity-60 cursor-not-allowed">
-              <ArrowRight size={18} />
-            </button>
-          </td>
-        </>
-      ) : (
-        <td className={`px-3 py-2 pr-4 sm:pr-8 ${STICKY_ACTIONS_CLASS}`}>
-          <div className="flex items-center justify-center gap-3">
-            <button type="button" onClick={() => onOpenDetail(row.id)} title={`Ver detalles del pallet ${row.id}`} aria-label={`Ver detalles del pallet ${row.id}`} className="inline-flex items-center justify-center w-11 h-11 rounded-lg border border-[#2a2a2a] text-amber-400 hover:bg-amber-500/10 hover:border-amber-500/40 transition-colors">
-              <Eye size={18} />
-            </button>
-          </div>
-        </td>
-      )}
+      <RowActionsCells row={row} isPatio={isPatio} editar={editar} onOpenDetail={onOpenDetail} onOpenTraspaso={onOpenTraspaso} />
     </tr>
   );
 }
 
-const getEmptyLocationMessage = (configured: boolean | undefined, totalRows: number): string => {
+interface EmptyMessageInput {
+  configured: boolean | undefined;
+  totalRows: number;
+}
+
+const getEmptyLocationMessage = ({ configured, totalRows }: EmptyMessageInput): string => {
   if (!configured) return 'Esta ubicación todavía no está configurada en la base de datos.';
   return totalRows > 0 ? 'Sin resultados para estos filtros.' : 'No hay pallets registrados en esta ubicación.';
 };
@@ -287,6 +321,7 @@ interface UbicacionTableBodyProps {
   editar: boolean;
   badge: (cerveza: string) => React.CSSProperties;
   onOpenDetail: (id: number) => void;
+  onOpenTraspaso: (id: number) => void;
 }
 
 function UbicacionTableBody({
@@ -300,6 +335,7 @@ function UbicacionTableBody({
   editar,
   badge,
   onOpenDetail,
+  onOpenTraspaso,
 }: UbicacionTableBodyProps) {
   if (error) {
     return <p role="alert" className="p-5 text-red-400 text-sm">{error.message} Usa actualizar para reintentar.</p>;
@@ -338,6 +374,7 @@ function UbicacionTableBody({
               editar={editar}
               badgeStyle={badge(row.cerveza)}
               onOpenDetail={onOpenDetail}
+              onOpenTraspaso={onOpenTraspaso}
             />
           ))}
         </tbody>
@@ -345,7 +382,7 @@ function UbicacionTableBody({
       {filtered.length === 0 && (
         <div className="text-center py-16 text-gray-500">
           <Search size={36} className="mx-auto mb-3" />
-          <p>{getEmptyLocationMessage(configured, totalRows)}</p>
+          <p>{getEmptyLocationMessage({ configured, totalRows })}</p>
         </div>
       )}
     </div>
@@ -357,9 +394,11 @@ interface UbicacionOverlaysProps {
   canRegisterPatio: boolean;
   showPatioIngreso: boolean;
   detallePalletId: number | null;
+  traspasoPalletId: number | null;
   onCloseIngreso: () => void;
   onSaved: (created: InventoryRow[]) => void;
   onCloseDetail: () => void;
+  onCloseTraspaso: () => void;
 }
 
 function UbicacionOverlays({
@@ -367,9 +406,11 @@ function UbicacionOverlays({
   canRegisterPatio,
   showPatioIngreso,
   detallePalletId,
+  traspasoPalletId,
   onCloseIngreso,
   onSaved,
   onCloseDetail,
+  onCloseTraspaso,
 }: UbicacionOverlaysProps) {
   return (
     <>
@@ -378,6 +419,14 @@ function UbicacionOverlays({
       )}
       {detallePalletId !== null && (
         <DetallePalletPatio key={`${location}-${detallePalletId}`} id={detallePalletId} location={location} onClose={onCloseDetail} />
+      )}
+      {traspasoPalletId !== null && (
+        <TraspasosModal
+          origenInicial="PATIO"
+          destinoInicial="CAMARA_FRIO_1"
+          palletInicialId={traspasoPalletId}
+          onClose={onCloseTraspaso}
+        />
       )}
     </>
   );
@@ -399,6 +448,7 @@ export function InventarioUbicacion({ location, title }: { location: LocationKin
   const [sort, setSort] = useState('lote');
   const [showPatioIngreso, setShowPatioIngreso] = useState(false);
   const [detallePalletId, setDetallePalletId] = useState<number | null>(null);
+  const [traspasoPalletId, setTraspasoPalletId] = useState<number | null>(null);
   const cerrarDetalle = useCallback(() => setDetallePalletId(null), []);
 
   const isPatio = location === 'patio';
@@ -417,6 +467,7 @@ export function InventarioUbicacion({ location, title }: { location: LocationKin
     <div className="h-full flex flex-col">
       <UbicacionHeader
         title={title}
+        isPatio={isPatio}
         rows={rows}
         isLoading={isLoading}
         hasError={Boolean(error)}
@@ -443,6 +494,7 @@ export function InventarioUbicacion({ location, title }: { location: LocationKin
         editar={editar}
         badge={badge}
         onOpenDetail={setDetallePalletId}
+        onOpenTraspaso={setTraspasoPalletId}
       />
 
       <UbicacionOverlays
@@ -450,9 +502,11 @@ export function InventarioUbicacion({ location, title }: { location: LocationKin
         canRegisterPatio={canRegisterPatio}
         showPatioIngreso={showPatioIngreso}
         detallePalletId={detallePalletId}
+        traspasoPalletId={traspasoPalletId}
         onCloseIngreso={() => setShowPatioIngreso(false)}
         onSaved={handleSaved}
         onCloseDetail={cerrarDetalle}
+        onCloseTraspaso={() => setTraspasoPalletId(null)}
       />
     </div>
   );
