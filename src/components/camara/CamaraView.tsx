@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePallets } from '@/hooks/usePallets';
 import { BusquedaLote } from './BusquedaLote';
 import { usePalletPermissions } from '@/hooks/usePalletPermissions';
-import { Move, Sparkles, Undo2, X } from 'lucide-react';
+import { ListOrdered, Move, Undo2, X } from 'lucide-react';
 import { CamaraGrid } from './CamaraGrid';
 import { ConfirmarDescarte } from './ConfirmarDescarte';
 import { ConfirmarReorganizacion } from './ConfirmarReorganizacion';
@@ -48,7 +48,7 @@ export function CamaraView() {
                 href="/organizar"
                 className="flex-1 sm:flex-none min-h-12 px-4 py-2.5 rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2 bg-amber-600 hover:bg-amber-500 text-white border border-amber-500"
               >
-                <Sparkles size={16} />
+                <ListOrdered size={16} />
                 Organizar cámara
               </Link>
             )}
