@@ -10,7 +10,7 @@ import { calcularEstadoFIFO } from '@/lib/fifo';
 import { lotesCoincidentes } from '@/lib/busqueda-lote';
 import { PalletFIFOIndicator } from './PalletFIFOIndicator';
 import { ROW_LABELS, CAMARA_CAPACIDAD, LATAS_COL_MIN, LATAS_COL_MAX, LATAS_ROW_MAX, EXTRA_COL, EXTRA_ROW_MAX, EXTRA_INFERIOR_ROW, EXTRA_INFERIOR_COL_MAX, POSICIONES_BLOQUEADAS, POSICION_LABELS, EXTRA_ZONE_LABEL, maxNivelesPara } from '@/lib/constants';
-import { puedeApilar, esPosicionValida } from '@/lib/apilado';
+import { puedeApilar, esPosicionValida, esPetainer } from '@/lib/apilado';
 import { palletIcon, palletIconAlt } from '@/lib/envase-icon';
 import { posicionVisibleCamara } from '@/lib/posiciones-camara';
 
@@ -183,7 +183,7 @@ export function CamaraGrid({
       const rect = e.currentTarget.getBoundingClientRect();
       const frac = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
       const nivelMax = Math.min(stackLen + 1, nivelMaxPosicion);
-      if (draggingPallet?.envase === 'Lata') return nivelMax;
+      if (draggingPallet && (draggingPallet.envase === 'Lata' || esPetainer(draggingPallet))) return nivelMax;
       const zonaNivel = Math.min(Math.floor(frac * nivelMax), nivelMax - 1);
       return nivelMax - zonaNivel;
     };

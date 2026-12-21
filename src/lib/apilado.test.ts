@@ -20,6 +20,13 @@ assert.equal(puedeApilar([p('l1', 'Lata', 1)], { envase: 'Barril' }), false);
 assert.equal(puedeApilar([1, 2, 3, 4].map(n => p(`b${n}`, 'Barril', n)), { envase: 'Barril' }), false);
 // Barril sobre barriles → permitido
 assert.equal(puedeApilar(torreBarriles, { envase: 'Barril' }), true);
+// Petainer sobre barriles → permitido (va al tope)
+assert.equal(puedeApilar(torreBarriles, { envase: 'Petainer' }), true);
+// Nada encima de un Petainer → prohibido (DPO-012)
+const petainerN1 = { ...p('pt1', 'Barril', 1), envase: 'Petainer' as const };
+assert.equal(puedeApilar([petainerN1], { envase: 'Barril' }), false);
+assert.equal(puedeApilar([petainerN1], { envase: 'Petainer' }), false);
+assert.equal(puedeApilar([petainerN1], { envase: 'Lata' }), false);
 
 // ── esPosicionValida ──
 // Lata en zona latas (col 0-2) → válido

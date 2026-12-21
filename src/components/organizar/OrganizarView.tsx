@@ -316,8 +316,8 @@ export function OrganizarView() {
   return (
     <div className="p-4 sm:p-8 max-w-[1440px] mx-auto">
       {/* Cabecera principal */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between mb-6">
-        <div>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between mb-6">
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2.5 mb-1">
             <div className="w-9 h-9 rounded-lg bg-amber-600/20 border border-amber-500/40 flex items-center justify-center flex-shrink-0">
               <ListOrdered size={20} className="text-amber-400" aria-hidden="true" />
@@ -337,15 +337,15 @@ export function OrganizarView() {
           </p>
         </div>
 
-        {/* Acciones principales (H3 control + H5 separación física + H10 ayuda contextual) */}
-        <div className="flex flex-wrap items-center gap-3">
+        {/* Acciones principales pegadas a la derecha (H3 control + H5 separación física + H10 ayuda contextual) */}
+        <div className="flex flex-wrap items-center justify-end gap-2.5 shrink-0 ml-auto">
           {modo === 'resumen' && (
             <>
               {plan && plan.pasos.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setConfirmOpen(true)}
-                  className="min-h-12 px-5 py-2.5 rounded-xl font-bold text-sm bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-900/30 flex items-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300"
+                  className="min-h-12 px-5 py-2.5 rounded-xl font-bold text-sm bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-900/30 flex items-center gap-2 whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300"
                 >
                   <Play size={16} />
                   Comenzar organización ({plan.pasos.length})
@@ -355,7 +355,7 @@ export function OrganizarView() {
                 type="button"
                 onClick={() => void cargarPlan()}
                 disabled={loading}
-                className="min-h-12 px-4 py-2.5 rounded-xl font-semibold text-sm bg-[#242424] hover:bg-[#303030] text-gray-100 border border-[#3a3a3a] flex items-center gap-2 disabled:opacity-50"
+                className="min-h-12 px-4 py-2.5 rounded-xl font-semibold text-sm bg-[#242424] hover:bg-[#303030] text-gray-100 border border-[#3a3a3a] flex items-center gap-2 whitespace-nowrap disabled:opacity-50"
               >
                 <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
                 Recalcular
@@ -363,7 +363,7 @@ export function OrganizarView() {
               {/* H3: alternativa explícita para acomodar manualmente si el operario prefiere otra distribución */}
               <Link
                 href="/camara"
-                className="min-h-12 px-4 py-2.5 rounded-xl font-semibold text-sm bg-[#1a1a1a] hover:bg-[#262626] text-gray-200 border border-[#333] flex items-center gap-2"
+                className="min-h-12 px-4 py-2.5 rounded-xl font-semibold text-sm bg-[#1a1a1a] hover:bg-[#262626] text-gray-200 border border-[#333] flex items-center gap-2 whitespace-nowrap"
               >
                 <Move size={16} />
                 Acomodar manual
@@ -376,7 +376,7 @@ export function OrganizarView() {
               type="button"
               onClick={() => void salirModoGuiado()}
               disabled={guardandoPaso}
-              className="min-h-12 px-4 py-2.5 rounded-xl font-semibold text-sm bg-[#262626] hover:bg-[#333] text-gray-100 border border-[#444] flex items-center gap-2 disabled:opacity-50"
+              className="min-h-12 px-4 py-2.5 rounded-xl font-semibold text-sm bg-[#262626] hover:bg-[#333] text-gray-100 border border-[#444] flex items-center gap-2 whitespace-nowrap disabled:opacity-50"
             >
               <X size={16} />
               Pausar y salir
@@ -388,7 +388,7 @@ export function OrganizarView() {
             type="button"
             onClick={() => setAyudaOpen(v => !v)}
             aria-expanded={ayudaOpen}
-            className={`min-h-12 px-3.5 py-2.5 rounded-xl font-semibold text-sm border flex items-center gap-1.5 ${
+            className={`min-h-12 px-3.5 py-2.5 rounded-xl font-semibold text-sm border flex items-center gap-1.5 whitespace-nowrap ${
               ayudaOpen
                 ? 'bg-amber-500/15 border-amber-400 text-amber-200'
                 : 'bg-[#1a1a1a] hover:bg-[#252525] text-gray-300 border-[#333]'
@@ -946,7 +946,7 @@ export function OrganizarView() {
                   <div className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl p-3">
                     <p className="text-[11px] text-gray-300 font-medium">Ahorro vs. llegada</p>
                     <p className="text-2xl font-bold text-emerald-400 mt-0.5">
-                      {plan.ahorroVsPatio === null ? '—' : plan.ahorroVsPatio >= 0 ? `-${plan.ahorroVsPatio}` : `+${Math.abs(plan.ahorroVsPatio)}`}
+                      {plan.ahorroVsPatio === null ? '—' : plan.ahorroVsPatio > 0 ? `-${plan.ahorroVsPatio}` : plan.ahorroVsPatio === 0 ? '0' : `+${Math.abs(plan.ahorroVsPatio)}`}
                     </p>
                     <p className="text-[10px] text-gray-400">
                       {plan.basePatio !== null ? `sin plan: ${plan.basePatio}` : 'sin referencia'}
@@ -955,7 +955,7 @@ export function OrganizarView() {
                   <div className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl p-3">
                     <p className="text-[11px] text-gray-300 font-medium">Ahorro vs. vaciar</p>
                     <p className="text-2xl font-bold text-emerald-400 mt-0.5">
-                      {plan.ahorroVsVaciar >= 0 ? `-${plan.ahorroVsVaciar}` : `+${Math.abs(plan.ahorroVsVaciar)}`}
+                      {plan.ahorroVsVaciar > 0 ? `-${plan.ahorroVsVaciar}` : plan.ahorroVsVaciar === 0 ? '0' : `+${Math.abs(plan.ahorroVsVaciar)}`}
                     </p>
                     <p className="text-[10px] text-gray-400">vaciando: {plan.baseVaciar}</p>
                   </div>
