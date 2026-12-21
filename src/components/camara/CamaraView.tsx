@@ -11,6 +11,7 @@ import { ConfirmarDescarte } from './ConfirmarDescarte';
 import { ConfirmarReorganizacion } from './ConfirmarReorganizacion';
 import { useReorganizarCamara } from './useReorganizarCamara';
 import { useApp } from '@/components/layout/AppProvider';
+import { BotonTraspasos } from '@/components/traspasos/BotonTraspasos';
 
 export function CamaraView() {
   const { pallets, selectedPallet, selectPallet, reorganizarPallets, logout } = useApp();
@@ -44,13 +45,16 @@ export function CamaraView() {
         {/* En celular los botones se apilan: Guardar va antes que Descartar y con más separación, para no tocar el equivocado. */}
         <div className="flex items-center gap-4 sm:gap-2 flex-wrap">
             {!modoReorganizar && (
-              <Link
-                href="/organizar"
-                className="flex-1 sm:flex-none min-h-12 px-4 py-2.5 rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2 bg-amber-600 hover:bg-amber-500 text-white border border-amber-500"
-              >
-                <ListOrdered size={16} />
-                Organizar cámara
-              </Link>
+              <>
+                <Link
+                  href="/organizar"
+                  className="flex-1 sm:flex-none min-h-12 px-4 py-2.5 rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2 bg-amber-600 hover:bg-amber-500 text-white border border-amber-500"
+                >
+                  <ListOrdered size={16} />
+                  Organizar cámara
+                </Link>
+                <BotonTraspasos origenInicial="CAMARA_FRIO_1" className="flex-1 sm:flex-none" />
+              </>
             )}
             {permissions.reorganizar && (
               <>
