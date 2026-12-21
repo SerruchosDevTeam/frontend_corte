@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import useSWR, { useSWRConfig } from 'swr';
 import { CreatePalletDTO, Pallet } from '@/lib/types';
 import { api, ApiError, fetcher } from '@/lib/api';
-import { INVENTORY_KEY } from '@/lib/account-inventory-api';
+import { BODEGA2_STOCK_KEY, INVENTORY_KEY } from '@/lib/account-inventory-api';
 import { notify } from '@/lib/notifications';
 import { usePallets, PALLETS_KEY } from '@/hooks/usePallets';
 import { ACTIVIDAD_KEY } from '@/hooks/useActividad';
@@ -57,6 +57,7 @@ interface AppContextValue {
   registrarIngreso: (data: CreatePalletDTO) => Promise<void>;
   reorganizarPallets: (moves: Pallet[], esperado: Pallet[]) => Promise<void>;
   actualizarPallet: (pallet: Pallet, nota: string) => Promise<void>;
+  devolverPalletAPatio: (pallet: Pallet) => Promise<void>;
   /** US-R5/R7: no despacha directo — abre el RegistroDespachoForm global. */
   despacharPallet: (pallet: Pallet) => void;
   palletDespacho: Pallet | null;
@@ -131,6 +132,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const revalidate = () => {
     void globalMutate(INVENTORY_KEY).catch(() => undefined);
+    void globalMutate(BODEGA2_STOCK_KEY).catch(() => undefined);
     void globalMutate(PALLETS_KEY);
     void globalMutate(ACTIVIDAD_KEY);
     void globalMutate('/pallets/lista');
@@ -212,6 +214,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     notify.reorganizacion(moves.length);
   };
 
+  const devolverPalletAPatio = async (pallet: Pallet) => {
+    await api.pallets.devolverAPatio(pallet.id);
+    setSelectedPalletId(null);
+    revalidate();
+    notify.devueltoAPatio(pallet.lote);
+  };
+
   const cancelarDespacho = () => setPalletDespachoId(null);
 
   return (
@@ -234,6 +243,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         registrarIngreso,
         actualizarPallet,
         reorganizarPallets,
+        devolverPalletAPatio,
         despacharPallet,
         palletDespacho,
         confirmarDespacho,

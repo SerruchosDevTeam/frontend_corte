@@ -9,6 +9,8 @@ import { locationInventory, type InventoryRow } from '@/lib/account-inventory-ap
 import { NuevoIngresoPatioModal } from '@/components/pallets/NuevoIngresoPatioModal';
 import { ACTIVIDAD_KEY } from '@/hooks/useActividad';
 import { DetallePalletPatio } from './DetallePalletPatio';
+import { BotonTraspasos } from '@/components/traspasos/BotonTraspasos';
+import { TraspasosModal } from '@/components/traspasos/TraspasosModal';
 import { useApp } from '@/components/layout/AppProvider';
 import { useColoresCerveza } from '@/hooks/useColoresCerveza';
 import { usePalletPermissions } from '@/hooks/usePalletPermissions';
@@ -44,6 +46,7 @@ export function InventarioUbicacion({ location, title }: { location: 'patio' | '
   const [sort, setSort] = useState('lote');
   const [showPatioIngreso, setShowPatioIngreso] = useState(false);
   const [detallePalletId, setDetallePalletId] = useState<number | null>(null);
+  const [traspasoPalletId, setTraspasoPalletId] = useState<number | null>(null);
   const cerrarDetalle = useCallback(() => setDetallePalletId(null), []);
   const rows = data?.rows ?? [];
   const filtered = rows.filter(row => (!envase || row.envase === envase) && [row.lote, row.envase, row.cerveza, String(row.id)].some(text => text.toLowerCase().includes(search.trim().toLowerCase())))
@@ -60,7 +63,7 @@ export function InventarioUbicacion({ location, title }: { location: 'patio' | '
   return (
     <div className="h-full flex flex-col">
       <div className="px-4 sm:px-8 pt-5 sm:pt-8 pb-4 border-b border-[#2a2a2a]">
-        <div className="flex items-start justify-between gap-3 mb-5"><div><h1 className="text-white text-xl sm:text-2xl font-semibold uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>{title}</h1><p className="text-gray-400 text-sm mt-1">Inventario y tipos de envase por ubicación</p></div><div className="flex items-center gap-2">{canRegisterPatio && <button type="button" onClick={() => setShowPatioIngreso(true)} className="flex items-center justify-center gap-2 px-4 py-2.5 text-white rounded-xl font-semibold text-sm transition-colors btn-golden"><Plus size={16} />Nuevo ingreso</button>}<button onClick={() => void mutate()} disabled={isValidating} aria-label="Actualizar inventario" className="p-3 rounded-xl border border-[#2a2a2a] text-gray-400 hover:text-white disabled:opacity-40"><RefreshCw size={18} className={isValidating ? 'animate-spin' : ''} /></button></div></div>
+        <div className="flex items-start justify-between gap-3 mb-5"><div><h1 className="text-white text-xl sm:text-2xl font-semibold uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>{title}</h1><p className="text-gray-400 text-sm mt-1">Inventario y tipos de envase por ubicación</p></div><div className="flex items-center gap-2 flex-wrap">{location === 'patio' && <BotonTraspasos origenInicial="PATIO" />}{canRegisterPatio && <button type="button" onClick={() => setShowPatioIngreso(true)} className="flex items-center justify-center gap-2 min-h-12 px-4 py-2.5 text-white rounded-xl font-semibold text-sm transition-colors btn-golden"><Plus size={16} />Nuevo ingreso</button>}<button onClick={() => void mutate()} disabled={isValidating} aria-label="Actualizar inventario" className="p-3 rounded-xl border border-[#2a2a2a] text-gray-400 hover:text-white disabled:opacity-40"><RefreshCw size={18} className={isValidating ? 'animate-spin' : ''} /></button></div></div>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-5">
           {[['Pallets', rows.length], ['Tipos de envase', new Set(rows.map(row => row.envase)).size], ['Cantidad en ubicación', rows.reduce((sum, row) => sum + row.cantidad, 0)]].map(([label, value]) => <div key={label} className="bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl p-4"><p className="text-gray-500 text-xs mb-1">{label}</p><p className="text-white text-2xl font-bold">{isLoading || error ? '—' : value}</p></div>)}
         </div>
@@ -97,7 +100,7 @@ export function InventarioUbicacion({ location, title }: { location: 'patio' | '
                 <td className="px-3 py-2">{editar && <EditarPalletButton id={row.id} compact />}</td>
                 <td className="px-3 py-2"><button type="button" onClick={() => setDetallePalletId(row.id)} title={`Ver detalles del pallet ${row.id}`} aria-label={`Ver detalles del pallet ${row.id}`} className="inline-flex items-center justify-center w-11 h-11 rounded-lg border border-[#2a2a2a] text-amber-400 hover:bg-amber-500/10"><Eye size={18} /></button></td>
                 <td className="px-3 py-2">{editar && <EliminarPalletButton id={row.id} lote={row.lote} />}</td>
-                <td className="px-3 py-2 pr-4 sm:pr-8"><button type="button" disabled title="Pasar a cámara de frío (próximamente)" aria-label={`Pasar pallet ${row.id} a cámara de frío`} className="inline-flex items-center justify-center w-11 h-11 rounded-lg border border-[#2a2a2a] text-blue-400 opacity-60 cursor-not-allowed"><ArrowRight size={18} /></button></td>
+                <td className="px-3 py-2 pr-4 sm:pr-8">{editar && <button type="button" onClick={() => setTraspasoPalletId(row.id)} title="Pasar a cámara de frío" aria-label={`Pasar pallet ${row.id} a cámara de frío`} className="inline-flex items-center justify-center w-11 h-11 rounded-lg border border-[#2a2a2a] text-blue-400 hover:bg-blue-500/10 hover:border-blue-500/40 transition-colors"><ArrowRight size={18} /></button>}</td>
               </> : <td className={`px-3 py-2 pr-4 sm:pr-8 ${acciones}`}><div className="flex items-center justify-center gap-3">
                 <button type="button" onClick={() => setDetallePalletId(row.id)} title={`Ver detalles del pallet ${row.id}`} aria-label={`Ver detalles del pallet ${row.id}`} className="inline-flex items-center justify-center w-11 h-11 rounded-lg border border-[#2a2a2a] text-amber-400 hover:bg-amber-500/10 hover:border-amber-500/40 transition-colors"><Eye size={18} /></button>
               </div></td>}
@@ -108,6 +111,14 @@ export function InventarioUbicacion({ location, title }: { location: 'patio' | '
       )}
       {canRegisterPatio && showPatioIngreso && <NuevoIngresoPatioModal onClose={() => setShowPatioIngreso(false)} onSaved={handleSaved} />}
       {detallePalletId !== null && <DetallePalletPatio key={`${location}-${detallePalletId}`} id={detallePalletId} location={location} onClose={cerrarDetalle} />}
+      {traspasoPalletId !== null && (
+        <TraspasosModal
+          origenInicial="PATIO"
+          destinoInicial="CAMARA_FRIO_1"
+          palletInicialId={traspasoPalletId}
+          onClose={() => setTraspasoPalletId(null)}
+        />
+      )}
     </div>
   );
 }

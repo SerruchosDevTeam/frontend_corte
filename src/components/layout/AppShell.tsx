@@ -17,6 +17,7 @@ function GlobalOverlays() {
     selectedPallet,
     selectPallet,
     actualizarPallet,
+    devolverPalletAPatio,
     despacharPallet,
     palletDespacho,
     confirmarDespacho,
@@ -34,6 +35,7 @@ function GlobalOverlays() {
           onClose={() => selectPallet(null)}
           onUpdate={actualizarPallet}
           onDespacho={despacharPallet}
+          onDevolverAPatio={devolverPalletAPatio}
           pallets={pallets}
           onSelectPallet={selectPallet}
         />

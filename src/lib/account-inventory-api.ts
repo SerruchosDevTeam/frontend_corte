@@ -29,7 +29,25 @@ export interface CompleteInventoryRow extends InventoryRow {
   fechaEnvasado: string;
 }
 export interface CompleteInventory { warehouses: InventoryWarehouse[]; rows: CompleteInventoryRow[] }
+export interface Bodega2StockRow {
+  idStock: number;
+  idLote: number;
+  lote: string;
+  cerveza: string;
+  cantidadCajas: number;
+  fechaEnvasado: string;
+  vencimiento: string;
+  fechaActualizacion: string;
+}
+export interface Bodega2StockResponse {
+  configured: boolean;
+  bodega: { idBodega: number; nombre: string } | null;
+  maxCajasPorPallet: number;
+  envaseLatas: { idEnvase: number; nombreEnvase: string } | null;
+  rows: Bodega2StockRow[];
+}
 export const INVENTORY_KEY = '/warehouses/inventory';
+export const BODEGA2_STOCK_KEY = '/warehouses/bodega-2/stock';
 
 export async function completeInventory(): Promise<CompleteInventory> {
   try {
@@ -49,6 +67,7 @@ export const profileApi = {
   update: (data: ProfileUpdate) => request<Profile>('/profile', { method: 'PUT', body: JSON.stringify(data) }),
 };
 export const locationInventory = (location: 'patio' | 'bodega-2') => request<{ configured: boolean; rows: InventoryRow[] }>(`/warehouses/locations/${location}/inventory`);
+export const bodega2Stock = () => request<Bodega2StockResponse>(BODEGA2_STOCK_KEY);
 export const warehousePalletDetail = (location: 'patio' | 'bodega-2', id: number) => request<PatioPalletDetail>(`/warehouses/locations/${location}/pallets/${id}`);
 export const createPatioIngreso = (data: PatioIngresoInput) => request<{ rows: InventoryRow[] }>('/warehouses/locations/patio/ingresos', {
   method: 'POST', body: JSON.stringify(data),

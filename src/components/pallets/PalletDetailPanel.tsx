@@ -1,13 +1,14 @@
 'use client';
 
 import { EstadoVencimiento } from './EstadoVencimiento';
-import { X, FileText, Calendar, Truck } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { X, FileText, Calendar, Truck, Fence } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import useSWR from 'swr';
 import { requestData } from '@/lib/api';
 import { Pallet } from '@/lib/types';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
 import { useColoresCerveza } from '@/hooks/useColoresCerveza';
+import { usePalletPermissions } from '@/hooks/usePalletPermissions';
 import { PalletInfoCard } from './PalletInfoCard';
 import { HistorialPallet } from './HistorialPallet';
 
@@ -16,18 +17,38 @@ interface PalletDetailPanelProps {
   onClose: () => void;
   onUpdate: (pallet: Pallet, nota: string) => Promise<void>;
   onDespacho: (pallet: Pallet) => void;
+  onDevolverAPatio?: (pallet: Pallet) => Promise<void>;
   pallets?: Pallet[];                          // para poder abrir otro pallet del lote
   onSelectPallet?: (pallet: Pallet) => void;
 }
 
-export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho, pallets = [], onSelectPallet }: PalletDetailPanelProps) {
+export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho, onDevolverAPatio, pallets = [], onSelectPallet }: PalletDetailPanelProps) {
   const { badge } = useColoresCerveza();
+  const { editar } = usePalletPermissions();
   const [nota, setNota] = useState('');
   const [editandoNota, setEditandoNota] = useState(false);
   const [guardandoNota, setGuardandoNota] = useState(false);
   const [errorNota, setErrorNota] = useState('');
+  const [confirmarPatio, setConfirmarPatio] = useState(false);
+  const [devolviendoPatio, setDevolviendoPatio] = useState(false);
+  const [errorPatio, setErrorPatio] = useState('');
+  const confirmarPatioRef = useRef<HTMLDivElement>(null);
   const { data: notas = [], error: errorHistorial, isLoading: cargandoNotas } = useSWR<string[]>(pallet ? `/pallets/${pallet.id}/notas` : null, requestData);
-  useEffect(() => { setNota(''); setEditandoNota(false); setErrorNota(''); }, [pallet?.id]);
+  useEffect(() => {
+    setNota(''); setEditandoNota(false); setErrorNota('');
+    setConfirmarPatio(false); setDevolviendoPatio(false); setErrorPatio('');
+  }, [pallet?.id]);
+  useEffect(() => { if (confirmarPatio) confirmarPatioRef.current?.focus(); }, [confirmarPatio]);
+  const confirmarDevolverPatio = async () => {
+    if (!pallet || !onDevolverAPatio || devolviendoPatio) return;
+    setDevolviendoPatio(true); setErrorPatio('');
+    try {
+      await onDevolverAPatio(pallet);
+      setConfirmarPatio(false);
+    } catch (error) {
+      setErrorPatio(error instanceof Error ? error.message : 'No se pudo devolver el pallet a Patio.');
+    } finally { setDevolviendoPatio(false); }
+  };
   const guardarNota = async () => {
     if (!pallet || !nota.trim() || guardandoNota) return;
     setGuardandoNota(true); setErrorNota('');
@@ -162,16 +183,72 @@ export function PalletDetailPanel({ pallet, onClose, onUpdate, onDespacho, palle
             <button disabled={guardandoNota || !nota.trim()} onClick={guardarNota} className="flex-1 py-3 bg-amber-600 text-white rounded-xl disabled:opacity-40">{guardandoNota ? 'Guardando…' : 'Guardar nueva nota'}</button>
           </div> : <button onClick={() => setEditandoNota(true)} className="w-full py-3 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-medium flex items-center justify-center gap-2"><FileText size={16} />Agregar nota de calidad</button>}
           <button
-            disabled={guardandoNota}
+            disabled={guardandoNota || devolviendoPatio}
             onClick={() => onDespacho(pallet)}
             className="w-full py-3 border border-amber-600/50 text-amber-400 rounded-xl hover:bg-amber-600/10 transition-colors font-medium flex items-center justify-center gap-2"
           >
             <Truck size={16} />
             Registrar Despacho
           </button>
+          {editar && pallet.estado === 'En Cámara' && onDevolverAPatio && (
+            <button
+              type="button"
+              disabled={guardandoNota || devolviendoPatio}
+              onClick={() => { setErrorPatio(''); setConfirmarPatio(true); }}
+              className="w-full py-3 border border-blue-500/50 text-blue-300 rounded-xl hover:bg-blue-500/10 transition-colors font-medium flex items-center justify-center gap-2 disabled:opacity-40"
+            >
+              <Fence size={16} />
+              Devolver a Patio
+            </button>
+          )}
 
         </div>
       </div>
+
+      {confirmarPatio && (
+        <div className="fixed inset-0 z-[90] bg-black/75 flex items-center justify-center p-4">
+          <div
+            ref={confirmarPatioRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="confirmar-devolver-patio-titulo"
+            onKeyDown={e => { if (e.key === 'Escape' && !devolviendoPatio) { e.stopPropagation(); setConfirmarPatio(false); } }}
+            className="w-full max-w-lg bg-[#1a1a1a] border border-[#363636] rounded-2xl shadow-2xl overflow-hidden"
+          >
+            <div className="p-6 text-center">
+              <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-5 bg-blue-500/20 text-blue-400">
+                <Fence size={34} />
+              </div>
+              <h2 id="confirmar-devolver-patio-titulo" className="text-xl sm:text-2xl font-bold text-white">
+                ¿Devolver el pallet #{pallet.id} del lote {pallet.lote} a Patio?
+              </h2>
+              <p className="text-gray-400 mt-4 text-sm sm:text-base">
+                El pallet volverá a Patio sin eliminarse, conservará sus notas de calidad y su posición en Cámara quedará libre (si está en una torre, los niveles superiores se ordenarán automáticamente).
+              </p>
+              {errorPatio && <p role="alert" className="text-red-400 text-sm mt-4">{errorPatio}</p>}
+            </div>
+            <div className="border-t border-[#303030] p-5 flex justify-center gap-3">
+              <button
+                type="button"
+                disabled={devolviendoPatio}
+                onClick={() => setConfirmarPatio(false)}
+                className="px-7 py-3 min-h-12 border border-[#363636] rounded-xl text-gray-300 hover:bg-[#252525] disabled:opacity-40"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={devolviendoPatio}
+                onClick={() => void confirmarDevolverPatio()}
+                className="px-8 py-3 min-h-12 rounded-xl text-white font-semibold bg-blue-600 hover:bg-blue-700 disabled:opacity-40"
+              >
+                {devolviendoPatio ? 'Devolviendo…' : 'Confirmar devolución'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

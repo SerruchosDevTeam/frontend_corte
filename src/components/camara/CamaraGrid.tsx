@@ -58,6 +58,12 @@ interface CamaraGridProps {
   busquedaRevision?: number;
   onPalletClick: (pallet: Pallet) => void;
   selectedPallet?: Pallet | null;
+  /** Selección múltiple de pallets en el mapa (p. ej. asistente de traspasos). */
+  selectedPalletIds?: string[];
+  /** Muestra la grilla más compacta para encajar dentro de un modal/asistente. */
+  compacto?: boolean;
+  /** Atenúa celdas no compatibles cuando se elige destino para `selectedPallet`. */
+  resaltarDisponibles?: boolean;
   showFIFOIndicator?: boolean;
   showLabels?: boolean;
   showZoneNames?: boolean;
@@ -80,6 +86,9 @@ export function CamaraGrid({
   busquedaRevision = 0,
   onPalletClick,
   selectedPallet,
+  selectedPalletIds = [],
+  compacto = false,
+  resaltarDisponibles = false,
   showFIFOIndicator = true,
   showLabels = false,
   showZoneNames = false,
@@ -165,7 +174,9 @@ export function CamaraGrid({
     const nivelMaxPosicion = maxNivelesPara(realRow, realCol);
     const palletEnMano = modoReorganizar && !!selectedPallet;
     const destinoValido = palletEnMano ? esPosicionValida(realRow, realCol, selectedPallet!.envase) : true;
-    const hayEspacio = stack.length < nivelMaxPosicion && (!palletEnMano || (puedeApilar(stack, selectedPallet!, realRow, realCol) && destinoValido));
+    const bloqueadoPorPetainer = palletEnMano && stack.some(p => p.envase === 'Petainer');
+    const hayEspacio = stack.length < nivelMaxPosicion && !bloqueadoPorPetainer && (!palletEnMano || (puedeApilar(stack, selectedPallet!, realRow, realCol) && destinoValido));
+    const celdaIncompatible = resaltarDisponibles && palletEnMano && !hayEspacio;
 
     const esGhostTarget = modoReorganizar && !!draggingPallet && !!dragPreviewDestino &&
       dragPreviewDestino.row === realRow && dragPreviewDestino.col === realCol &&
@@ -199,6 +210,8 @@ export function CamaraGrid({
           ? 'bg-amber-500/20 border-2 border-amber-400 animate-pulse'
           : esGhostTarget
           ? 'bg-amber-500/20 border-2 border-amber-400'
+          : celdaIncompatible
+          ? 'border border-[#242424] opacity-25 cursor-not-allowed'
           : modoReorganizar
           ? 'border border-dashed border-amber-500/50 hover:bg-amber-500/15 cursor-pointer'
           : 'border-2 border-white'
@@ -214,8 +227,8 @@ export function CamaraGrid({
           {zona === 'latas' && <img draggable={false} src="/lata.svg" alt="" className="w-8 h-12 object-contain opacity-10" />}
         </div>
       );
-      return modoReorganizar && onEmptyCellClick ? (
-        <button key={`empty-${realRow}-${realCol}`} onClick={() => onEmptyCellClick(realRow, realCol)} className={cellClass} {...dropHandlers}>
+      return modoReorganizar && onEmptyCellClick && !celdaIncompatible ? (
+        <button key={`empty-${realRow}-${realCol}`} type="button" onClick={() => onEmptyCellClick(realRow, realCol)} className={cellClass} {...dropHandlers}>
           {content}
         </button>
       ) : (
@@ -226,9 +239,10 @@ export function CamaraGrid({
     }
 
     const palletTope = displayStack[displayStack.length - 1];
-    const isSelected = !!selectedPallet && stack.some(p => p.id === selectedPallet.id);
-    const estado = peorEstado(stack);
     const estaApilado = displayStack.length > 1;
+    const isMultiSelected = (id: string) => selectedPalletIds.includes(id);
+    const isSelected = (!!selectedPallet && stack.some(p => p.id === selectedPallet.id)) || (!estaApilado && isMultiSelected(palletTope.id));
+    const estado = peorEstado(stack);
 
     const handleClick = () => {
       if (modoReorganizar && onEmptyCellClick && palletEnMano && hayEspacio) {
@@ -248,10 +262,12 @@ export function CamaraGrid({
 
     const cellClassName = `relative min-w-0 min-h-0 border-2 rounded-lg ${estaApilado ? 'p-[3px]' : 'p-1.5'} flex flex-col items-center justify-center transition-all hover:scale-105 active:scale-95 ${
       !estaApilado && isSelected
-        ? 'ring-2 ring-white ring-offset-1 ring-offset-[#1a1a1a] scale-105'
+        ? 'ring-2 ring-amber-400 ring-offset-1 ring-offset-[#1a1a1a] scale-[1.03]'
         : ''
     } ${
       modoReorganizar && hayEspacio ? 'outline outline-1 outline-offset-1 outline-amber-500/50' : ''
+    } ${
+      celdaIncompatible ? 'opacity-30' : ''
     }`;
     const topeCoincide = !!palletTope && lotesResaltados.includes(palletTope.lote);
     // Con búsqueda activa se atenúa lo que no coincide; el fondo sigue mostrando el estilo.
@@ -270,15 +286,17 @@ export function CamaraGrid({
               );
             }
             const estadoNivel = estados.get(p.id) ?? null;
-            const nivelSeleccionado = selectedPallet?.id === p.id;
+            const nivelSeleccionado = selectedPallet?.id === p.id || isMultiSelected(p.id);
+            const marcadoMulti = isMultiSelected(p.id);
             const estaArrastrandose = draggingPallet?.id === p.id;
             const coincideLote = lotesResaltados.includes(p.lote);
             return (
               <button
+                type="button"
                 key={coincideLote ? `${p.id}-${busquedaRevision}` : p.id}
-                aria-label={`Pallet ${p.id}, lote ${p.lote}, ${p.estilo}, nivel ${p.posicion.nivel ?? i + 1}${coincideLote ? ', coincide con la búsqueda' : ''}`}
+                aria-label={`Pallet ${p.id}, lote ${p.lote}, ${p.estilo}, nivel ${p.posicion.nivel ?? i + 1}${coincideLote ? ', coincide con la búsqueda' : ''}${marcadoMulti ? ', seleccionado' : ''}`}
                 data-lote-coincidente={coincideLote || undefined}
-                style={{ backgroundColor: nivelSeleccionado ? '#000000' : rgb(p.estilo).bg, borderColor: rgb(p.estilo).border, ...(coincideLote && { outline: '3px solid #22d3ee', outlineOffset: '2px', boxShadow: '0 0 14px #22d3ee66' }) }}
+                style={{ backgroundColor: nivelSeleccionado ? '#000000' : rgb(p.estilo).bg, borderColor: marcadoMulti ? '#f59e0b' : rgb(p.estilo).border, ...(coincideLote && { outline: '3px solid #22d3ee', outlineOffset: '2px', boxShadow: '0 0 14px #22d3ee66' }) }}
                 onClick={() => handleNivelClick(p)}
                 draggable={modoReorganizar}
                 onDragStart={(e) => {
@@ -291,10 +309,10 @@ export function CamaraGrid({
                 }}
                 onDragEnd={() => onCellDragLeave?.()}
                 className={`relative flex-1 min-h-0 min-w-0 rounded-[4px] border flex flex-col items-center justify-center transition-all hover:scale-[1.03] hover:z-10 active:scale-95 ${
-                  coincideLote ? 'z-10 lote-pulso' : nivelSeleccionado ? 'ring-2 ring-white ring-offset-1 ring-offset-[#1a1a1a]' : ''
+                  coincideLote ? 'z-10 lote-pulso' : marcadoMulti ? 'z-10 ring-2 ring-amber-400 ring-offset-1 ring-offset-[#1a1a1a]' : nivelSeleccionado ? 'ring-2 ring-white ring-offset-1 ring-offset-[#1a1a1a]' : ''
                 } ${estaArrastrandose ? 'opacity-40' : atenuado(coincideLote)}`}
               >
-                {coincideLote && <span aria-hidden="true" className="absolute bottom-0.5 right-0.5 rounded-full bg-cyan-200 p-0.5 text-cyan-950"><Check size={12} strokeWidth={3} /></span>}
+                {(coincideLote || marcadoMulti) && <span aria-hidden="true" className={`absolute bottom-0.5 right-0.5 rounded-full p-0.5 ${marcadoMulti ? 'bg-amber-400 text-black' : 'bg-cyan-200 text-cyan-950'}`}><Check size={12} strokeWidth={3} /></span>}
                 <span style={{ backgroundColor: color(p.estilo) }} className={`absolute top-0.5 left-0.5 z-10 px-1 rounded-sm text-[10px] font-bold leading-tight text-black`}>N{p.posicion.nivel ?? i + 1}</span>
                  <img draggable={false} src={palletIcon(p)} alt={palletIconAlt(p)} className={`object-contain shrink-0 min-h-0 ${p.envase === 'Lata' ? 'w-[40%] h-[40%]' : 'w-[55%] h-[55%]'}`} />
                 <span className={`text-[9px] ${coincideLote ? 'text-white' : 'text-gray-400'} font-semibold leading-none truncate max-w-full px-0.5`}>{p.lote}</span>
@@ -306,10 +324,11 @@ export function CamaraGrid({
       </div>
     ) : (
       <button
+        type="button"
         key={topeCoincide ? `cell-${realRow}-${realCol}-${busquedaRevision}` : `cell-${realRow}-${realCol}`}
-        aria-label={`Pallet ${palletTope.id}, lote ${palletTope.lote}, ${palletTope.estilo}${topeCoincide ? ', coincide con la búsqueda' : ''}`}
+        aria-label={`Pallet ${palletTope.id}, lote ${palletTope.lote}, ${palletTope.estilo}${topeCoincide ? ', coincide con la búsqueda' : ''}${isMultiSelected(palletTope.id) ? ', seleccionado' : ''}`}
         data-lote-coincidente={topeCoincide || undefined}
-        style={{ backgroundColor: isSelected ? '#000000' : rgb(palletTope.estilo).bg, borderColor: '#ffffff', boxShadow: `inset 0 0 0 2px ${rgb(palletTope.estilo).border}${topeCoincide ? ', 0 0 18px #22d3ee66' : ''}`, ...(topeCoincide && { outline: '3px solid #22d3ee', outlineOffset: '3px' }) }}
+        style={{ backgroundColor: isSelected ? '#000000' : rgb(palletTope.estilo).bg, borderColor: isMultiSelected(palletTope.id) ? '#f59e0b' : '#ffffff', boxShadow: `inset 0 0 0 2px ${rgb(palletTope.estilo).border}${topeCoincide ? ', 0 0 18px #22d3ee66' : ''}`, ...(topeCoincide && { outline: '3px solid #22d3ee', outlineOffset: '3px' }) }}
         onClick={handleClick}
         draggable={modoReorganizar}
         onDragStart={(e) => {
@@ -325,7 +344,7 @@ export function CamaraGrid({
         {...dropHandlers}
       >
         {showFIFOIndicator && <PalletFIFOIndicator estado={estado} grande={alertasGrandes} />}
-        {topeCoincide && <span aria-hidden="true" className="absolute bottom-1 right-1 z-10 rounded-full bg-cyan-200 p-1 text-cyan-950"><Check size={14} strokeWidth={3} /></span>}
+        {(topeCoincide || isMultiSelected(palletTope.id)) && <span aria-hidden="true" className={`absolute bottom-1 right-1 z-10 rounded-full p-1 ${isMultiSelected(palletTope.id) ? 'bg-amber-400 text-black' : 'bg-cyan-200 text-cyan-950'}`}><Check size={14} strokeWidth={3} /></span>}
         <div className="relative z-[1] w-full h-full min-w-0 min-h-0 flex flex-col items-center justify-center gap-0.5">
           <img draggable={false} src={palletIcon(palletTope)} alt={palletIconAlt(palletTope)}
             className={`object-contain shrink-0 min-h-0 max-w-[96px] max-h-[112px] ${alertasGrandes ? (palletTope.envase === 'Lata' ? 'w-[55%] h-[55%]' : 'w-[65%] h-[65%]') : (palletTope.envase === 'Lata' ? 'w-[45%] h-[45%]' : 'w-[55%] h-[55%]')}`} />
@@ -338,8 +357,8 @@ export function CamaraGrid({
   return (
     <div
       ref={gridRef}
-      className="@container bg-[#1a1a1a] rounded-xl border border-[#2a2a2a] p-5"
-      style={{ '--camara-cell-height': 'clamp(144px, 18cqw, 205px)' } as React.CSSProperties}
+      className={`@container bg-[#1a1a1a] rounded-xl border border-[#2a2a2a] ${compacto ? 'p-3' : 'p-5'}`}
+      style={{ '--camara-cell-height': compacto ? 'clamp(102px, 12cqw, 146px)' : 'clamp(144px, 18cqw, 205px)' } as React.CSSProperties}
     >
       <div className="mb-4 flex items-center justify-between">
         <div>
