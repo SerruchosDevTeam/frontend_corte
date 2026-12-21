@@ -9,8 +9,10 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   HelpCircle,
   Info,
   ListOrdered,
@@ -66,6 +68,8 @@ export function OrganizarView() {
   const [modo, setModo] = useState<ModoVista>('resumen');
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [ayudaOpen, setAyudaOpen] = useState(false);
+  // Pestaña retráctil de alertas: cerrada por defecto para priorizar el espacio del mapa de cámara.
+  const [alertasAbiertas, setAlertasAbiertas] = useState(false);
 
   // Simulador paso a paso en Resumen (H7: vista previa rápida o paso a paso)
   const [simPaso, setSimPaso] = useState(0);
@@ -298,6 +302,16 @@ export function OrganizarView() {
   }, [plan, modo, indiceGuiado, simPaso]);
 
   const fueraIds = useMemo(() => new Set((plan?.palletsAfuera ?? []).map(p => p.id)), [plan]);
+
+  const resumenAlertas = useMemo(() => {
+    const avisos = plan?.avisos ?? [];
+    const criticas = avisos.filter(a => a.severidad === 'critica').length;
+    const preventivas = avisos.filter(a => a.severidad === 'advertencia').length;
+    const informativas = avisos.filter(a => a.severidad === 'info').length;
+    const desorden = modo === 'resumen' ? (plan?.alertasOrdenInicial.length ?? 0) : 0;
+    const total = avisos.length + desorden;
+    return { criticas, preventivas, informativas, desorden, total };
+  }, [plan, modo]);
 
   return (
     <div className="p-4 sm:p-8 max-w-[1440px] mx-auto">
@@ -548,70 +562,123 @@ export function OrganizarView() {
             </div>
           )}
 
-          {/* Alertas destacadas del algoritmo (H1: MAYÚSCULAS + ícono distinto, no solo color · HU-15 CA-11) */}
-          {(plan.avisos.length > 0 || (modo === 'resumen' && plan.alertasOrdenInicial.length > 0)) && (
-            <div className="mb-5 space-y-2">
-              {plan.avisos.map((aviso, idx) => {
-                const cfg =
-                  aviso.severidad === 'critica'
-                    ? {
-                        cls: 'bg-red-500/10 border-red-400/50 text-red-100',
-                        tagCls: 'bg-red-500 text-white',
-                        tag: 'CRÍTICO',
-                        Icon: OctagonAlert,
-                      }
-                    : aviso.severidad === 'advertencia'
-                      ? {
-                          cls: 'bg-amber-500/10 border-amber-400/50 text-amber-100',
-                          tagCls: 'bg-amber-400 text-black',
-                          tag: 'PREVENTIVO',
-                          Icon: AlertTriangle,
-                        }
-                      : {
-                          cls: 'bg-blue-500/10 border-blue-400/45 text-blue-100',
-                          tagCls: 'bg-blue-500 text-white',
-                          tag: 'AVISO',
-                          Icon: Info,
-                        };
-                const Icon = cfg.Icon;
-                return (
-                  <div
-                    key={`${aviso.tipo}-${idx}`}
-                    role={aviso.severidad === 'critica' ? 'alert' : 'status'}
-                    className={`px-4 py-3 rounded-xl border text-sm flex items-start gap-2.5 ${cfg.cls}`}
-                  >
-                    <Icon size={18} className="mt-0.5 flex-shrink-0" aria-hidden="true" />
-                    <div className="flex-1">
-                      <span className={`inline-block text-[10px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded mr-2 align-middle ${cfg.tagCls}`}>
-                        {cfg.tag}
-                      </span>
-                      <span className="align-middle">{aviso.mensaje}</span>
-                    </div>
-                  </div>
-                );
-              })}
-
-              {modo === 'resumen' && plan.alertasOrdenInicial.length > 0 && (
-                <details className="bg-[#1a1a1a] border border-red-500/35 rounded-xl px-4 py-3 text-sm">
-                  <summary className="cursor-pointer text-red-200 font-semibold flex items-center gap-2 select-none">
-                    <OctagonAlert size={16} className="text-red-400 flex-shrink-0" />
-                    <span>
-                      Por qué hay que ordenar ({plan.alertasOrdenInicial.length}{' '}
-                      {plan.alertasOrdenInicial.length === 1 ? 'motivo' : 'motivos'})
+          {/* Pestaña retráctil de alertas (H1 + H8: visible en una sola franja sin desplazar el mapa de la cámara) */}
+          {resumenAlertas.total > 0 && (
+            <section
+              aria-label="Panel retráctil de alertas de organización"
+              className={`mb-4 rounded-xl border transition-colors overflow-hidden ${
+                resumenAlertas.criticas > 0
+                  ? 'bg-[#1a1414] border-red-500/45'
+                  : resumenAlertas.preventivas > 0 || resumenAlertas.desorden > 0
+                    ? 'bg-[#1a1812] border-amber-500/45'
+                    : 'bg-[#14181e] border-blue-500/40'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => setAlertasAbiertas(v => !v)}
+                aria-expanded={alertasAbiertas}
+                className="w-full min-h-12 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-white/[0.03] transition-colors"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  {resumenAlertas.criticas > 0 ? (
+                    <OctagonAlert size={18} className="text-red-400 flex-shrink-0" aria-hidden="true" />
+                  ) : (
+                    <AlertTriangle size={18} className="text-amber-400 flex-shrink-0" aria-hidden="true" />
+                  )}
+                  <span className="text-white font-bold text-sm">
+                    Alertas del plan ({resumenAlertas.total})
+                  </span>
+                  {resumenAlertas.criticas > 0 && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-red-500 text-white">
+                      CRÍTICO · {resumenAlertas.criticas}
                     </span>
-                  </summary>
-                  <ul className="mt-2.5 space-y-1.5 text-xs text-gray-200 list-disc pl-5">
-                    {plan.alertasOrdenInicial.map((a, i) => (
-                      <li key={i}>{a}</li>
-                    ))}
-                  </ul>
-                </details>
+                  )}
+                  {resumenAlertas.preventivas > 0 && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-400 text-black">
+                      PREVENTIVO · {resumenAlertas.preventivas}
+                    </span>
+                  )}
+                  {resumenAlertas.desorden > 0 && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-red-500/20 text-red-200 border border-red-400/40">
+                      DESORDEN · {resumenAlertas.desorden}
+                    </span>
+                  )}
+                  {resumenAlertas.informativas > 0 && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-200 border border-blue-400/40">
+                      AVISO · {resumenAlertas.informativas}
+                    </span>
+                  )}
+                </div>
+
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-200 ml-auto">
+                  {alertasAbiertas ? 'Ocultar alertas' : 'Ver alertas'}
+                  {alertasAbiertas ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                </span>
+              </button>
+
+              {alertasAbiertas && (
+                <div className="px-4 pb-4 pt-2 border-t border-white/10 space-y-2 max-h-60 overflow-y-auto">
+                  {plan.avisos.map((aviso, idx) => {
+                    const cfg =
+                      aviso.severidad === 'critica'
+                        ? {
+                            cls: 'bg-red-500/10 border-red-400/40 text-red-100',
+                            tagCls: 'bg-red-500 text-white',
+                            tag: 'CRÍTICO',
+                            Icon: OctagonAlert,
+                          }
+                        : aviso.severidad === 'advertencia'
+                          ? {
+                              cls: 'bg-amber-500/10 border-amber-400/40 text-amber-100',
+                              tagCls: 'bg-amber-400 text-black',
+                              tag: 'PREVENTIVO',
+                              Icon: AlertTriangle,
+                            }
+                          : {
+                              cls: 'bg-blue-500/10 border-blue-400/35 text-blue-100',
+                              tagCls: 'bg-blue-500 text-white',
+                              tag: 'AVISO',
+                              Icon: Info,
+                            };
+                    const Icon = cfg.Icon;
+                    return (
+                      <div
+                        key={`${aviso.tipo}-${idx}`}
+                        role={aviso.severidad === 'critica' ? 'alert' : 'status'}
+                        className={`px-3.5 py-2.5 rounded-lg border text-xs sm:text-sm flex items-start gap-2.5 ${cfg.cls}`}
+                      >
+                        <Icon size={16} className="mt-0.5 flex-shrink-0" aria-hidden="true" />
+                        <div className="flex-1">
+                          <span className={`inline-block text-[10px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded mr-2 align-middle ${cfg.tagCls}`}>
+                            {cfg.tag}
+                          </span>
+                          <span className="align-middle">{aviso.mensaje}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {modo === 'resumen' && plan.alertasOrdenInicial.length > 0 && (
+                    <div className="bg-[#121212] border border-red-500/30 rounded-lg px-3.5 py-2.5 text-xs">
+                      <p className="text-red-200 font-bold uppercase tracking-wide mb-1.5 flex items-center gap-1.5">
+                        <OctagonAlert size={14} className="text-red-400" />
+                        Motivos de desorden inicial ({plan.alertasOrdenInicial.length})
+                      </p>
+                      <ul className="space-y-1 text-gray-200 list-disc pl-5">
+                        {plan.alertasOrdenInicial.map((a, i) => (
+                          <li key={i}>{a}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
               )}
-            </div>
+            </section>
           )}
 
-          {/* Layout principal: Mapa 2D a la izquierda, Panel de acción a la derecha */}
-          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_410px] gap-5 items-start">
+          {/* Layout principal: más espacio horizontal para el mapa de cámara (panel derecho compacto 350px) */}
+          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_350px] 2xl:grid-cols-[minmax(0,1fr)_380px] gap-5 items-start">
             {/* Columna izquierda: Mapa + barra de simulación (solo en modo resumen) */}
             <div className="space-y-4 min-w-0">
               <OrganizarCamaraMap
