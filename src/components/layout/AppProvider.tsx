@@ -64,6 +64,20 @@ interface AppContextValue {
   cancelarDespacho: () => void;
 }
 
+const isAuthRejection = (error: unknown): error is ApiError =>
+  error instanceof ApiError && (error.status === 401 || error.status === 403);
+
+const hasCellChanged = (prev: Pallet | undefined, next: Pallet): boolean => {
+  if (!prev) return false;
+  return prev.posicion.row !== next.posicion.row || prev.posicion.col !== next.posicion.col;
+};
+
+const hasPositionOrLevelChanged = (prev: Pallet | undefined, next: Pallet): boolean => {
+  if (!prev) return false;
+  if (hasCellChanged(prev, next)) return true;
+  return prev.posicion.nivel !== next.posicion.nivel;
+};
+
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function useApp(): AppContextValue {
@@ -110,10 +124,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // SWR comparte la consulta y suspende el sondeo cuando la pestaña está oculta.
   const { error: sessionError } = useSWR(isLoggedIn ? '/auth/me' : null, fetcher, {
     refreshInterval: 5000,
-    shouldRetryOnError: (error: ApiError) => error.status !== 401 && error.status !== 403,
+    shouldRetryOnError: (error: ApiError) => !isAuthRejection(error),
   });
   useEffect(() => {
-    if (sessionError instanceof ApiError && (sessionError.status === 401 || sessionError.status === 403)) logout(sessionError.message);
+    if (isAuthRejection(sessionError)) logout(sessionError.message);
   }, [sessionError, logout]);
 
   const login = (rut: string, role: AppRole, token?: string) => {
@@ -164,25 +178,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const actualizarPallet = async (palletActualizado: Pallet, nota: string) => {
     const oldPallet = pallets.find(p => p.id === palletActualizado.id);
+    const hasNota = Boolean(nota.trim());
+    const movido = hasPositionOrLevelChanged(oldPallet, palletActualizado);
+
     try {
-      const movido = oldPallet && (oldPallet.posicion.row !== palletActualizado.posicion.row || oldPallet.posicion.col !== palletActualizado.posicion.col || oldPallet.posicion.nivel !== palletActualizado.posicion.nivel);
-      if (nota.trim() && !movido) await agregarNota(palletActualizado.id, nota);
-      else {
+      if (hasNota && !movido) {
+        await agregarNota(palletActualizado.id, nota);
+      } else {
         await actualizar(palletActualizado.id, { posicion: palletActualizado.posicion, nota });
         revalidate();
-        if (nota.trim()) void globalMutate(`/pallets/${palletActualizado.id}/notas`);
+        if (hasNota) void globalMutate(`/pallets/${palletActualizado.id}/notas`);
       }
-      if (nota.trim()) {
-        notify.nota(palletActualizado.lote);
-      }
-      if (oldPallet && (oldPallet.posicion.row !== palletActualizado.posicion.row || oldPallet.posicion.col !== palletActualizado.posicion.col)) {
-        notify.movimiento(palletActualizado.lote);
-      }
+      if (hasNota) notify.nota(palletActualizado.lote);
+      if (hasCellChanged(oldPallet, palletActualizado)) notify.movimiento(palletActualizado.lote);
     } catch (error) {
       notify.error('No se pudo actualizar el pallet');
       throw error;
     }
-    if (!nota.trim()) setSelectedPalletId(null);
+    if (!hasNota) setSelectedPalletId(null);
   };
 
   // US-R5: toda salida pasa por el RegistroDespachoForm (destino + guarda FIFO).
