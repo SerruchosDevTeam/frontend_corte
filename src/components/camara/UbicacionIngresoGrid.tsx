@@ -85,7 +85,7 @@ export function UbicacionIngresoGrid({ pallets, envase, posicion, nivel, editabl
           </div>
         )}
         {extraDisponible && renderZona(extraCentral)}
-        {envase === 'Barril' && renderZona(zonaPrincipal)}
+        {envase !== 'Lata' && renderZona(zonaPrincipal)}
       </div>
       <div className="mt-3 flex flex-wrap justify-center gap-3 text-[9px] text-gray-400">
         <span>{manual ? 'Elegido' : 'Sugerido'}: amarillo</span><span>Ocupado: color de cerveza</span><span>Con espacio: borde discontinuo</span>

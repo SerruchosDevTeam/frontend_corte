@@ -1,0 +1,268 @@
+'use client';
+
+import { AlertTriangle, CheckCircle, Clock, ListChecks, MapPin, Truck } from 'lucide-react';
+import { FIFOStatus, Pallet } from '@/lib/types';
+import { describirPosicionCamara } from '@/lib/posiciones-camara';
+import { calcularVencimiento } from '@/lib/vencimiento';
+
+export type EnrichedAlertPallet = Pallet & NonNullable<ReturnType<typeof calcularVencimiento>>;
+export type AlertFilterTab = 'todos' | FIFOStatus;
+
+const FIFO_CARD_META: Record<FIFOStatus, {
+  label: string;
+  sectionLabel: string;
+  text: string;
+  badge: string;
+  progress: string;
+  divider: string;
+  Icon: typeof AlertTriangle;
+}> = {
+  critico: {
+    label: 'CRÍTICO',
+    sectionLabel: 'Crítico',
+    text: 'text-red-400',
+    badge: 'bg-red-500 text-white',
+    progress: 'bg-red-500',
+    divider: 'bg-red-500/30',
+    Icon: AlertTriangle,
+  },
+  preventivo: {
+    label: 'PREVENTIVO',
+    sectionLabel: 'Preventivo',
+    text: 'text-amber-400',
+    badge: 'bg-amber-500 text-black',
+    progress: 'bg-amber-500',
+    divider: 'bg-amber-500/30',
+    Icon: Clock,
+  },
+  activo: {
+    label: 'ÓPTIMO',
+    sectionLabel: 'Óptimo',
+    text: 'text-emerald-400',
+    badge: 'bg-emerald-600 text-white',
+    progress: 'bg-emerald-500',
+    divider: 'bg-emerald-500/20',
+    Icon: CheckCircle,
+  },
+};
+
+const getEstadoBadgeClass = (pallet: Pallet): string => {
+  if (pallet.estado === 'En Cámara') return 'bg-blue-500/20 text-blue-400';
+  if (pallet.estado === 'En Camión') return 'bg-amber-500/20 text-amber-400';
+  return 'bg-gray-500/20 text-gray-400';
+};
+
+const formatUtcDate = (iso: string): string =>
+  new Date(iso).toLocaleDateString('es-CL', { timeZone: 'UTC' });
+
+export interface AlertaCardActions {
+  selecting: boolean;
+  selectedIds: string[];
+  onToggleSelect: (id: string, checked: boolean) => void;
+  onSelectPallet: (pallet: Pallet) => void;
+  onVerEnCamara: (pallet: Pallet) => void;
+  onDespachar: (pallet: Pallet) => void;
+}
+
+interface AlertaPalletCardProps {
+  pallet: EnrichedAlertPallet;
+  actions: AlertaCardActions;
+}
+
+export function AlertaPalletCard({ pallet, actions }: AlertaPalletCardProps) {
+  const meta = FIFO_CARD_META[pallet.fifo];
+  const { selecting, selectedIds, onToggleSelect, onSelectPallet, onVerEnCamara, onDespachar } = actions;
+  const dispatchBtnClass = pallet.fifo === 'critico'
+    ? 'bg-red-600 hover:bg-red-700 text-white'
+    : 'border border-[#3a3a3a] text-gray-400 hover:border-amber-600/50 hover:text-amber-400';
+
+  return (
+    <div
+      onClick={() => { if (!selecting) onSelectPallet(pallet); }}
+      className={`bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl p-4 ${selecting ? '' : 'cursor-pointer'}`}
+    >
+      <div className="flex items-start justify-between gap-2 mb-3">
+        <div className="flex items-center gap-2 min-w-0">
+          {selecting && (
+            <input
+              type="checkbox"
+              aria-label={`Seleccionar pallet ${pallet.id}, lote ${pallet.lote}`}
+              checked={selectedIds.includes(pallet.id)}
+              onChange={e => onToggleSelect(pallet.id, e.target.checked)}
+              className="w-5 h-5 accent-amber-600 shrink-0"
+            />
+          )}
+          <meta.Icon size={15} className={`${meta.text} shrink-0`} />
+          <button
+            type="button"
+            onClick={() => onSelectPallet(pallet)}
+            disabled={selecting}
+            className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0 text-left disabled:cursor-default"
+            aria-label={`Ver detalles del pallet ${pallet.lote}, ${pallet.estilo}, ${pallet.envase}`}
+          >
+            <span className="text-white font-semibold">{pallet.lote}</span>
+            <span className="text-gray-400 text-sm">· {pallet.estilo} · {pallet.envase}</span>
+          </button>
+        </div>
+        <span className={`px-2 py-0.5 rounded text-xs font-bold shrink-0 ${meta.badge}`}>
+          {meta.label}
+        </span>
+      </div>
+
+      <div className="mb-3">
+        <div className="flex justify-between text-xs text-gray-500 mb-1">
+          <span>Tiempo consumido</span>
+          <span className={`font-semibold ${meta.text}`}>
+            {Math.round(pallet.porcentajeConsumido)}% · {Math.max(0, pallet.diasRestantes)} días restantes / {pallet.vidaUtilDias} días
+          </span>
+        </div>
+        <div className="w-full bg-black/30 rounded-full h-2">
+          <div className={`h-2 rounded-full ${meta.progress}`} style={{ width: `${pallet.porcentajeConsumido}%` }} />
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-400 mb-3">
+        <div className="flex items-center gap-1">
+          <MapPin size={11} />
+          <span>{describirPosicionCamara(pallet.posicion)}</span>
+        </div>
+        <span>Envasado: <span className="text-gray-300">{formatUtcDate(pallet.fechaEnvasado)}</span></span>
+        <span>Vencimiento: <span className="text-gray-300">{formatUtcDate(pallet.fechaVencimiento!)}</span></span>
+        <span className={`px-1.5 py-0.5 rounded text-[10px] ${getEstadoBadgeClass(pallet)}`}>
+          {pallet.estado}
+        </span>
+      </div>
+
+      {!selecting && (
+        <div className="flex gap-2">
+          <button
+            onClick={(e) => { e.stopPropagation(); onVerEnCamara(pallet); }}
+            className="flex-1 py-2.5 text-xs text-gray-300 border border-[#3a3a3a] rounded-lg hover:bg-[#252525] hover:text-white transition-colors"
+          >
+            Ver en Cámara
+          </button>
+          <button
+            onClick={(e) => { e.stopPropagation(); onDespachar(pallet); }}
+            className={`flex-1 py-2.5 text-xs rounded-lg font-semibold transition-colors flex items-center justify-center gap-1.5 ${dispatchBtnClass}`}
+          >
+            <Truck size={12} />
+            Despachar
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface AlertaGroupSectionProps {
+  status: FIFOStatus;
+  items: EnrichedAlertPallet[];
+  actions: AlertaCardActions;
+}
+
+export function AlertaGroupSection({ status, items, actions }: AlertaGroupSectionProps) {
+  if (items.length === 0) return null;
+  const meta = FIFO_CARD_META[status];
+
+  return (
+    <div>
+      <div className="flex items-center gap-2 mb-3">
+        <div className={`h-px flex-1 ${meta.divider}`} />
+        <span className={`${meta.text} text-xs font-bold uppercase tracking-wider flex items-center gap-1`}>
+          <meta.Icon size={11} /> {meta.sectionLabel}
+        </span>
+        <div className={`h-px flex-1 ${meta.divider}`} />
+      </div>
+      <div className="space-y-3">
+        {items.map(pallet => <AlertaPalletCard key={pallet.id} pallet={pallet} actions={actions} />)}
+      </div>
+    </div>
+  );
+}
+
+interface AlertasHeaderProps {
+  counts: { total: number; criticos: number; preventivos: number; optimos: number };
+  filter: AlertFilterTab;
+  selecting: boolean;
+  canSelect: boolean;
+  onStartSelecting: () => void;
+  onFilterChange: (tab: AlertFilterTab) => void;
+}
+
+export function AlertasHeader({
+  counts,
+  filter,
+  selecting,
+  canSelect,
+  onStartSelecting,
+  onFilterChange,
+}: AlertasHeaderProps) {
+  const tabs: Array<{ id: AlertFilterTab; label: string; count: number; color: string }> = [
+    { id: 'todos', label: 'Todos', count: counts.total, color: 'text-gray-300' },
+    { id: 'critico', label: 'Crítico', count: counts.criticos, color: 'text-red-400' },
+    { id: 'preventivo', label: 'Preventivo', count: counts.preventivos, color: 'text-amber-400' },
+    { id: 'activo', label: 'Óptimo', count: counts.optimos, color: 'text-emerald-400' },
+  ];
+
+  return (
+    <div className="px-4 sm:px-8 pt-5 sm:pt-8 pb-4 border-b border-[#2a2a2a] flex-shrink-0">
+      <div className="flex flex-col gap-3 mb-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h2
+            className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider"
+            style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}
+          >
+            Alertas FIFO
+          </h2>
+          <p className="text-gray-400 text-sm">Prioridad de salida por vencimiento y fecha de ingreso</p>
+        </div>
+        {!selecting && (
+          <button
+            onClick={onStartSelecting}
+            disabled={!canSelect}
+            className="flex items-center justify-center gap-2 px-4 py-2.5 text-white rounded-xl font-semibold text-sm transition-colors btn-golden disabled:opacity-40"
+          >
+            <ListChecks size={18} />
+            Seleccionar
+          </button>
+        )}
+      </div>
+
+      <div className="flex flex-wrap gap-2 mb-4">
+        {counts.criticos > 0 && (
+          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-red-500/15 border border-red-500/30 rounded-lg">
+            <AlertTriangle size={13} className="text-red-400" />
+            <span className="text-red-400 font-semibold text-sm">{counts.criticos} críticos</span>
+          </div>
+        )}
+        {counts.preventivos > 0 && (
+          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/15 border border-amber-500/30 rounded-lg">
+            <Clock size={13} className="text-amber-400" />
+            <span className="text-amber-400 font-semibold text-sm">{counts.preventivos} preventivos</span>
+          </div>
+        )}
+        <div className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500/15 border border-emerald-500/30 rounded-lg">
+          <CheckCircle size={13} className="text-emerald-400" />
+          <span className="text-emerald-400 font-semibold text-sm">{counts.optimos} óptimos</span>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
+        <div className="flex gap-1 bg-[#0f0f0f] p-1 rounded-xl w-fit min-w-full sm:min-w-0">
+          {tabs.map(t => (
+            <button
+              key={t.id}
+              onClick={() => onFilterChange(t.id)}
+              className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap ${
+                filter === t.id ? 'bg-[#2a2a2a] text-white' : 'text-gray-500 hover:text-gray-300'
+              }`}
+            >
+              {t.label}
+              <span className={`text-xs ${t.color}`}>{t.count}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

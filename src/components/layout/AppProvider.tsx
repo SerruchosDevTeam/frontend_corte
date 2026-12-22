@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import useSWR, { useSWRConfig } from 'swr';
 import { CreatePalletDTO, Pallet } from '@/lib/types';
 import { api, ApiError, fetcher } from '@/lib/api';
-import { INVENTORY_KEY } from '@/lib/account-inventory-api';
+import { BODEGA2_STOCK_KEY, INVENTORY_KEY } from '@/lib/account-inventory-api';
 import { notify } from '@/lib/notifications';
 import { usePallets, PALLETS_KEY } from '@/hooks/usePallets';
 import { ACTIVIDAD_KEY } from '@/hooks/useActividad';
@@ -57,12 +57,27 @@ interface AppContextValue {
   registrarIngreso: (data: CreatePalletDTO) => Promise<void>;
   reorganizarPallets: (moves: Pallet[], esperado: Pallet[]) => Promise<void>;
   actualizarPallet: (pallet: Pallet, nota: string) => Promise<void>;
+  devolverPalletAPatio: (pallet: Pallet) => Promise<void>;
   /** US-R5/R7: no despacha directo — abre el RegistroDespachoForm global. */
   despacharPallet: (pallet: Pallet) => void;
   palletDespacho: Pallet | null;
   confirmarDespacho: (destino: string, cantidad: number) => Promise<void>;
   cancelarDespacho: () => void;
 }
+
+const isAuthRejection = (error: unknown): error is ApiError =>
+  error instanceof ApiError && (error.status === 401 || error.status === 403);
+
+const hasCellChanged = (prev: Pallet | undefined, next: Pallet): boolean => {
+  if (!prev) return false;
+  return prev.posicion.row !== next.posicion.row || prev.posicion.col !== next.posicion.col;
+};
+
+const hasPositionOrLevelChanged = (prev: Pallet | undefined, next: Pallet): boolean => {
+  if (!prev) return false;
+  if (hasCellChanged(prev, next)) return true;
+  return prev.posicion.nivel !== next.posicion.nivel;
+};
 
 const AppContext = createContext<AppContextValue | null>(null);
 
@@ -110,10 +125,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // SWR comparte la consulta y suspende el sondeo cuando la pestaña está oculta.
   const { error: sessionError } = useSWR(isLoggedIn ? '/auth/me' : null, fetcher, {
     refreshInterval: 5000,
-    shouldRetryOnError: (error: ApiError) => error.status !== 401 && error.status !== 403,
+    shouldRetryOnError: (error: ApiError) => !isAuthRejection(error),
   });
   useEffect(() => {
-    if (sessionError instanceof ApiError && (sessionError.status === 401 || sessionError.status === 403)) logout(sessionError.message);
+    if (isAuthRejection(sessionError)) logout(sessionError.message);
   }, [sessionError, logout]);
 
   const login = (rut: string, role: AppRole, token?: string) => {
@@ -131,6 +146,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const revalidate = () => {
     void globalMutate(INVENTORY_KEY).catch(() => undefined);
+    void globalMutate(BODEGA2_STOCK_KEY).catch(() => undefined);
     void globalMutate(PALLETS_KEY);
     void globalMutate(ACTIVIDAD_KEY);
     void globalMutate('/pallets/lista');
@@ -164,25 +180,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const actualizarPallet = async (palletActualizado: Pallet, nota: string) => {
     const oldPallet = pallets.find(p => p.id === palletActualizado.id);
+    const hasNota = Boolean(nota.trim());
+    const movido = hasPositionOrLevelChanged(oldPallet, palletActualizado);
+
     try {
-      const movido = oldPallet && (oldPallet.posicion.row !== palletActualizado.posicion.row || oldPallet.posicion.col !== palletActualizado.posicion.col || oldPallet.posicion.nivel !== palletActualizado.posicion.nivel);
-      if (nota.trim() && !movido) await agregarNota(palletActualizado.id, nota);
-      else {
+      if (hasNota && !movido) {
+        await agregarNota(palletActualizado.id, nota);
+      } else {
         await actualizar(palletActualizado.id, { posicion: palletActualizado.posicion, nota });
         revalidate();
-        if (nota.trim()) void globalMutate(`/pallets/${palletActualizado.id}/notas`);
+        if (hasNota) void globalMutate(`/pallets/${palletActualizado.id}/notas`);
       }
-      if (nota.trim()) {
-        notify.nota(palletActualizado.lote);
-      }
-      if (oldPallet && (oldPallet.posicion.row !== palletActualizado.posicion.row || oldPallet.posicion.col !== palletActualizado.posicion.col)) {
-        notify.movimiento(palletActualizado.lote);
-      }
+      if (hasNota) notify.nota(palletActualizado.lote);
+      if (hasCellChanged(oldPallet, palletActualizado)) notify.movimiento(palletActualizado.lote);
     } catch (error) {
       notify.error('No se pudo actualizar el pallet');
       throw error;
     }
-    if (!nota.trim()) setSelectedPalletId(null);
+    if (!hasNota) setSelectedPalletId(null);
   };
 
   // US-R5: toda salida pasa por el RegistroDespachoForm (destino + guarda FIFO).
@@ -212,6 +227,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     notify.reorganizacion(moves.length);
   };
 
+  const devolverPalletAPatio = async (pallet: Pallet) => {
+    await api.pallets.devolverAPatio(pallet.id);
+    setSelectedPalletId(null);
+    revalidate();
+    notify.devueltoAPatio(pallet.lote);
+  };
+
   const cancelarDespacho = () => setPalletDespachoId(null);
 
   return (
@@ -234,6 +256,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         registrarIngreso,
         actualizarPallet,
         reorganizarPallets,
+        devolverPalletAPatio,
         despacharPallet,
         palletDespacho,
         confirmarDespacho,
