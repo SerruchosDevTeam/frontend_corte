@@ -48,6 +48,7 @@ interface AppContextValue {
   login: (rut: string, role: AppRole, token?: string) => void;
   logout: () => void;
   pallets: Pallet[];
+  stockTransito: number;
   selectedPallet: Pallet | null;
   selectPallet: (pallet: Pallet | null) => void;
   verEnCamara: (pallet: Pallet) => void;
@@ -98,7 +99,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [selectedPalletId, setSelectedPalletId] = useState<string | null>(null);
   const [showNuevoIngreso, setShowNuevoIngreso] = useState(false);
   const [palletDespachoId, setPalletDespachoId] = useState<string | null>(null);
-  const { pallets, crear, actualizar, agregarNota, despachar } = usePallets(sessionReady && isLoggedIn);
+  const { pallets, stockTransito, crear, actualizar, agregarNota, despachar } = usePallets(sessionReady && isLoggedIn);
 
   useEffect(() => {
     const sesion = leerSesionGuardada();
@@ -247,6 +248,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         login,
         logout: () => logout(),
         pallets,
+        stockTransito,
         selectedPallet,
         selectPallet,
         verEnCamara,

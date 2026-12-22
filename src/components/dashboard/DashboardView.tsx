@@ -14,11 +14,11 @@ import { CAMARA_CAPACIDAD } from '@/lib/constants';
 
 import type { Pallet } from '@/lib/types';
 
-function DashboardKpiRow({ pallets, isJefe }: { pallets: Pallet[]; isJefe: boolean }) {
+function DashboardKpiRow({ pallets, stockTransito, isJefe }: { pallets: Pallet[]; stockTransito: number; isJefe: boolean }) {
   const enCamara = pallets.filter(p => p.estado === 'En Cámara');
   const capacidadPct = Math.round((enCamara.length / CAMARA_CAPACIDAD) * 100);
   const alertasCriticas = enCamara.filter(p => calcularEstadoFIFO(p) === 'critico').length;
-  const stockTransito = pallets.filter(p => p.estado === 'En Camión').length;
+  const totalTransito = stockTransito || pallets.filter(p => p.estado === 'En Camión').length;
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
@@ -50,9 +50,9 @@ function DashboardKpiRow({ pallets, isJefe }: { pallets: Pallet[]; isJefe: boole
       />
       <KPICard
         title="Stock en Tránsito"
-        value={stockTransito}
+        value={totalTransito}
         icon={Truck}
-        trend={`${stockTransito} pallet${stockTransito !== 1 ? 's' : ''} en camión`}
+        trend={`${totalTransito} pallet${totalTransito !== 1 ? 's' : ''} en camión`}
         status="blue"
       />
     </div>
@@ -61,7 +61,7 @@ function DashboardKpiRow({ pallets, isJefe }: { pallets: Pallet[]; isJefe: boole
 
 export function DashboardView() {
   const { isAllowed, currentRole } = useRequireRole(['JEFE_PLANTA', 'PERSONAL_REPARTO', 'OPERARIO', 'ENCARGADO_CALIDAD']);
-  const { pallets, selectedPallet, selectPallet } = useApp();
+  const { pallets, stockTransito, selectedPallet, selectPallet } = useApp();
 
   const camaraColRef = useRef<HTMLDivElement>(null);
   const [camaraHeight, setCamaraHeight] = useState<number | null>(null);
@@ -87,7 +87,7 @@ export function DashboardView() {
         </div>
       </div>
 
-      <DashboardKpiRow pallets={pallets} isJefe={currentRole === 'JEFE_PLANTA'} />
+      <DashboardKpiRow pallets={pallets} stockTransito={stockTransito} isJefe={currentRole === 'JEFE_PLANTA'} />
 
       {/* Cámara de Frío + Lotes Para Despachar — lado a lado en escritorio (xl+); apilados en tablet para no comprimir la grilla */}
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start">
