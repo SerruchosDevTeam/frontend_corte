@@ -34,22 +34,54 @@ async function solicitarLogin(identificador: string, password: string): Promise<
   return extraerSesion(res.ok, body);
 }
 
+const BLING_SPARKLES = [
+  { className: 'top-1 right-2 w-4 h-4', delay: '0.2s' },
+  { className: 'bottom-3 left-1.5 w-3.5 h-3.5', delay: '1.3s' },
+  { className: 'top-1/2 -right-0.5 w-3 h-3', delay: '2.1s' },
+  { className: 'top-3 left-3 w-2.5 h-2.5', delay: '2.7s' },
+] as const;
+
+function BlingSparkle({ className, delay }: { className: string; delay: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className={`serrucho-sparkle pointer-events-none absolute text-amber-100 ${className}`}
+      style={{ animationDelay: delay }}
+    >
+      <path
+        fill="currentColor"
+        d="M12 1L14.3 9.7L23 12L14.3 14.3L12 23L9.7 14.3L1 12L9.7 9.7L12 1Z"
+      />
+    </svg>
+  );
+}
+
 function DevTeamCredit() {
   return (
-    <div className="flex flex-col items-center gap-1.5 rounded-2xl bg-[#141414]/80 backdrop-blur-md border border-amber-500/25 px-4 py-3 shadow-2xl lg:fixed lg:bottom-5 lg:right-6 lg:z-20">
-      <div className="w-24 h-24 lg:w-28 lg:h-28 xl:w-32 xl:h-32 overflow-hidden">
-        <img
-          src="/LogoSerrucho.png"
-          alt="Logo Serruchos Dev Team"
-          className="w-full h-full object-cover object-center scale-[1.2] drop-shadow-[0_6px_14px_rgba(0,0,0,0.75)]"
-        />
+    <div className="flex flex-col items-center gap-1.5 rounded-2xl bg-[#141414]/80 backdrop-blur-md border border-amber-400/35 px-4 py-3 shadow-[0_12px_36px_rgba(0,0,0,0.65),0_0_24px_rgba(245,158,11,0.18)] lg:fixed lg:bottom-5 lg:right-6 lg:z-20">
+      <div className="relative w-24 h-24 lg:w-28 lg:h-28 xl:w-32 xl:h-32">
+        <div className="serrucho-aura pointer-events-none absolute -inset-2 rounded-full" />
+        <div className="relative w-full h-full overflow-hidden">
+          <img
+            src="/LogoSerrucho.png"
+            alt="Logo Serruchos Dev Team"
+            className="w-full h-full object-cover object-center scale-[1.2] drop-shadow-[0_6px_14px_rgba(0,0,0,0.75)]"
+          />
+          <div className="serrucho-sheen-mask pointer-events-none absolute inset-0 scale-[1.2] overflow-hidden">
+            <div className="serrucho-sheen-bar absolute inset-y-0 -left-1/2 w-[110%]" />
+          </div>
+        </div>
+        {BLING_SPARKLES.map((sparkle) => (
+          <BlingSparkle key={sparkle.delay} className={sparkle.className} delay={sparkle.delay} />
+        ))}
       </div>
       <div className="text-center leading-tight">
         <p className="text-[10px] uppercase tracking-[0.18em] text-amber-200/75">
           Desarrollado por
         </p>
         <p
-          className="text-sm xl:text-base font-semibold text-amber-50 tracking-wide mt-0.5"
+          className="text-sm xl:text-base font-semibold bg-gradient-to-r from-amber-200 via-yellow-50 to-amber-300 bg-clip-text text-transparent tracking-wide mt-0.5"
           style={{ fontFamily: TITLE_FONT }}
         >
           Serruchos Dev Team

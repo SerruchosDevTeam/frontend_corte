@@ -192,3 +192,83 @@
     background-color: #E7CD54;
   }
 }
+
+@keyframes serrucho-sheen {
+  0%, 58% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  92%, 100% {
+    transform: translateX(160%) skewX(-22deg);
+  }
+}
+
+@keyframes serrucho-sparkle {
+  0%, 100% {
+    opacity: 0;
+    transform: scale(0.25) rotate(0deg);
+  }
+  45% {
+    opacity: 0;
+    transform: scale(0.25) rotate(0deg);
+  }
+  62% {
+    opacity: 1;
+    transform: scale(1.15) rotate(45deg);
+  }
+  78% {
+    opacity: 0;
+    transform: scale(0.25) rotate(90deg);
+  }
+}
+
+@keyframes serrucho-aura {
+  0%, 100% {
+    opacity: 0.4;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.8;
+    transform: scale(1.06);
+  }
+}
+
+.serrucho-sheen-mask {
+  -webkit-mask-image: url('/LogoSerrucho.png');
+  mask-image: url('/LogoSerrucho.png');
+  -webkit-mask-size: cover;
+  mask-size: cover;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+.serrucho-sheen-bar {
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    rgba(255, 244, 196, 0.55) 44%,
+    rgba(255, 255, 255, 0.92) 50%,
+    rgba(251, 191, 36, 0.5) 56%,
+    transparent 80%
+  );
+  animation: serrucho-sheen 3.2s ease-in-out infinite;
+}
+
+.serrucho-sparkle {
+  animation: serrucho-sparkle 3.2s ease-in-out infinite;
+  filter: drop-shadow(0 0 6px rgba(254, 240, 138, 0.95));
+}
+
+.serrucho-aura {
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.35) 0%, rgba(245, 158, 11, 0.12) 45%, transparent 72%);
+  animation: serrucho-aura 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .serrucho-sheen-bar,
+  .serrucho-sparkle,
+  .serrucho-aura {
+    animation: none;
+  }
+}
