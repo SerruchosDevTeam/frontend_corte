@@ -72,14 +72,26 @@ interface AlertaPalletCardProps {
 export function AlertaPalletCard({ pallet, actions }: AlertaPalletCardProps) {
   const meta = FIFO_CARD_META[pallet.fifo];
   const { selecting, selectedIds, onToggleSelect, onSelectPallet, onVerEnCamara, onDespachar } = actions;
+  const isSelected = selecting && selectedIds.includes(pallet.id);
   const dispatchBtnClass = pallet.fifo === 'critico'
     ? 'bg-red-600 hover:bg-red-700 text-white'
     : 'border border-[#3a3a3a] text-gray-400 hover:border-amber-600/50 hover:text-amber-400';
+  const cardSurfaceClass = isSelected
+    ? 'bg-amber-500/10 border-amber-500 shadow-[0_0_0_1px_rgba(245,158,11,0.35)]'
+    : 'bg-[#1a1a1a] border-[#2a2a2a]';
+
+  const handleCardClick = () => {
+    if (selecting) {
+      onToggleSelect(pallet.id, !isSelected);
+      return;
+    }
+    onSelectPallet(pallet);
+  };
 
   return (
     <div
-      onClick={() => { if (!selecting) onSelectPallet(pallet); }}
-      className={`bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl p-4 ${selecting ? '' : 'cursor-pointer'}`}
+      onClick={handleCardClick}
+      className={`border rounded-xl p-4 cursor-pointer transition-colors ${cardSurfaceClass}`}
     >
       <div className="flex items-start justify-between gap-2 mb-3">
         <div className="flex items-center gap-2 min-w-0">
@@ -87,17 +99,21 @@ export function AlertaPalletCard({ pallet, actions }: AlertaPalletCardProps) {
             <input
               type="checkbox"
               aria-label={`Seleccionar pallet ${pallet.id}, lote ${pallet.lote}`}
-              checked={selectedIds.includes(pallet.id)}
+              checked={isSelected}
+              onClick={e => e.stopPropagation()}
               onChange={e => onToggleSelect(pallet.id, e.target.checked)}
-              className="w-5 h-5 accent-amber-600 shrink-0"
+              className="w-5 h-5 accent-amber-600 shrink-0 cursor-pointer"
             />
           )}
           <meta.Icon size={15} className={`${meta.text} shrink-0`} />
           <button
             type="button"
-            onClick={() => onSelectPallet(pallet)}
-            disabled={selecting}
-            className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0 text-left disabled:cursor-default"
+            onClick={(e) => {
+              if (selecting) return;
+              e.stopPropagation();
+              onSelectPallet(pallet);
+            }}
+            className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0 text-left"
             aria-label={`Ver detalles del pallet ${pallet.lote}, ${pallet.estilo}, ${pallet.envase}`}
           >
             <span className="text-white font-semibold">{pallet.lote}</span>

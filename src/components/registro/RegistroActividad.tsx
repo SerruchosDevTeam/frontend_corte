@@ -49,7 +49,7 @@ export function RegistroActividad() {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
           <div>
             <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>
-              Ingreso y Despacho — {fechaLabel}
+              Registro de actividad — {fechaLabel}
             </h2>
             <p className="text-gray-400 text-sm">Historial real · Últimos 100 registros, filtrados por fecha</p>
           </div>

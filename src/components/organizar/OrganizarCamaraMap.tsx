@@ -27,11 +27,16 @@ interface DetalleSeleccionado {
   nivel: number;
 }
 
-function RowLabels({ labels }: { labels: string[] }) {
+const ZONE_TITLE_CLASS = 'text-[10px] font-semibold mb-1.5 uppercase tracking-wider leading-4 h-4 truncate whitespace-nowrap';
+
+function RowLabels({ labels, rowHeight = 'var(--camara-cell-height)' }: { labels: string[]; rowHeight?: string }) {
   return (
-    <div className="flex flex-col gap-2 pt-5">
+    <div
+      className="grid gap-1.5 sm:gap-2 pt-5 shrink-0 w-3"
+      style={{ gridTemplateRows: `repeat(${labels.length}, ${rowHeight})` }}
+    >
       {labels.map(label => (
-        <div key={label} className="flex items-center justify-center text-gray-500 text-xs font-medium flex-1">
+        <div key={label} className="flex items-center justify-center text-gray-500 text-xs font-medium">
           {label}
         </div>
       ))}
@@ -41,9 +46,9 @@ function RowLabels({ labels }: { labels: string[] }) {
 
 function ColLabels({ cols, gridClass }: { cols: number[]; gridClass: string }) {
   return (
-    <div className={`grid ${gridClass} mb-1 gap-1`}>
+    <div className={`grid ${gridClass} mb-1 gap-1 h-4 leading-4 shrink-0`}>
       {cols.map(n => (
-        <div key={n} className="text-center text-gray-500 text-xs font-medium">
+        <div key={n} className="text-center text-gray-500 text-xs font-medium leading-4">
           {n}
         </div>
       ))}
@@ -99,6 +104,85 @@ function DetallePalletBar({ detalle, onCerrar }: { detalle: DetalleSeleccionado;
         <X size={14} />
         Cerrar
       </button>
+    </div>
+  );
+}
+
+function OrganizarZonesGrid({ renderCelda }: { renderCelda: (codigo: string, tipo: ZonaMapa) => React.ReactNode }) {
+  return (
+    <div className="grid grid-cols-1 gap-3 items-stretch [--camara-zone-row:var(--camara-cell-height)] @[520px]:grid-cols-[minmax(0,3fr)_minmax(0,1fr)_minmax(0,2fr)] @[520px]:gap-2 @[860px]:gap-4 @[520px]:[--camara-zone-row:minmax(0,1fr)]">
+      <div className="min-w-0 flex flex-col gap-3">
+        <div className="min-h-0 rounded-xl border-2 border-dashed border-white/30 bg-green-500/[0.03] p-2 sm:p-3 flex flex-col">
+          <p className={`text-green-400/80 ${ZONE_TITLE_CLASS}`}>Zona Latas</p>
+          <div className="flex gap-1.5 sm:gap-2 flex-1 min-h-0">
+            <RowLabels labels={['A', 'B', 'C']} />
+            <div className="flex-1 min-w-0 flex flex-col">
+              <ColLabels cols={[1, 2, 3]} gridClass="grid-cols-3" />
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2" style={{ gridTemplateRows: 'repeat(3, var(--camara-cell-height))' }}>
+                {(['A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'C1', 'C2', 'C3'] as const).map(c => renderCelda(c, 'latas'))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="min-h-0 rounded-xl border-2 border-dashed border-white/30 bg-amber-500/[0.03] p-2 sm:p-3 flex flex-col">
+          <p className={`text-amber-400/80 ${ZONE_TITLE_CLASS}`}>Zona Extra inferior</p>
+          <div className="flex gap-1.5 sm:gap-2 items-stretch">
+            <RowLabels labels={['D']} />
+            <div className="flex-1 min-w-0 flex flex-col">
+              <ColLabels cols={[1, 2, 3]} gridClass="grid-cols-3" />
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2" style={{ gridTemplateRows: 'var(--camara-cell-height)' }}>
+                {(['D1', 'D2', 'D3'] as const).map(c => renderCelda(c, 'inferior'))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="min-w-0 min-h-0 rounded-xl border-2 border-dashed border-white/30 bg-amber-500/[0.03] p-2 sm:p-3 flex flex-col @[520px]:h-full">
+        <p className={`text-amber-400/80 ${ZONE_TITLE_CLASS}`} title="Zona Extra central">Zona Extra</p>
+        <div className="text-center text-gray-500 text-xs font-medium h-4 leading-4 mb-1 shrink-0">4</div>
+        <div className="grid flex-1 min-h-0 gap-1.5 sm:gap-2" style={{ gridTemplateRows: 'repeat(4, var(--camara-zone-row))' }}>
+          {(['A4', 'B4', 'C4', 'D4'] as const).map(c => renderCelda(c, 'central'))}
+        </div>
+      </div>
+
+      <div className="min-w-0 min-h-0 rounded-xl border-2 border-dashed border-white/30 bg-blue-500/[0.03] p-2 sm:p-3 flex flex-col @[520px]:h-full">
+        <p className={`text-blue-400/80 ${ZONE_TITLE_CLASS}`}>Zona Barriles</p>
+        <div className="flex gap-1.5 sm:gap-2 flex-1 min-h-0">
+          <RowLabels labels={['A', 'B', 'C']} rowHeight="var(--camara-zone-row)" />
+          <div className="flex-1 min-w-0 min-h-0 flex flex-col">
+            <ColLabels cols={[5, 6]} gridClass="grid-cols-2" />
+            <div className="grid flex-1 min-h-0 grid-cols-2 gap-1.5 sm:gap-2" style={{ gridTemplateRows: 'repeat(3, var(--camara-zone-row))' }}>
+              {(['A5', 'A6', 'B5', 'B6', 'C5', 'C6'] as const).map(c => renderCelda(c, 'barriles'))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function OrganizarMapLegend({ estilosPresentes, rgb }: { estilosPresentes: string[]; rgb: (estilo: string) => { bg: string; border: string } }) {
+  return (
+    <div className="mt-4 pt-3 border-t border-[#2a2a2a] flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-300">
+      {estilosPresentes.map(estilo => {
+        const c = rgb(estilo);
+        return (
+          <span key={estilo} className="inline-flex items-center gap-1.5">
+            <span className="w-3.5 h-3.5 rounded-sm border-2" style={{ backgroundColor: c.bg, borderColor: c.border }} />
+            {estilo}
+          </span>
+        );
+      })}
+      <span className="inline-flex items-center gap-1.5 sm:ml-auto font-medium text-red-300">
+        <span className="w-3.5 h-3.5 rounded-sm border-2 border-dashed border-red-400" />
+        SALE (Origen)
+      </span>
+      <span className="inline-flex items-center gap-1.5 font-medium text-amber-300">
+        <span className="w-3.5 h-3.5 rounded-sm border-2 border-amber-400" />
+        AQUÍ (Destino)
+      </span>
     </div>
   );
 }
@@ -165,8 +249,8 @@ export function OrganizarCamaraMap({
 
   return (
     <div
-      className="@container bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl p-4 sm:p-5"
-      style={{ '--camara-cell-height': 'clamp(124px, 17cqw, 194px)' } as React.CSSProperties}
+      className="@container bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl p-3.5 sm:p-5"
+      style={{ '--camara-cell-height': 'clamp(96px, 14cqw, 180px)' } as React.CSSProperties}
     >
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
         <div>
@@ -189,79 +273,10 @@ export function OrganizarCamaraMap({
         <span>N1 = nivel inferior (piso)</span>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 items-stretch [--camara-zone-row:var(--camara-cell-height)] @[520px]:grid-cols-[minmax(0,3fr)_minmax(0,1fr)_minmax(0,2fr)] @[520px]:gap-2.5 @[860px]:gap-4 @[520px]:[--camara-zone-row:minmax(0,1fr)]">
-        <div className="min-w-0 flex flex-col gap-3">
-          <div className="min-h-0 rounded-xl border-2 border-dashed border-white/30 bg-green-500/[0.03] p-2.5 sm:p-3 flex flex-col">
-            <p className="text-green-400/80 text-[10px] font-semibold mb-1.5 uppercase tracking-wider">Zona Latas</p>
-            <div className="flex gap-1.5 sm:gap-2 flex-1 min-h-0">
-              <RowLabels labels={['A', 'B', 'C']} />
-              <div className="flex-1 min-w-0 flex flex-col">
-                <ColLabels cols={[1, 2, 3]} gridClass="grid-cols-3" />
-                <div className="grid grid-cols-3 gap-2" style={{ gridTemplateRows: 'repeat(3, var(--camara-cell-height))' }}>
-                  {(['A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'C1', 'C2', 'C3'] as const).map(c => renderCelda(c, 'latas'))}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="min-h-0 rounded-xl border-2 border-dashed border-white/30 bg-amber-500/[0.03] p-2.5 sm:p-3 flex flex-col">
-            <p className="text-amber-400/80 text-[10px] font-semibold mb-1.5 uppercase tracking-wider">Zona Extra inferior</p>
-            <div className="flex gap-1.5 sm:gap-2 items-stretch">
-              <div className="flex items-center justify-center text-gray-500 text-xs font-medium pt-5">D</div>
-              <div className="flex-1 min-w-0 flex flex-col">
-                <ColLabels cols={[1, 2, 3]} gridClass="grid-cols-3" />
-                <div className="grid grid-cols-3 gap-2" style={{ gridTemplateRows: 'var(--camara-cell-height)' }}>
-                  {(['D1', 'D2', 'D3'] as const).map(c => renderCelda(c, 'inferior'))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="min-w-0 min-h-0 rounded-xl border-2 border-dashed border-white/30 bg-amber-500/[0.03] p-2.5 sm:p-3 flex flex-col @[520px]:[contain:size]">
-          <p className="text-amber-400/80 text-[10px] font-semibold mb-1.5 uppercase tracking-wider truncate">Zona Extra central</p>
-          <div className="text-center text-gray-500 text-xs font-medium mb-1">4</div>
-          <div className="grid flex-1 min-h-0 gap-2" style={{ gridTemplateRows: 'repeat(4, var(--camara-zone-row))' }}>
-            {(['A4', 'B4', 'C4', 'D4'] as const).map(c => renderCelda(c, 'central'))}
-          </div>
-        </div>
-
-        <div className="min-w-0 min-h-0 rounded-xl border-2 border-dashed border-white/30 bg-blue-500/[0.03] p-2.5 sm:p-3 flex flex-col @[520px]:[contain:size]">
-          <p className="text-blue-400/80 text-[10px] font-semibold mb-1.5 uppercase tracking-wider">Zona Barriles</p>
-          <div className="flex gap-1.5 sm:gap-2 flex-1 min-h-0">
-            <RowLabels labels={['A', 'B', 'C']} />
-            <div className="flex-1 min-w-0 min-h-0 flex flex-col">
-              <ColLabels cols={[5, 6]} gridClass="grid-cols-2" />
-              <div className="grid flex-1 min-h-0 grid-cols-2 gap-2" style={{ gridTemplateRows: 'repeat(3, var(--camara-zone-row))' }}>
-                {(['A5', 'A6', 'B5', 'B6', 'C5', 'C6'] as const).map(c => renderCelda(c, 'barriles'))}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
+      <OrganizarZonesGrid renderCelda={renderCelda} />
       <PuertaCamara />
       {detalle && <DetallePalletBar detalle={detalle} onCerrar={() => setDetalle(null)} />}
-
-      <div className="mt-4 pt-3 border-t border-[#2a2a2a] flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-300">
-        {estilosPresentes.map(estilo => {
-          const c = rgb(estilo);
-          return (
-            <span key={estilo} className="inline-flex items-center gap-1.5">
-              <span className="w-3.5 h-3.5 rounded-sm border-2" style={{ backgroundColor: c.bg, borderColor: c.border }} />
-              {estilo}
-            </span>
-          );
-        })}
-        <span className="inline-flex items-center gap-1.5 sm:ml-auto font-medium text-red-300">
-          <span className="w-3.5 h-3.5 rounded-sm border-2 border-dashed border-red-400" />
-          SALE (Origen)
-        </span>
-        <span className="inline-flex items-center gap-1.5 font-medium text-amber-300">
-          <span className="w-3.5 h-3.5 rounded-sm border-2 border-amber-400" />
-          AQUÍ (Destino)
-        </span>
-      </div>
+      <OrganizarMapLegend estilosPresentes={estilosPresentes} rgb={rgb} />
     </div>
   );
 }

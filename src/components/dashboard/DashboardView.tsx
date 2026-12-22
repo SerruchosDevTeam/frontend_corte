@@ -12,13 +12,56 @@ import { useRequireRole } from '@/hooks/useRequireRole';
 import { calcularEstadoFIFO } from '@/lib/fifo';
 import { CAMARA_CAPACIDAD } from '@/lib/constants';
 
+import type { Pallet } from '@/lib/types';
+
+function DashboardKpiRow({ pallets, isJefe }: { pallets: Pallet[]; isJefe: boolean }) {
+  const enCamara = pallets.filter(p => p.estado === 'En Cámara');
+  const capacidadPct = Math.round((enCamara.length / CAMARA_CAPACIDAD) * 100);
+  const alertasCriticas = enCamara.filter(p => calcularEstadoFIFO(p) === 'critico').length;
+  const stockTransito = pallets.filter(p => p.estado === 'En Camión').length;
+
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+      {isJefe ? (
+        <div className="bg-gradient-to-br from-purple-500/20 to-indigo-600/25 border border-purple-500/30 rounded-xl p-5 lg:p-6 backdrop-blur-sm">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="p-3 rounded-lg bg-black/20 text-purple-300">
+              <PieChartIcon size={28} />
+            </div>
+            <p className="text-gray-200 text-sm">Porcentaje Tipo Cerveza</p>
+          </div>
+          <DashboardPieChart pallets={pallets} />
+        </div>
+      ) : (
+        <KPICard
+          title="Capacidad de Cámara"
+          value={`${capacidadPct}%`}
+          icon={Package}
+          trend={`${enCamara.length}/${CAMARA_CAPACIDAD} posiciones`}
+          status={capacidadPct > 85 ? 'warning' : 'normal'}
+        />
+      )}
+      <KPICard
+        title="Alertas Críticas FIFO"
+        value={alertasCriticas}
+        icon={AlertTriangle}
+        trend={alertasCriticas > 0 ? 'Requieren atención' : 'Sin alertas activas'}
+        status={alertasCriticas > 0 ? 'critical' : 'normal'}
+      />
+      <KPICard
+        title="Stock en Tránsito"
+        value={stockTransito}
+        icon={Truck}
+        trend={`${stockTransito} pallet${stockTransito !== 1 ? 's' : ''} en camión`}
+        status="blue"
+      />
+    </div>
+  );
+}
+
 export function DashboardView() {
   const { isAllowed, currentRole } = useRequireRole(['JEFE_PLANTA', 'PERSONAL_REPARTO', 'OPERARIO', 'ENCARGADO_CALIDAD']);
   const { pallets, selectedPallet, selectPallet } = useApp();
-
-  const capacidadPct = Math.round((pallets.filter(p => p.estado === 'En Cámara').length / CAMARA_CAPACIDAD) * 100);
-  const alertasCriticas = pallets.filter(p => p.estado === 'En Cámara' && calcularEstadoFIFO(p) === 'critico').length;
-  const stockTransito = pallets.filter(p => p.estado === 'En Camión').length;
 
   const camaraColRef = useRef<HTMLDivElement>(null);
   const [camaraHeight, setCamaraHeight] = useState<number | null>(null);
@@ -26,7 +69,7 @@ export function DashboardView() {
     const el = camaraColRef.current;
     if (!el) return;
     const ro = new ResizeObserver(() => {
-      if (window.matchMedia('(min-width: 1024px)').matches) setCamaraHeight(el.offsetHeight);
+      if (window.matchMedia('(min-width: 1280px)').matches) setCamaraHeight(el.offsetHeight);
       else setCamaraHeight(null);
     });
     ro.observe(el);
@@ -36,8 +79,7 @@ export function DashboardView() {
   if (!isAllowed) return null;
 
   return (
-    <div className="p-4 sm:p-8">
-      {/* Header */}
+    <div className="p-4 sm:p-6 lg:p-8">
       <div className="flex flex-col gap-3 mb-6 sm:flex-row sm:items-start sm:justify-between sm:mb-7">
         <div>
           <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>PANEL PRINCIPAL</h2>
@@ -45,46 +87,10 @@ export function DashboardView() {
         </div>
       </div>
 
-      {/* KPI Cards — fila completa. Para Jefe, 'Capacidad de Cámara' se
-          reemplaza por la tarjeta de porcentaje por tipo de cerveza. */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-        {currentRole === 'JEFE_PLANTA' ? (
-          <div className="bg-gradient-to-br from-purple-500/20 to-indigo-600/25 border border-purple-500/30 rounded-xl p-6 backdrop-blur-sm">
-            <div className="flex items-center gap-3 mb-3">
-              <div className="p-3 rounded-lg bg-black/20 text-purple-300">
-                <PieChartIcon size={32} />
-              </div>
-              <p className="text-gray-200 text-sm">Porcentaje Tipo Cerveza</p>
-            </div>
-            <DashboardPieChart pallets={pallets} />
-          </div>
-        ) : (
-          <KPICard
-            title="Capacidad de Cámara"
-            value={`${capacidadPct}%`}
-            icon={Package}
-            trend={`${pallets.filter(p => p.estado === 'En Cámara').length}/${CAMARA_CAPACIDAD} posiciones`}
-            status={capacidadPct > 85 ? 'warning' : 'normal'}
-          />
-        )}
-        <KPICard
-          title="Alertas Críticas FIFO"
-          value={alertasCriticas}
-          icon={AlertTriangle}
-          trend={alertasCriticas > 0 ? 'Requieren atención' : 'Sin alertas activas'}
-          status={alertasCriticas > 0 ? 'critical' : 'normal'}
-        />
-        <KPICard
-          title="Stock en Tránsito"
-          value={stockTransito}
-          icon={Truck}
-          trend={`${stockTransito} pallet${stockTransito !== 1 ? 's' : ''} en camión`}
-          status="blue"
-        />
-      </div>
+      <DashboardKpiRow pallets={pallets} isJefe={currentRole === 'JEFE_PLANTA'} />
 
-      {/* Cámara de Frío + Lotes Para Despachar — lado a lado */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_340px] gap-5 items-start">
+      {/* Cámara de Frío + Lotes Para Despachar — lado a lado en escritorio (xl+); apilados en tablet para no comprimir la grilla */}
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start">
         <div className="min-w-0" ref={camaraColRef}>
           <CamaraGrid
             pallets={pallets}

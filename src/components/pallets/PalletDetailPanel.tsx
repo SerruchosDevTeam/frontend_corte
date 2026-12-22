@@ -384,10 +384,10 @@ export function PalletDetailPanel({
 
   return (
     <>
-      <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={onClose} />
+      <div className="fixed inset-0 bg-black/50 z-40 xl:hidden" onClick={onClose} />
 
-      <div className="fixed z-50 flex flex-col bg-[#1a1a1a] border-[#2a2a2a] shadow-2xl bottom-0 left-0 right-0 max-h-[90vh] rounded-t-2xl border-t border-l border-r lg:bottom-auto lg:left-auto lg:top-0 lg:right-0 lg:h-screen lg:w-[380px] lg:max-h-none lg:rounded-none lg:border-l lg:border-t-0 lg:border-r-0">
-        <div className="flex justify-center pt-3 pb-1 lg:hidden">
+      <div className="fixed z-50 flex flex-col bg-[#1a1a1a] border-[#2a2a2a] shadow-2xl bottom-0 left-0 right-0 max-h-[90dvh] rounded-t-2xl border-t border-l border-r md:bottom-auto md:left-auto md:top-0 md:right-0 md:h-dvh md:w-[380px] md:max-h-none md:rounded-none md:border-l md:border-t-0 md:border-r-0">
+        <div className="flex justify-center pt-3 pb-1 md:hidden">
           <div className="w-10 h-1 bg-[#3a3a3a] rounded-full" />
         </div>
 

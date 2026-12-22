@@ -59,34 +59,34 @@ function GlobalOverlays() {
   );
 }
 
-// Shell interior: decide si mostrar la sidebar según la ruta y el estado de sesión.
-function ShellInner({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
+function useSessionRouteGuard(sessionReady: boolean, isLoggedIn: boolean, enLogin: boolean) {
   const router = useRouter();
-  const { isLoggedIn, sessionReady, selectedPallet } = useApp();
-
-  // Colapsar sidebar por defecto en pantallas pequeñas.
-  // Se inicializa en false (SSR) y se ajusta tras montar para evitar hydration mismatch.
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-
-  useEffect(() => {
-    setSidebarCollapsed(window.innerWidth < 768);
-  }, []);
-
-  // Guardia central: sin sesión solo se puede estar en /login; con sesión, /login lleva al dashboard.
-  const enLogin = pathname === '/login';
   useEffect(() => {
     if (!sessionReady) return;
     if (!isLoggedIn && !enLogin) router.replace('/login');
     else if (isLoggedIn && enLogin) router.replace('/dashboard');
   }, [sessionReady, isLoggedIn, enLogin, router]);
+}
 
-  // Se oculta la sidebar en /login (pantalla de acceso completa) y mientras no haya sesión.
-  const esLogin = pathname === '/login' || !isLoggedIn;
-  const showSidebar = !esLogin;
+// Shell interior: decide si mostrar la sidebar según la ruta y el estado de sesión.
+function ShellInner({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const { isLoggedIn, sessionReady, selectedPallet } = useApp();
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  useEffect(() => {
+    setSidebarCollapsed(window.innerWidth < 1280);
+  }, []);
+
+  const enLogin = pathname === '/login';
+  useSessionRouteGuard(sessionReady, isLoggedIn, enLogin);
+
+  const showSidebar = !enLogin && isLoggedIn;
+  const canRenderChildren = enLogin || (sessionReady && isLoggedIn);
+  const camaraPanelMargin = selectedPallet && pathname === '/camara' ? 'xl:mr-[380px]' : '';
 
   return (
-    <div className="flex h-screen bg-[#0f0f0f] text-white overflow-hidden">
+    <div className="flex h-dvh bg-[#0f0f0f] text-white overflow-hidden">
       <Toaster position="top-right" theme="dark" richColors />
 
       {showSidebar && (
@@ -96,9 +96,9 @@ function ShellInner({ children }: { children: ReactNode }) {
         />
       )}
 
-      <main className={`flex-1 overflow-auto min-w-0 ${selectedPallet && pathname === '/camara' ? 'lg:mr-[380px]' : ''}`}>
+      <main className={`flex-1 overflow-auto min-w-0 ${camaraPanelMargin}`}>
         {/* No renderizar páginas protegidas antes de saber si hay sesión (evita parpadeos y fetch sin token). */}
-        {enLogin || (sessionReady && isLoggedIn) ? children : null}
+        {canRenderChildren ? children : null}
       </main>
 
       {showSidebar && <GlobalOverlays />}

@@ -167,19 +167,39 @@ export const buildDisplayStack = (
   return [...stack, ghostPallet].sort((a, b) => (a.posicion.nivel ?? 1) - (b.posicion.nivel ?? 1));
 };
 
+const esEnvaseDeNivelUnico = (pallet: Pallet | null): boolean => {
+  if (!pallet) return false;
+  return pallet.envase === 'Lata' || esPetainer(pallet);
+};
+
+export interface NivelPorYInput {
+  clientY: number;
+  rect: DOMRect;
+  stack: Pallet[];
+  coord: CellCoord;
+  draggingPallet: Pallet | null;
+}
+
+export const calcularNivelPorY = ({ clientY, rect, stack, coord, draggingPallet }: NivelPorYInput): number => {
+  const nivelMax = Math.min(stack.length + 1, maxNivelesPara(coord.row, coord.col));
+  if (esEnvaseDeNivelUnico(draggingPallet)) return nivelMax;
+  const frac = Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
+  const zonaNivel = Math.min(Math.floor(frac * nivelMax), nivelMax - 1);
+  return nivelMax - zonaNivel;
+};
+
 export const calcularNivelDrop = (
   e: React.DragEvent,
   stack: Pallet[],
   coord: CellCoord,
   draggingPallet: Pallet | null,
-): number => {
-  const nivelMax = Math.min(stack.length + 1, maxNivelesPara(coord.row, coord.col));
-  if (draggingPallet && (draggingPallet.envase === 'Lata' || esPetainer(draggingPallet))) return nivelMax;
-  const rect = e.currentTarget.getBoundingClientRect();
-  const frac = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
-  const zonaNivel = Math.min(Math.floor(frac * nivelMax), nivelMax - 1);
-  return nivelMax - zonaNivel;
-};
+): number => calcularNivelPorY({
+  clientY: e.clientY,
+  rect: e.currentTarget.getBoundingClientRect(),
+  stack,
+  coord,
+  draggingPallet,
+});
 
 export const createDragImage = (pallet: Pallet, c: ColorPalette): HTMLElement => {
   const el = document.createElement('div');
@@ -231,7 +251,7 @@ export const getOccupiedCellClassName = (visual: OccupiedCellVisual): string => 
     : '';
   const reorganizeOutline = visual.canPlaceHere ? 'outline outline-1 outline-offset-1 outline-amber-500/50' : '';
   const incompatibleClass = visual.celdaIncompatible ? 'opacity-30' : '';
-  return `relative min-w-0 min-h-0 border-2 rounded-lg ${padding} flex flex-col items-center justify-center transition-all hover:scale-105 active:scale-95 ${selectedRing} ${reorganizeOutline} ${incompatibleClass}`;
+  return `relative w-full h-full min-w-0 min-h-0 border-2 rounded-lg ${padding} flex flex-col items-center justify-center transition-all hover:scale-105 active:scale-95 ${selectedRing} ${reorganizeOutline} ${incompatibleClass}`;
 };
 
 export const getSinglePalletImageSize = (config: SingleImageConfig): string => {

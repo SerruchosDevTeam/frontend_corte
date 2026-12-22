@@ -42,6 +42,7 @@ export interface CamaraCellHandlers {
   onPalletClick: (pallet: Pallet) => void;
   onEmptyCellClick?: (row: number, col: number) => void;
   onPalletDragStart?: (pallet: Pallet) => void;
+  onPalletTouchStart?: (e: React.TouchEvent, pallet: Pallet, palette: ColorPalette) => void;
   onCellDragOver?: (row: number, col: number, nivel: number) => void;
   onCellDragLeave?: () => void;
   onCellDrop?: (row: number, col: number, nivel: number) => void;
@@ -95,7 +96,7 @@ const buildDropHandlers = (
 function BlockedCell({ coord }: { coord: CellCoord }) {
   const label = getBloqueadaLabel(coord);
   return (
-    <div className="min-w-0 min-h-0 overflow-hidden rounded-lg flex items-center justify-center bg-[#0a0a0a] border border-[#1a1a1a]">
+    <div className="w-full h-full min-w-0 min-h-0 overflow-hidden rounded-lg flex items-center justify-center bg-[#0a0a0a] border border-[#1a1a1a]">
       <span className="text-[9px] text-gray-700 font-medium text-center leading-tight px-1">{label}</span>
     </div>
   );
@@ -136,10 +137,14 @@ function EmptyCellContent({
   const labelColor = modoReorganizar ? 'text-amber-500/70' : 'text-gray-700';
 
   return (
-    <div className="flex flex-col items-center justify-center gap-0.5">
-      <span className={`text-[10px] ${labelColor}`}>{fila}{columna}</span>
-      {zona === 'barriles' && <img draggable={false} src="/barril-euro.svg" alt="" className="w-9 h-12 object-contain opacity-10" />}
-      {zona === 'latas' && <img draggable={false} src="/lata.svg" alt="" className="w-8 h-12 object-contain opacity-10" />}
+    <div className="w-full h-full min-w-0 min-h-0 flex flex-col items-center justify-center gap-1 p-1.5 select-none pointer-events-none">
+      <span className={`text-[10px] leading-none shrink-0 ${labelColor}`}>{fila}{columna}</span>
+      {zona === 'barriles' && (
+        <img draggable={false} src="/barril-euro.svg" alt="" className="w-7 h-9 max-w-[55%] max-h-[55%] object-contain shrink-0 opacity-10" />
+      )}
+      {zona === 'latas' && (
+        <img draggable={false} src="/lata.svg" alt="" className="w-6 h-9 max-w-[50%] max-h-[55%] object-contain shrink-0 opacity-10" />
+      )}
     </div>
   );
 }
@@ -168,7 +173,7 @@ function EmptyCell(props: EmptyCellProps) {
     celdaIncompatible,
     modoReorganizar: drag.modoReorganizar,
   });
-  const cellClass = `min-w-0 min-h-0 overflow-hidden rounded-lg flex items-center justify-center transition-all ${ZONA_STYLES[zona].cellBg} ${borderClass}`;
+  const cellClass = `w-full h-full min-w-0 min-h-0 overflow-hidden rounded-lg flex items-center justify-center transition-all ${ZONA_STYLES[zona].cellBg} ${borderClass}`;
   const content = (
     <EmptyCellContent
       coord={coord}
@@ -182,14 +187,21 @@ function EmptyCell(props: EmptyCellProps) {
 
   if (canClickEmptyCell(props)) {
     return (
-      <button type="button" onClick={() => onEmptyCellClick?.(coord.row, coord.col)} className={cellClass} {...dropHandlers}>
+      <button
+        type="button"
+        data-camara-row={coord.row}
+        data-camara-col={coord.col}
+        onClick={() => onEmptyCellClick?.(coord.row, coord.col)}
+        className={cellClass}
+        {...dropHandlers}
+      >
         {content}
       </button>
     );
   }
 
   return (
-    <div className={cellClass} {...dropHandlers}>
+    <div data-camara-row={coord.row} data-camara-col={coord.col} className={cellClass} {...dropHandlers}>
       {content}
     </div>
   );
@@ -273,6 +285,12 @@ function SelectionCheckBadge({ visible, marcadoMulti, compact = false }: CheckBa
   );
 }
 
+const getTouchDragClass = (drag: DragContext): string =>
+  (drag.modoReorganizar ? 'touch-none select-none' : '');
+
+const getLoteTextColor = (coincide: boolean): string =>
+  (coincide ? 'text-white' : 'text-gray-400');
+
 function PalletStackLevel({
   pallet,
   nivelFallback,
@@ -296,7 +314,8 @@ function PalletStackLevel({
     matchesSearch: coincideLote,
   });
   const highlightClass = getStackLevelHighlightClass(visualFlags);
-  const loteTextColor = coincideLote ? 'text-white' : 'text-gray-400';
+  const loteTextColor = getLoteTextColor(coincideLote);
+  const touchDragClass = getTouchDragClass(drag);
 
   return (
     <button
@@ -308,7 +327,8 @@ function PalletStackLevel({
       draggable={drag.modoReorganizar}
       onDragStart={(e) => startPalletDrag(e, pallet, styleRgb, handlers.onPalletDragStart)}
       onDragEnd={() => handlers.onCellDragLeave?.()}
-      className={`relative flex-1 min-h-0 min-w-0 rounded-[4px] border flex flex-col items-center justify-center transition-all hover:scale-[1.03] hover:z-10 active:scale-95 ${highlightClass} ${opacityClass}`}
+      onTouchStart={(e) => handlers.onPalletTouchStart?.(e, pallet, styleRgb)}
+      className={`relative flex-1 min-h-0 min-w-0 rounded-[4px] border flex flex-col items-center justify-center transition-all hover:scale-[1.03] hover:z-10 active:scale-95 ${touchDragClass} ${highlightClass} ${opacityClass}`}
     >
       <SelectionCheckBadge visible={coincideLote || marcadoMulti} marcadoMulti={marcadoMulti} compact />
       <span
@@ -327,6 +347,7 @@ function PalletStackLevel({
 }
 
 interface StackedCellProps {
+  coord: CellCoord;
   displayStack: Pallet[];
   esGhostTarget: boolean;
   cellClassName: string;
@@ -341,6 +362,7 @@ interface StackedCellProps {
 }
 
 function StackedCell({
+  coord,
   displayStack,
   esGhostTarget,
   cellClassName,
@@ -354,8 +376,14 @@ function StackedCell({
   onSelectPallet,
 }: StackedCellProps) {
   return (
-    <div className={`${cellClassName} bg-[#1a1a1a]`} style={{ borderColor: '#ffffff' }} {...dropHandlers}>
-      <div className="relative z-[1] w-full h-full min-w-0 min-h-0 flex flex-col-reverse gap-[3px]">
+    <div
+      data-camara-row={coord.row}
+      data-camara-col={coord.col}
+      className={`${cellClassName} bg-[#1a1a1a]`}
+      style={{ borderColor: '#ffffff' }}
+      {...dropHandlers}
+    >
+      <div className="relative z-[1] w-full h-full min-w-0 min-h-0 overflow-hidden flex flex-col-reverse gap-[3px]">
         {displayStack.map((pallet, index) => {
           const isGhostItem = esGhostTarget && pallet.id === drag.draggingPallet?.id;
           if (isGhostItem) {
@@ -384,6 +412,7 @@ function StackedCell({
 }
 
 interface SinglePalletCellProps {
+  coord: CellCoord;
   pallet: Pallet;
   estado: FIFOStatus;
   isSelected: boolean;
@@ -419,6 +448,7 @@ const buildSingleAriaLabel = ({ pallet, coincide, marcadoMulti }: { pallet: Pall
 };
 
 function SinglePalletCell({
+  coord,
   pallet,
   estado,
   isSelected,
@@ -440,10 +470,14 @@ function SinglePalletCell({
     matchesSearch: topeCoincide,
   });
   const imgSize = getSinglePalletImageSize({ envase: pallet.envase, alertasGrandes: options.alertasGrandes });
+  const touchDragClass = getTouchDragClass(drag);
+  const loteTextColor = getLoteTextColor(topeCoincide);
 
   return (
     <button
       type="button"
+      data-camara-row={coord.row}
+      data-camara-col={coord.col}
       aria-label={buildSingleAriaLabel({ pallet, coincide: topeCoincide, marcadoMulti })}
       data-lote-coincidente={topeCoincide || undefined}
       style={getSingleCellStyle({ isSelected, marcadoMulti, topeCoincide, styleRgb })}
@@ -451,19 +485,20 @@ function SinglePalletCell({
       draggable={drag.modoReorganizar}
       onDragStart={(e) => startPalletDrag(e, pallet, styleRgb, handlers.onPalletDragStart)}
       onDragEnd={() => handlers.onCellDragLeave?.()}
-      className={`${cellClassName} ${topeCoincide ? 'z-10 lote-pulso' : ''} ${opacityClass}`}
+      onTouchStart={(e) => handlers.onPalletTouchStart?.(e, pallet, styleRgb)}
+      className={`${cellClassName} ${touchDragClass} ${topeCoincide ? 'z-10 lote-pulso' : ''} ${opacityClass}`}
       {...dropHandlers}
     >
       {options.showFIFOIndicator && <PalletFIFOIndicator estado={estado} grande={options.alertasGrandes} />}
       <SelectionCheckBadge visible={topeCoincide || marcadoMulti} marcadoMulti={marcadoMulti} />
-      <div className="relative z-[1] w-full h-full min-w-0 min-h-0 flex flex-col items-center justify-center gap-0.5">
+      <div className="relative z-[1] w-full h-full min-w-0 min-h-0 overflow-hidden flex flex-col items-center justify-center gap-0.5">
         <img
           draggable={false}
           src={palletIcon(pallet)}
           alt={palletIconAlt(pallet)}
           className={`object-contain shrink-0 min-h-0 max-w-[96px] max-h-[112px] ${imgSize}`}
         />
-        <span className={`text-[10px] ${topeCoincide ? 'text-white' : 'text-gray-400'} font-semibold leading-none truncate max-w-full px-0.5`}>
+        <span className={`text-[10px] ${loteTextColor} font-semibold leading-none truncate max-w-full px-0.5`}>
           {pallet.lote}
         </span>
       </div>
@@ -533,6 +568,7 @@ function OccupiedCell({
   if (estaApilado) {
     return (
       <StackedCell
+        coord={coord}
         displayStack={displayStack}
         esGhostTarget={esGhostTarget}
         cellClassName={cellClassName}
@@ -550,6 +586,7 @@ function OccupiedCell({
 
   return (
     <SinglePalletCell
+      coord={coord}
       pallet={palletTope}
       estado={peorEstadoStack(stack, estados)}
       isSelected={isSelected}
