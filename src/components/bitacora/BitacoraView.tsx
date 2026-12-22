@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { History, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useRequireRole } from '@/hooks/useRequireRole';
-import { api, RegistroBitacora } from '@/lib/api';
+import { api, RegistroBitacora, UsuarioBitacora } from '@/lib/api';
 
 // Etiquetas legibles para las claves que guardamos dentro del detalle (JSON).
 const ETIQUETAS_DETALLE: Record<string, string> = {
@@ -54,6 +54,8 @@ export function BitacoraView() {
   const [entidad, setEntidad] = useState('');
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
+  const [idUsuario, setIdUsuario] = useState('');
+  const [usuarios, setUsuarios] = useState<UsuarioBitacora[]>([]);
 
   // Registro cuyo detalle se está viendo en el modal (null = modal cerrado).
   const [detalleActivo, setDetalleActivo] = useState<RegistroBitacora | null>(null);
@@ -63,6 +65,7 @@ export function BitacoraView() {
     try {
       const data = await api.bitacora.list({
         page: p, pageSize: 50,
+        idUsuario: idUsuario ? Number(idUsuario) : undefined,
         accion: accion.trim() || undefined,
         entidad: entidad.trim() || undefined,
         desde: desde || undefined,
@@ -77,9 +80,15 @@ export function BitacoraView() {
     } finally {
       setLoading(false);
     }
-  }, [accion, entidad, desde, hasta]);
+  }, [idUsuario, accion, entidad, desde, hasta]);
 
   useEffect(() => { if (isAllowed) cargar(1); }, [isAllowed, cargar]);
+
+  // Cargar la lista de usuarios para el filtro una sola vez.
+  useEffect(() => {
+    if (!isAllowed) return;
+    api.bitacora.usuarios().then(setUsuarios).catch(() => setUsuarios([]));
+  }, [isAllowed]);
 
   if (!isAllowed) return null;
 
@@ -96,12 +105,16 @@ export function BitacoraView() {
       </div>
 
       <div className="flex flex-wrap gap-3 mb-4">
+        <select value={idUsuario} onChange={e => setIdUsuario(e.target.value)} className="px-3 py-2 rounded-lg bg-[#141414] border border-[#2a2a2a] text-white text-sm outline-none">
+          <option value="">Todos los usuarios</option>
+          {usuarios.map(u => <option key={u.id} value={u.id}>{u.nombre}</option>)}
+        </select>
         <input value={accion} onChange={e => setAccion(e.target.value)} placeholder="Acción (ej. EDITAR)" className="px-3 py-2 rounded-lg bg-[#141414] border border-[#2a2a2a] text-white text-sm placeholder-gray-500 outline-none" />
         <input value={entidad} onChange={e => setEntidad(e.target.value)} placeholder="Entidad (ej. pallet)" className="px-3 py-2 rounded-lg bg-[#141414] border border-[#2a2a2a] text-white text-sm placeholder-gray-500 outline-none" />
         <input type="date" value={desde} onChange={e => setDesde(e.target.value)} className="px-3 py-2 rounded-lg bg-[#141414] border border-[#2a2a2a] text-white text-sm outline-none" />
         <input type="date" value={hasta} onChange={e => setHasta(e.target.value)} className="px-3 py-2 rounded-lg bg-[#141414] border border-[#2a2a2a] text-white text-sm outline-none" />
         <button onClick={() => cargar(1)} className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold">Filtrar</button>
-        <button onClick={() => { setAccion(''); setEntidad(''); setDesde(''); setHasta(''); }} className="px-4 py-2 rounded-lg border border-[#2a2a2a] text-gray-300 hover:bg-[#252525] text-sm">Limpiar</button>
+        <button onClick={() => { setIdUsuario(''); setAccion(''); setEntidad(''); setDesde(''); setHasta(''); }} className="px-4 py-2 rounded-lg border border-[#2a2a2a] text-gray-300 hover:bg-[#252525] text-sm">Limpiar</button>
       </div>
 
       {error && <p className="text-red-400 text-sm mb-4">{error}</p>}

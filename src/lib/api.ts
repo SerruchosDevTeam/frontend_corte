@@ -68,6 +68,14 @@ export interface BitacoraPagina {
   totalPages: number;
   registros: RegistroBitacora[];
 }
+export interface UsuarioBitacora {
+  id: number;
+  nombre: string;
+}
+export interface UsuarioBitacora {
+  idUsuario: number;
+  nombre: string;
+}
 
 export const api = {
   pallets: {
@@ -103,11 +111,12 @@ export const api = {
       request<DespachoResponse>(`/pallets/${id}/despacho`, { method: 'POST', body: JSON.stringify({ destino, cantidad }) }),
   },
   bitacora: {
-    list: (params: { page?: number; pageSize?: number; accion?: string; entidad?: string; desde?: string; hasta?: string }) => {
+    list: (params: { page?: number; pageSize?: number; idUsuario?: number; accion?: string; entidad?: string; desde?: string; hasta?: string }) => {
       const qs = new URLSearchParams();
       Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== '') qs.set(k, String(v)); });
       const query = qs.toString();
       return requestData<BitacoraPagina>(`/bitacora${query ? `?${query}` : ''}`);
     },
+    usuarios: () => requestData<UsuarioBitacora[]>('/bitacora/usuarios'),
   },
 };
