@@ -6,7 +6,7 @@ export const MAX_NIVELES = 4;
 /** Cámara: zona de latas y zona extra original, columna extra central y 2 de barriles. */
 export const GRID_ROWS = 4;
 export const GRID_COLS = 6;
-export const CAMARA_CAPACIDAD = 49;
+export const CAMARA_CAPACIDAD = 47;
 export const ROW_LABELS = ['A', 'B', 'C', 'D'];
 
 // ─── Zonas por tipo de envase ────────────────────────────────────────────────
@@ -28,8 +28,8 @@ export const EXTRA_INFERIOR_ROW = 3;
 export const EXTRA_INFERIOR_COL_MIN = 0;
 export const EXTRA_INFERIOR_COL_MAX = 2;
 
-/** La única columna de la zona extra se identifica como columna 1. */
-export const EXTRA_ZONE_LABEL = '1';
+/** La columna de la zona extra central corresponde a la columna oficial 4 (A4–D4). */
+export const EXTRA_ZONE_LABEL = '4';
 
 /** Posiciones bloqueadas: D1 (estante de lúpulos), D5 y D6 (no existen). */
 export const POSICIONES_BLOQUEADAS: Posicion[] = [
@@ -38,11 +38,12 @@ export const POSICIONES_BLOQUEADAS: Posicion[] = [
   { row: 3, col: 5 }, // D6
 ];
 
-/** Máximo de barriles apilables en posiciones específicas (override de MAX_NIVELES). */
+/** Máximo de barriles apilables en posiciones específicas (override de MAX_NIVELES, HU-05/06 CA-04). */
 export const MAX_NIVELES_POSICION: { pos: Posicion; max: number }[] = [
-  { pos: { row: 1, col: 3 }, max: 3 }, // Extra A2
-  { pos: { row: 2, col: 3 }, max: 2 }, // Extra A3
-  { pos: { row: 3, col: 2 }, max: 2 }, // Extra inferior D3
+  { pos: { row: 1, col: 3 }, max: 3 }, // B4
+  { pos: { row: 2, col: 3 }, max: 2 }, // C4
+  { pos: { row: 3, col: 3 }, max: 2 }, // D4 (máx. 2 niveles)
+  { pos: { row: 3, col: 2 }, max: 2 }, // D3 auxiliar
 ];
 
 /** D2 admite solo latas, como antes de agregar la columna extra central. */
@@ -50,7 +51,7 @@ export const POSICION_SOLO_LATAS: Posicion[] = [{ row: 3, col: 1 }];
 
 /** Etiquetas especiales para posiciones bloqueadas. */
 export const POSICION_LABELS: Record<string, string> = {
-  '3-0': 'Estante de Lupulos',
+  '3-0': 'Estante de Lúpulos',
 };
 
 /** Devuelve el máximo de niveles para una posición dada. */

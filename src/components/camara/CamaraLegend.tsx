@@ -60,7 +60,7 @@ export function CamaraLegend({ showEntrance, estilos, pallets, rgb }: CamaraLege
       <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
         <div className="flex items-center gap-1.5">
           <div className="w-3.5 h-3.5 rounded-sm bg-blue-500/10 border border-blue-500/30" />
-          <span className="text-gray-400 text-xs">Barriles (A-C, col 1-2)</span>
+          <span className="text-gray-400 text-xs">Barriles (A-C, col 5-6)</span>
         </div>
         <div className="flex items-center gap-1.5">
           <div className="w-3.5 h-3.5 rounded-sm bg-green-500/10 border border-green-500/30" />
@@ -69,7 +69,7 @@ export function CamaraLegend({ showEntrance, estilos, pallets, rgb }: CamaraLege
         <div className="flex items-center gap-1.5">
           <div className="w-3.5 h-3.5 rounded-sm bg-amber-500/10 border border-amber-500/30 border-dashed" />
           <span className="text-gray-400 text-xs">
-            Zona Extra central (A{EXTRA_ZONE_LABEL}-D{EXTRA_ZONE_LABEL}) · inferior (A1-A3)
+            Zona Extra central (A{EXTRA_ZONE_LABEL}-D{EXTRA_ZONE_LABEL}) · inferior (D1-D3)
           </span>
         </div>
       </div>
