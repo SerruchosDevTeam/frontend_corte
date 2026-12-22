@@ -52,16 +52,22 @@ const isZonaBarrilesCoord = (coord: GridCoord): boolean => {
 // - Máximo MAX_NIVELES pallets por torre (con overrides por posición).
 // - La Lata nunca se apila: solo puede estar en nivel 1, sin nada encima.
 // - Un pallet de Lata no puede ir encima de un Barril.
+// - Un Petainer nunca lleva pallets encima: siempre ocupa el nivel superior (DPO-012 / HU-05 CA-04).
+export const esPetainer = (pallet: Pick<Pallet, 'envase'> & { envaseNombre?: string }): boolean =>
+  pallet.envase === 'Petainer' || /petainer/i.test(pallet.envaseNombre ?? '');
+
 export const puedeApilar = (
   stack: Pallet[],
-  nuevo: Pick<Pallet, 'envase'>,
+  nuevo: Pick<Pallet, 'envase'> & { envaseNombre?: string },
   row?: number,
   col?: number,
 ): boolean => {
   const max = row !== undefined && col !== undefined ? maxNivelesPara(row, col) : MAX_NIVELES;
   if (nuevo.envase === 'Lata' && stack.length > 0) return false;
   if (stack.length >= max) return false;
-  return !stack.some(p => p.envase === 'Lata');
+  if (stack.some(p => p.envase === 'Lata')) return false;
+  if (stack.some(esPetainer)) return false;
+  return true;
 };
 
 // Valida si una posición es válida para un tipo de envase:

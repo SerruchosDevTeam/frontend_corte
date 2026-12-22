@@ -110,7 +110,7 @@ function ZonaLatasYExtraInferior({ showLabels, showZoneNames, renderCell }: Omit
       <div className={`min-h-0 rounded-xl border-2 p-3 flex flex-col ${ZONA_STYLES.multiuso.border} ${ZONA_STYLES.multiuso.cellBg}`}>
         {showZoneNames && <p className="text-amber-400/70 text-[10px] font-semibold mb-2 uppercase tracking-wider">Zona Extra inferior</p>}
         <div className="flex gap-2 items-stretch">
-          {showLabels && <div className="flex items-center justify-center text-gray-500 text-xs font-medium">A</div>}
+          {showLabels && <div className="flex items-center justify-center text-gray-500 text-xs font-medium pt-5">D</div>}
           <div className="flex-1 min-w-0 flex flex-col">
             {showLabels && <ColLabels cols={[1, 2, 3]} gridClass="grid-cols-3" />}
             <div className="grid grid-cols-3 gap-2" style={{ gridTemplateRows: 'var(--camara-cell-height)' }}>
@@ -142,7 +142,7 @@ function ZonaBarriles({ showLabels, showZoneNames, zonaHeight, renderCell }: Zon
       <div className="flex gap-2 flex-1 min-h-0">
         {showLabels && <RowLabels labels={['A', 'B', 'C']} />}
         <div className="flex-1 min-w-0 min-h-0 flex flex-col">
-          {showLabels && <ColLabels cols={[1, 2]} gridClass="grid-cols-2" />}
+          {showLabels && <ColLabels cols={[5, 6]} gridClass="grid-cols-2" />}
           <div className="grid flex-1 min-h-0 grid-cols-2 gap-2" style={{ gridTemplateRows: 'repeat(3, var(--camara-zone-row))' }}>
             {[0, 1, 2].map(row => [4, 5].map(col => renderCell(row, col)))}
           </div>

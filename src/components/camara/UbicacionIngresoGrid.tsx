@@ -25,7 +25,7 @@ export function UbicacionIngresoGrid({ pallets, envase, posicion, nivel, editabl
     const label = describirPosicionCamara({ row, col });
     if (bloqueada) return (
       <div key={`${row}-${col}`} title={`${label} · Estante de Lúpulos`} className="w-11 h-11 rounded bg-black flex flex-col items-center justify-center text-gray-500">
-        <span className="text-[10px]">A1</span><span className="text-[7px]">Lúpulos</span>
+        <span className="text-[10px]">D1</span><span className="text-[7px]">Lúpulos</span>
       </div>
     );
     const stack = pallets.filter(p => p.estado === 'En Cámara' && p.posicion.row === row && p.posicion.col === col);
@@ -65,10 +65,10 @@ export function UbicacionIngresoGrid({ pallets, envase, posicion, nivel, editabl
     <div key={zona.nombre} className={`rounded-xl border p-3 ${zona.classes}`}>
       <p className={`text-[10px] font-semibold mb-2 uppercase tracking-wider ${zona.text}`}>{zona.nombre}</p>
       <div className="grid gap-2 items-center" style={{ gridTemplateColumns: `16px repeat(${zona.cols.length}, 44px)` }}>
-        <span />{zona.cols.map((col, index) => <span key={col} className="text-center text-[10px] text-gray-400">{index + 1}</span>)}
+        <span />{zona.cols.map(col => <span key={col} className="text-center text-[10px] text-gray-400">{col + 1}</span>)}
         {zona.rows.map(row => (
           <div key={row} className="contents">
-            <span className="text-xs text-gray-400">{zona.nombre === 'Zona Extra inferior' ? 'A' : ['A', 'B', 'C', 'D'][row]}</span>
+            <span className="text-xs text-gray-400">{['A', 'B', 'C', 'D'][row]}</span>
             {zona.cols.map(col => renderCell(row, col))}
           </div>
         ))}

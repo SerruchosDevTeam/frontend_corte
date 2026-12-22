@@ -13,7 +13,7 @@ import {
   ROW_LABELS,
   maxNivelesPara,
 } from '@/lib/constants';
-import { esPosicionValida, puedeApilar } from '@/lib/apilado';
+import { esPetainer, esPosicionValida, puedeApilar } from '@/lib/apilado';
 import { palletIcon } from '@/lib/envase-icon';
 import { posicionVisibleCamara } from '@/lib/posiciones-camara';
 
@@ -174,7 +174,7 @@ export const calcularNivelDrop = (
   draggingPallet: Pallet | null,
 ): number => {
   const nivelMax = Math.min(stack.length + 1, maxNivelesPara(coord.row, coord.col));
-  if (draggingPallet?.envase === 'Lata') return nivelMax;
+  if (draggingPallet && (draggingPallet.envase === 'Lata' || esPetainer(draggingPallet))) return nivelMax;
   const rect = e.currentTarget.getBoundingClientRect();
   const frac = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
   const zonaNivel = Math.min(Math.floor(frac * nivelMax), nivelMax - 1);

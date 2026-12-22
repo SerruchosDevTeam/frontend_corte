@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Pallet } from '@/lib/types';
-import { puedeApilar, aplicarMovimiento, esPosicionValida, movimientosNetos } from '@/lib/apilado';
+import { puedeApilar, aplicarMovimiento, esPosicionValida, movimientosNetos, esPetainer } from '@/lib/apilado';
 import { maxNivelesPara } from '@/lib/constants';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
 
@@ -90,7 +90,7 @@ export function useReorganizarCamara(
       setPasos([]);
       setConfirmOpen(false);
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : 'No se pudo guardar la reorganización.');
+      setSaveError(error instanceof Error ? error.message : 'No se pudieron guardar los movimientos.');
     } finally {
       setSaving(false);
     }
@@ -132,7 +132,8 @@ export function useReorganizarCamara(
     const stack = projected.filter(p => p.estado === 'En Cámara' && p.posicion.row === row && p.posicion.col === col);
     if (!puedeApilar(stack, movingPallet, row, col)) return;
     const nivelMax = Math.min(stack.length + 1, maxNivelesPara(row, col));
-    const nivel = movingPallet.envase === 'Lata'
+    // Lata siempre nivel 1 y Petainer siempre en el tope de la torre (nunca debajo de otro pallet).
+    const nivel = movingPallet.envase === 'Lata' || esPetainer(movingPallet)
       ? nivelMax
       : Math.max(1, Math.min(nivelSolicitado ?? nivelMax, nivelMax));
     setPasos(prev => [...prev, { ...movingPallet, posicion: { row, col, nivel } }]);

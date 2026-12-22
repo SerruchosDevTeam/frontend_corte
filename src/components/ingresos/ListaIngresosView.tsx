@@ -5,7 +5,7 @@ import { useColoresCerveza } from '@/hooks/useColoresCerveza';
 import useSWR from 'swr';
 import { fetcher } from '@/lib/api'; // Ajusta la ruta a tu cliente de API
 import { useMemo, useState } from 'react';
-import { Search, Eye, Pencil, Trash2, ChevronLeft, ChevronRight, PackageOpen, Loader2 } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, PackageOpen, Loader2 } from 'lucide-react';
 import { useRequireRole } from '@/hooks/useRequireRole';
 import { describirCodigoPosicionCamara } from '@/lib/posiciones-camara';
 
@@ -94,7 +94,10 @@ export function ListaIngresosView() {
       {/* Header */}
       <div className="px-4 sm:px-8 pt-5 sm:pt-8 pb-4 border-b border-[#2a2a2a] flex-shrink-0">
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-1 mb-4">
-          <h2 className="text-white text-xl sm:text-2xl font-semibold uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>Lista de Ingresos</h2>
+          <div>
+            <h2 className="text-white text-xl sm:text-2xl font-semibold uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>Lista de Ingresos</h2>
+            <p className="text-gray-400 text-xs mt-1">Solo consulta · Para editar o dar de baja pallets utiliza Patio o Vista de Cámara</p>
+          </div>
           <p className="text-gray-400 text-sm">
             <span className="text-amber-400 font-semibold">{listaingresos.length}</span> pallets en cámara
           </p>
@@ -134,30 +137,19 @@ export function ListaIngresosView() {
           <div className="space-y-3 max-w-3xl">
             {visible.map(i => (
               <div key={i.id} className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl p-4 hover:border-[#3a3a3a] transition-colors">
-                <div className="flex flex-wrap items-center gap-2 mb-3">
-                  <span style={badge(i.estilo)} className={`px-2 py-0.5 rounded text-[11px] font-bold border `}>
+                <div className="flex flex-wrap items-center gap-2 mb-2.5">
+                  <span style={badge(i.estilo)} className="px-2 py-0.5 rounded text-[11px] font-bold border">
                     {i.estilo}
                   </span>
-                  <span style={badge(i.estilo)} className={`px-2 py-0.5 rounded text-[11px] font-bold border ${FIFO_CONFIG[i.fifo]}`}>
+                  <span className={`px-2 py-0.5 rounded text-[11px] font-bold border ${FIFO_CONFIG[i.fifo]}`}>
                     {i.fifo}
                   </span>
-                  <span className="ml-auto text-gray-500 text-xs font-mono">Pos. {i.posicion}</span>
+                  <span className="ml-auto text-gray-400 text-xs font-mono">Pos. {i.posicion}</span>
                 </div>
-                <div className="flex flex-wrap items-baseline gap-x-3 mb-3">
+                <div className="flex flex-wrap items-baseline gap-x-3">
                   <span className="text-white font-semibold">{i.lote}</span>
                   <span className="text-gray-400 text-xs">Ingreso: {fmtFecha(i.fechaIngreso)}</span>
-                  <span className="text-gray-500 text-xs">· {i.cajas} cajas</span>
-                </div>
-                <div className="flex gap-2 pt-3 border-t border-[#2a2a2a]">
-                  <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-gray-400 hover:text-white hover:bg-[#252525] transition-colors">
-                    <Eye size={13} /> Ver detalle
-                  </button>
-                  <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-gray-400 hover:text-white hover:bg-[#252525] transition-colors">
-                    <Pencil size={13} /> Editar
-                  </button>
-                  <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-red-400/80 hover:text-red-400 hover:bg-red-500/10 transition-colors ml-auto">
-                    <Trash2 size={13} /> Eliminar
-                  </button>
+                  <span className="text-gray-400 text-xs">· {i.cajas} unidades</span>
                 </div>
               </div>
             ))}

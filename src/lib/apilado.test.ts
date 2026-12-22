@@ -18,8 +18,18 @@ assert.equal(puedeApilar([p('l1', 'Lata', 1)], { envase: 'Lata' }), false);
 assert.equal(puedeApilar([p('l1', 'Lata', 1)], { envase: 'Barril' }), false);
 // Torre llena (MAX_NIVELES = 4) → prohibido
 assert.equal(puedeApilar([1, 2, 3, 4].map(n => p(`b${n}`, 'Barril', n)), { envase: 'Barril' }), false);
+// D4 (row=3, col=3) admite máximo 2 niveles (HU-05/06 CA-04)
+assert.equal(puedeApilar([p('b1', 'Barril', 1)], { envase: 'Barril' }, 3, 3), true);
+assert.equal(puedeApilar([p('b1', 'Barril', 1), p('b2', 'Barril', 2)], { envase: 'Barril' }, 3, 3), false);
 // Barril sobre barriles → permitido
 assert.equal(puedeApilar(torreBarriles, { envase: 'Barril' }), true);
+// Petainer sobre barriles → permitido (va al tope)
+assert.equal(puedeApilar(torreBarriles, { envase: 'Petainer' }), true);
+// Nada encima de un Petainer → prohibido (DPO-012)
+const petainerN1 = { ...p('pt1', 'Barril', 1), envase: 'Petainer' as const };
+assert.equal(puedeApilar([petainerN1], { envase: 'Barril' }), false);
+assert.equal(puedeApilar([petainerN1], { envase: 'Petainer' }), false);
+assert.equal(puedeApilar([petainerN1], { envase: 'Lata' }), false);
 
 // ── esPosicionValida ──
 // Lata en zona latas (col 0-2) → válido

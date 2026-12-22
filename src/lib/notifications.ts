@@ -29,7 +29,7 @@ export const notify = {
     }),
 
   reorganizacion: (pallets: number) =>
-    toast.success('Cámara reorganizada', {
+    toast.success('Movimientos guardados', {
       description: `${pallets} pallet${pallets === 1 ? '' : 's'} cambiado${pallets === 1 ? '' : 's'} de posición`,
     }),
 
