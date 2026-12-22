@@ -59,7 +59,7 @@ const getZonaLayoutClass = (showZoneNames: boolean): string =>
     : '@[600px]:grid-cols-[minmax(0,3fr)_minmax(0,1fr)_minmax(0,2fr)] @[600px]:gap-3 @[900px]:gap-4 @[600px]:[--camara-zone-row:minmax(0,1fr)]';
 
 const getZonaHeightClass = (showZoneNames: boolean): string =>
-  showZoneNames ? '@[540px]:h-full' : '@[600px]:h-full';
+  showZoneNames ? '@[540px]:absolute @[540px]:inset-0' : '@[600px]:absolute @[600px]:inset-0';
 
 const ZONE_TITLE_CLASS = 'text-[10px] font-semibold mb-2 uppercase tracking-wider leading-4 h-4 truncate whitespace-nowrap';
 
@@ -131,11 +131,13 @@ function ZonaLatasYExtraInferior({ showLabels, showZoneNames, renderCell }: Omit
 
 function ZonaExtraCentral({ showLabels, showZoneNames, zonaHeight, renderCell }: ZonePanelsProps) {
   return (
-    <div className={`min-w-0 min-h-0 rounded-xl border-2 p-2.5 @[760px]:p-3 flex flex-col ${zonaHeight} ${ZONA_STYLES.multiuso.border} ${ZONA_STYLES.multiuso.cellBg}`}>
-      {showZoneNames && <p className={`text-amber-400/70 ${ZONE_TITLE_CLASS}`} title="Zona Extra central">Zona Extra</p>}
-      {showLabels && <div className="text-center text-gray-500 text-xs font-medium h-4 leading-4 mb-1 shrink-0">{EXTRA_ZONE_LABEL}</div>}
-      <div className="grid flex-1 min-h-0 gap-1.5 @[760px]:gap-2" style={{ gridTemplateRows: 'repeat(4, var(--camara-zone-row))' }}>
-        {[0, 1, 2, 3].map(row => renderCell(row, EXTRA_COL))}
+    <div className="relative min-w-0">
+      <div className={`min-w-0 min-h-0 rounded-xl border-2 p-2.5 @[760px]:p-3 flex flex-col ${zonaHeight} ${ZONA_STYLES.multiuso.border} ${ZONA_STYLES.multiuso.cellBg}`}>
+        {showZoneNames && <p className={`text-amber-400/70 ${ZONE_TITLE_CLASS}`} title="Zona Extra central">Zona Extra</p>}
+        {showLabels && <div className="text-center text-gray-500 text-xs font-medium h-4 leading-4 mb-1 shrink-0">{EXTRA_ZONE_LABEL}</div>}
+        <div className="grid flex-1 min-h-0 gap-1.5 @[760px]:gap-2" style={{ gridTemplateRows: 'repeat(4, var(--camara-zone-row))' }}>
+          {[0, 1, 2, 3].map(row => renderCell(row, EXTRA_COL))}
+        </div>
       </div>
     </div>
   );
@@ -143,14 +145,16 @@ function ZonaExtraCentral({ showLabels, showZoneNames, zonaHeight, renderCell }:
 
 function ZonaBarriles({ showLabels, showZoneNames, zonaHeight, renderCell }: ZonePanelsProps) {
   return (
-    <div className={`min-w-0 min-h-0 rounded-xl border-2 p-2.5 @[760px]:p-3 flex flex-col ${zonaHeight} ${ZONA_STYLES.barriles.border} ${ZONA_STYLES.barriles.cellBg}`}>
-      {showZoneNames && <p className={`text-blue-400/70 ${ZONE_TITLE_CLASS}`}>{ZONA_STYLES.barriles.label}</p>}
-      <div className="flex gap-1.5 @[760px]:gap-2 flex-1 min-h-0">
-        {showLabels && <RowLabels labels={['A', 'B', 'C']} rowHeight="var(--camara-zone-row)" />}
-        <div className="flex-1 min-w-0 min-h-0 flex flex-col">
-          {showLabels && <ColLabels cols={[5, 6]} gridClass="grid-cols-2" />}
-          <div className="grid flex-1 min-h-0 grid-cols-2 gap-1.5 @[760px]:gap-2" style={{ gridTemplateRows: 'repeat(3, var(--camara-zone-row))' }}>
-            {[0, 1, 2].map(row => [4, 5].map(col => renderCell(row, col)))}
+    <div className="relative min-w-0">
+      <div className={`min-w-0 min-h-0 rounded-xl border-2 p-2.5 @[760px]:p-3 flex flex-col ${zonaHeight} ${ZONA_STYLES.barriles.border} ${ZONA_STYLES.barriles.cellBg}`}>
+        {showZoneNames && <p className={`text-blue-400/70 ${ZONE_TITLE_CLASS}`}>{ZONA_STYLES.barriles.label}</p>}
+        <div className="flex gap-1.5 @[760px]:gap-2 flex-1 min-h-0">
+          {showLabels && <RowLabels labels={['A', 'B', 'C']} rowHeight="var(--camara-zone-row)" />}
+          <div className="flex-1 min-w-0 min-h-0 flex flex-col">
+            {showLabels && <ColLabels cols={[5, 6]} gridClass="grid-cols-2" />}
+            <div className="grid flex-1 min-h-0 grid-cols-2 gap-1.5 @[760px]:gap-2" style={{ gridTemplateRows: 'repeat(3, var(--camara-zone-row))' }}>
+              {[0, 1, 2].map(row => [4, 5].map(col => renderCell(row, col)))}
+            </div>
           </div>
         </div>
       </div>

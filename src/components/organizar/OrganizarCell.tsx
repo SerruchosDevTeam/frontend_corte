@@ -218,7 +218,7 @@ interface StackPalletButtonProps {
   pallet: PalletMotor;
   codigo: string;
   nivel: number;
-  compacto4: boolean;
+  compacto: boolean;
   movido: boolean;
   seleccionado: boolean;
   colorEstilo: string;
@@ -230,7 +230,7 @@ function StackPalletButton({
   pallet,
   codigo,
   nivel,
-  compacto4,
+  compacto,
   movido,
   seleccionado,
   colorEstilo,
@@ -238,11 +238,11 @@ function StackPalletButton({
   onSelect,
 }: StackPalletButtonProps) {
   const ringClass = getRingClass({ seleccionado, movido });
-  const layoutClass = compacto4
-    ? 'flex items-center justify-center pl-5 pr-1 gap-1'
+  const layoutClass = compacto
+    ? 'flex items-center justify-center pl-6 pr-1 gap-1.5'
     : 'flex flex-col items-center justify-center';
-  const iconClass = compacto4 ? iconClassStackCompact(pallet) : iconClassStackTall(pallet);
-  const textClass = compacto4 ? 'text-[10px] font-bold text-gray-100' : 'text-[9px] font-semibold text-gray-200';
+  const iconClass = compacto ? iconClassStackCompact(pallet) : iconClassStackTall(pallet);
+  const textClass = compacto ? 'text-[10px] font-bold text-gray-100' : 'text-[9px] font-semibold text-gray-200';
 
   return (
     <button
@@ -250,7 +250,7 @@ function StackPalletButton({
       onClick={onSelect}
       aria-label={`Posición ${codigo}, nivel ${nivel}, ${pallet.estilo} ${pallet.envaseNombre}, lote ${pallet.lote}`}
       style={{ backgroundColor: seleccionado ? '#000000' : styleRgb.bg, borderColor: styleRgb.border }}
-      className={`relative flex-1 min-h-0 min-w-0 overflow-hidden rounded-[4px] border transition-all hover:scale-[1.03] hover:z-10 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 ${layoutClass} ${ringClass}`}
+      className={`relative w-full h-full min-h-0 min-w-0 overflow-hidden rounded-[4px] border transition-all hover:scale-[1.02] hover:z-10 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 ${layoutClass} ${ringClass}`}
     >
       <span
         style={{ backgroundColor: colorEstilo }}
@@ -274,33 +274,37 @@ function StackPalletButton({
 function StackedCell(props: OrganizarCellProps & { max: number }) {
   const { codigo, torre, max, esOrigen, esDestino, nivelDestino, palletMovidoId, selectedPalletId, color, rgb, onSelect } = props;
   const flags = { esOrigen, esDestino };
-  const compacto4 = torre.length >= 4;
+  const compacto = torre.length >= 3;
   const dashedClass = esOrigen && !esDestino ? 'border-dashed' : '';
   const outerStyle: React.CSSProperties = {
     borderColor: getBorderColor(flags),
     ...(esDestino && { boxShadow: '0 0 14px rgba(251,191,36,0.3)' }),
   };
+  const nivelesDesc = torre.map((p, idx) => ({ pallet: p, nivel: idx + 1 })).reverse();
 
   return (
     <div
       aria-label={`Posición ${codigo}, ${torre.length} de ${max} niveles${stepAriaSuffix(flags)}`}
       style={outerStyle}
-      className={`relative w-full h-full min-w-0 min-h-0 rounded-lg border-2 ${dashedClass} p-[3px] bg-[#1a1a1a] flex flex-col items-center justify-center transition-all`}
+      className={`relative w-full h-full min-w-0 min-h-0 overflow-hidden rounded-lg border-2 ${dashedClass} p-[3px] bg-[#1a1a1a] transition-all`}
     >
       <StepBadgeOverlay esOrigen={esOrigen} esDestino={esDestino} nivelDestino={nivelDestino} />
-      <div className="relative z-[1] w-full h-full min-w-0 min-h-0 overflow-hidden flex flex-col-reverse gap-[3px]">
-        {torre.map((p, idx) => (
+      <div
+        className="relative z-[1] w-full h-full min-w-0 min-h-0 overflow-hidden grid gap-[3px]"
+        style={{ gridTemplateRows: `repeat(${torre.length}, minmax(0, 1fr))` }}
+      >
+        {nivelesDesc.map(({ pallet: p, nivel }) => (
           <StackPalletButton
             key={p.id}
             pallet={p}
             codigo={codigo}
-            nivel={idx + 1}
-            compacto4={compacto4}
+            nivel={nivel}
+            compacto={compacto}
             movido={palletMovidoId === p.id}
             seleccionado={selectedPalletId === p.id}
             colorEstilo={color(p.estilo)}
             styleRgb={rgb(p.estilo)}
-            onSelect={() => onSelect(p, codigo, idx + 1)}
+            onSelect={() => onSelect(p, codigo, nivel)}
           />
         ))}
       </div>

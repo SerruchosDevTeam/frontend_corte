@@ -139,22 +139,26 @@ function OrganizarZonesGrid({ renderCelda }: { renderCelda: (codigo: string, tip
         </div>
       </div>
 
-      <div className="min-w-0 min-h-0 rounded-xl border-2 border-dashed border-white/30 bg-amber-500/[0.03] p-2 sm:p-3 flex flex-col @[520px]:h-full">
-        <p className={`text-amber-400/80 ${ZONE_TITLE_CLASS}`} title="Zona Extra central">Zona Extra</p>
-        <div className="text-center text-gray-500 text-xs font-medium h-4 leading-4 mb-1 shrink-0">4</div>
-        <div className="grid flex-1 min-h-0 gap-1.5 sm:gap-2" style={{ gridTemplateRows: 'repeat(4, var(--camara-zone-row))' }}>
-          {(['A4', 'B4', 'C4', 'D4'] as const).map(c => renderCelda(c, 'central'))}
+      <div className="relative min-w-0">
+        <div className="min-w-0 min-h-0 rounded-xl border-2 border-dashed border-white/30 bg-amber-500/[0.03] p-2 sm:p-3 flex flex-col @[520px]:absolute @[520px]:inset-0">
+          <p className={`text-amber-400/80 ${ZONE_TITLE_CLASS}`} title="Zona Extra central">Zona Extra</p>
+          <div className="text-center text-gray-500 text-xs font-medium h-4 leading-4 mb-1 shrink-0">4</div>
+          <div className="grid flex-1 min-h-0 gap-1.5 sm:gap-2" style={{ gridTemplateRows: 'repeat(4, var(--camara-zone-row))' }}>
+            {(['A4', 'B4', 'C4', 'D4'] as const).map(c => renderCelda(c, 'central'))}
+          </div>
         </div>
       </div>
 
-      <div className="min-w-0 min-h-0 rounded-xl border-2 border-dashed border-white/30 bg-blue-500/[0.03] p-2 sm:p-3 flex flex-col @[520px]:h-full">
-        <p className={`text-blue-400/80 ${ZONE_TITLE_CLASS}`}>Zona Barriles</p>
-        <div className="flex gap-1.5 sm:gap-2 flex-1 min-h-0">
-          <RowLabels labels={['A', 'B', 'C']} rowHeight="var(--camara-zone-row)" />
-          <div className="flex-1 min-w-0 min-h-0 flex flex-col">
-            <ColLabels cols={[5, 6]} gridClass="grid-cols-2" />
-            <div className="grid flex-1 min-h-0 grid-cols-2 gap-1.5 sm:gap-2" style={{ gridTemplateRows: 'repeat(3, var(--camara-zone-row))' }}>
-              {(['A5', 'A6', 'B5', 'B6', 'C5', 'C6'] as const).map(c => renderCelda(c, 'barriles'))}
+      <div className="relative min-w-0">
+        <div className="min-w-0 min-h-0 rounded-xl border-2 border-dashed border-white/30 bg-blue-500/[0.03] p-2 sm:p-3 flex flex-col @[520px]:absolute @[520px]:inset-0">
+          <p className={`text-blue-400/80 ${ZONE_TITLE_CLASS}`}>Zona Barriles</p>
+          <div className="flex gap-1.5 sm:gap-2 flex-1 min-h-0">
+            <RowLabels labels={['A', 'B', 'C']} rowHeight="var(--camara-zone-row)" />
+            <div className="flex-1 min-w-0 min-h-0 flex flex-col">
+              <ColLabels cols={[5, 6]} gridClass="grid-cols-2" />
+              <div className="grid flex-1 min-h-0 grid-cols-2 gap-1.5 sm:gap-2" style={{ gridTemplateRows: 'repeat(3, var(--camara-zone-row))' }}>
+                {(['A5', 'A6', 'B5', 'B6', 'C5', 'C6'] as const).map(c => renderCelda(c, 'barriles'))}
+              </div>
             </div>
           </div>
         </div>

@@ -60,12 +60,22 @@ export const iconClassStackTall = (p: PalletMotor): string => {
 };
 
 export const iconClassStackCompact = (p: PalletMotor): string => {
-  if (p.envase === 'LATA') return 'h-7 w-5 @[760px]:h-8 @[760px]:w-6';
+  if (p.envase === 'LATA') return 'h-[74%] max-h-7 w-auto';
   if (esBarrilEuro(p.envaseNombre)) {
-    return 'h-8 w-6 @[760px]:h-9 @[760px]:w-7 scale-[1.35] drop-shadow-[0_0_0.85px_rgba(255,255,255,0.7)]';
+    return 'h-[80%] max-h-8 w-auto scale-[1.2] drop-shadow-[0_0_0.85px_rgba(255,255,255,0.7)]';
   }
-  return 'h-8 w-6 @[760px]:h-9 @[760px]:w-7 drop-shadow-[0_0_0.75px_rgba(255,255,255,0.55)]';
+  return 'h-[78%] max-h-8 w-auto drop-shadow-[0_0_0.75px_rgba(255,255,255,0.55)]';
 };
+
+function estadoBadgeInicial(plan: PlanOrganizacionResponse): EstadoBadgeInfo {
+  if (plan.ordenadaInicial) return { texto: 'ORDENADA · HAY INGRESOS EN PATIO', tono: 'warn' };
+  return { texto: `DESORDENADA · ${plan.alertasOrdenInicial.length} ALERTAS`, tono: 'bad' };
+}
+
+function estadoBadgeFinal(plan: PlanOrganizacionResponse): EstadoBadgeInfo {
+  if (plan.ordenadaFinal) return { texto: 'RESULTADO FINAL: ORDENADA', tono: 'ok' };
+  return { texto: 'RESULTADO FINAL CON OBSERVACIONES', tono: 'warn' };
+}
 
 export function calcularEstadoBadge(
   plan: PlanOrganizacionResponse | null,
@@ -77,16 +87,8 @@ export function calcularEstadoBadge(
   if (modo === 'completado') return { texto: 'CÁMARA ORDENADA', tono: 'ok' };
   if (modo === 'guiado') return { texto: `MODO GUIADO · PASO ${indiceGuiado + 1} DE ${plan.pasos.length}`, tono: 'warn' };
   if (plan.pasos.length === 0) return { texto: 'CÁMARA ORDENADA', tono: 'ok' };
-  if (simPaso === 0) {
-    return plan.ordenadaInicial
-      ? { texto: 'ORDENADA · HAY INGRESOS EN PATIO', tono: 'warn' }
-      : { texto: `DESORDENADA · ${plan.alertasOrdenInicial.length} ALERTAS`, tono: 'bad' };
-  }
-  if (simPaso >= plan.pasos.length) {
-    return plan.ordenadaFinal
-      ? { texto: 'RESULTADO FINAL: ORDENADA', tono: 'ok' }
-      : { texto: 'RESULTADO FINAL CON OBSERVACIONES', tono: 'warn' };
-  }
+  if (simPaso === 0) return estadoBadgeInicial(plan);
+  if (simPaso >= plan.pasos.length) return estadoBadgeFinal(plan);
   return { texto: `SIMULANDO · PASO ${simPaso} DE ${plan.pasos.length}`, tono: 'warn' };
 }
 

@@ -208,9 +208,9 @@ function EmptyCell(props: EmptyCellProps) {
 }
 
 function GhostStackLevel({ pallet }: { pallet: Pallet }) {
-  const imgSize = pallet.envase === 'Lata' ? 'w-[55%] h-[55%]' : 'w-[75%] h-[75%]';
+  const imgSize = pallet.envase === 'Lata' ? 'h-[60%] w-auto' : 'h-[75%] w-auto';
   return (
-    <div className="relative flex-1 min-h-0 min-w-0 rounded-[4px] border-2 border-dashed border-amber-400 bg-amber-500/10 opacity-70 flex items-center justify-center overflow-hidden">
+    <div className="relative w-full h-full min-h-0 min-w-0 rounded-[4px] border-2 border-dashed border-amber-400 bg-amber-500/10 opacity-70 flex items-center justify-center overflow-hidden">
       <span className="absolute top-0.5 left-0.5 z-10 px-1 rounded-sm text-[10px] font-bold leading-tight bg-amber-400 text-black">
         N{pallet.posicion.nivel}
       </span>
@@ -222,6 +222,7 @@ function GhostStackLevel({ pallet }: { pallet: Pallet }) {
 interface PalletStackLevelProps {
   pallet: Pallet;
   nivelFallback: number;
+  compacto: boolean;
   estadoNivel: FIFOStatus | null;
   drag: DragContext;
   palette: CamaraCellPalette;
@@ -258,8 +259,10 @@ const getStackLevelStyle = (flags: LevelVisualFlags): React.CSSProperties => ({
   ...(flags.coincideLote && { outline: '3px solid #22d3ee', outlineOffset: '2px', boxShadow: '0 0 14px #22d3ee66' }),
 });
 
-const getStackImgSize = (pallet: Pallet): string =>
-  pallet.envase === 'Lata' ? 'w-[40%] h-[40%]' : 'w-[55%] h-[55%]';
+const getStackImgSize = (pallet: Pallet, compacto: boolean): string => {
+  if (compacto) return pallet.envase === 'Lata' ? 'h-[72%] max-h-6 w-auto' : 'h-[78%] max-h-7 w-auto';
+  return pallet.envase === 'Lata' ? 'w-[40%] h-[40%]' : 'w-[55%] h-[55%]';
+};
 
 const buildStackAriaLabel = ({ pallet, nivel, coincide, marcadoMulti }: StackAriaInput): string => {
   const parts = [`Pallet ${pallet.id}, lote ${pallet.lote}, ${pallet.estilo}, nivel ${nivel}`];
@@ -291,9 +294,13 @@ const getTouchDragClass = (drag: DragContext): string =>
 const getLoteTextColor = (coincide: boolean): string =>
   (coincide ? 'text-white' : 'text-gray-400');
 
+const getStackLayoutClass = (compacto: boolean): string =>
+  (compacto ? 'flex-row pl-6 pr-1 gap-1.5' : 'flex-col');
+
 function PalletStackLevel({
   pallet,
   nivelFallback,
+  compacto,
   estadoNivel,
   drag,
   palette,
@@ -316,6 +323,7 @@ function PalletStackLevel({
   const highlightClass = getStackLevelHighlightClass(visualFlags);
   const loteTextColor = getLoteTextColor(coincideLote);
   const touchDragClass = getTouchDragClass(drag);
+  const layoutClass = getStackLayoutClass(compacto);
 
   return (
     <button
@@ -328,16 +336,16 @@ function PalletStackLevel({
       onDragStart={(e) => startPalletDrag(e, pallet, styleRgb, handlers.onPalletDragStart)}
       onDragEnd={() => handlers.onCellDragLeave?.()}
       onTouchStart={(e) => handlers.onPalletTouchStart?.(e, pallet, styleRgb)}
-      className={`relative flex-1 min-h-0 min-w-0 rounded-[4px] border flex flex-col items-center justify-center transition-all hover:scale-[1.03] hover:z-10 active:scale-95 ${touchDragClass} ${highlightClass} ${opacityClass}`}
+      className={`relative w-full h-full min-h-0 min-w-0 overflow-hidden rounded-[4px] border flex items-center justify-center transition-all hover:scale-[1.02] hover:z-10 active:scale-95 ${layoutClass} ${touchDragClass} ${highlightClass} ${opacityClass}`}
     >
       <SelectionCheckBadge visible={coincideLote || marcadoMulti} marcadoMulti={marcadoMulti} compact />
       <span
         style={{ backgroundColor: palette.color(pallet.estilo) }}
-        className="absolute top-0.5 left-0.5 z-10 px-1 rounded-sm text-[10px] font-bold leading-tight text-black"
+        className="absolute top-0.5 left-0.5 z-10 px-1 rounded-sm text-[9px] font-bold leading-tight text-black"
       >
         N{nivel}
       </span>
-      <img draggable={false} src={palletIcon(pallet)} alt={palletIconAlt(pallet)} className={`object-contain shrink-0 min-h-0 ${getStackImgSize(pallet)}`} />
+      <img draggable={false} src={palletIcon(pallet)} alt={palletIconAlt(pallet)} className={`object-contain shrink-0 min-h-0 ${getStackImgSize(pallet, compacto)}`} />
       <span className={`text-[9px] ${loteTextColor} font-semibold leading-none truncate max-w-full px-0.5`}>
         {pallet.lote}
       </span>
@@ -375,16 +383,22 @@ function StackedCell({
   dropHandlers,
   onSelectPallet,
 }: StackedCellProps) {
+  const compacto = displayStack.length >= 3;
+  const nivelesDesc = displayStack.map((pallet, index) => ({ pallet, nivelFallback: index + 1 })).reverse();
+
   return (
     <div
       data-camara-row={coord.row}
       data-camara-col={coord.col}
-      className={`${cellClassName} bg-[#1a1a1a]`}
+      className={`${cellClassName} overflow-hidden bg-[#1a1a1a]`}
       style={{ borderColor: '#ffffff' }}
       {...dropHandlers}
     >
-      <div className="relative z-[1] w-full h-full min-w-0 min-h-0 overflow-hidden flex flex-col-reverse gap-[3px]">
-        {displayStack.map((pallet, index) => {
+      <div
+        className="relative z-[1] w-full h-full min-w-0 min-h-0 overflow-hidden grid gap-[3px]"
+        style={{ gridTemplateRows: `repeat(${displayStack.length}, minmax(0, 1fr))` }}
+      >
+        {nivelesDesc.map(({ pallet, nivelFallback }) => {
           const isGhostItem = esGhostTarget && pallet.id === drag.draggingPallet?.id;
           if (isGhostItem) {
             return <GhostStackLevel key={`ghost-${pallet.id}`} pallet={pallet} />;
@@ -395,7 +409,8 @@ function StackedCell({
             <PalletStackLevel
               key={itemKey}
               pallet={pallet}
-              nivelFallback={index + 1}
+              nivelFallback={nivelFallback}
+              compacto={compacto}
               estadoNivel={estados.get(pallet.id) ?? null}
               drag={drag}
               palette={palette}
