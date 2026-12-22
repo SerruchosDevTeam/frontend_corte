@@ -146,7 +146,7 @@ function TarjetaPasoGuiado({
       <div className="pt-2 border-t border-[#2a2a2a] flex items-center justify-between gap-2 text-xs">
         <span className="text-gray-400">¿Prefieres otra posición?</span>
         <Link href="/camara" className="text-amber-300 hover:text-amber-200 font-semibold underline">
-          Ir a Reorganizar manual
+          Ir a Mover pallets
         </Link>
       </div>
     </div>

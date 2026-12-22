@@ -90,7 +90,7 @@ export function useReorganizarCamara(
       setPasos([]);
       setConfirmOpen(false);
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : 'No se pudo guardar la reorganización.');
+      setSaveError(error instanceof Error ? error.message : 'No se pudieron guardar los movimientos.');
     } finally {
       setSaving(false);
     }

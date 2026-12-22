@@ -263,7 +263,7 @@ export function OrganizarView() {
                 className="min-h-12 px-4 py-2.5 rounded-xl font-semibold text-sm bg-[#1a1a1a] hover:bg-[#262626] text-gray-200 border border-[#333] flex items-center gap-2 whitespace-nowrap"
               >
                 <Move size={16} />
-                Acomodar manual
+                Mover pallets
               </Link>
             </>
           )}
@@ -338,7 +338,7 @@ export function OrganizarView() {
               <p className="text-white font-semibold text-base mt-0.5">No se pudo calcular la organización</p>
               <p className="text-red-100/90 text-sm mt-1">{error}</p>
               <p className="text-gray-300 text-xs mt-1.5">
-                Qué hacer: intenta recalcular. Si el problema persiste o falta una regla de negocio, avisa al Product Owner o usa «Acomodar manual».
+                Qué hacer: intenta recalcular. Si el problema persiste o falta una regla de negocio, avisa al Product Owner o usa «Mover pallets».
               </p>
             </div>
           </div>

@@ -26,7 +26,7 @@ export function ConfirmarDescarte({ totalCambios, onCancelar, onDescartar }: Con
           </div>
         </div>
         <div className="flex flex-col gap-2">
-          <button autoFocus onClick={onCancelar} className="w-full py-3 bg-[#2a2a2a] hover:bg-[#333] text-white rounded-xl font-semibold transition-colors">Seguir reorganizando</button>
+          <button autoFocus onClick={onCancelar} className="w-full py-3 bg-[#2a2a2a] hover:bg-[#333] text-white rounded-xl font-semibold transition-colors">Seguir moviendo</button>
           <button type="button" onClick={onDescartar} className="w-full py-2.5 border border-red-500/50 text-red-400 hover:bg-red-500/10 rounded-xl font-medium transition-colors">Sí, descartar cambios</button>
         </div>
       </div>

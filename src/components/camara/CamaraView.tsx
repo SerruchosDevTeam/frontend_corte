@@ -37,8 +37,8 @@ export function CamaraView() {
               ? movingPallet
                 ? `Moviendo ${movingPallet.lote} — arrastra a la celda destino · puntero arriba = nivel superior, abajo = inferior`
                 : moves.length > 0
-                ? `Reorganizando · ${moves.length} cambio${moves.length !== 1 ? 's' : ''} pendiente${moves.length !== 1 ? 's' : ''} · toca un pallet para moverlo`
-                : 'Modo reorganizar — arrastra (o toca) el pallet que quieres mover'
+                ? `Moviendo pallets · ${moves.length} cambio${moves.length !== 1 ? 's' : ''} pendiente${moves.length !== 1 ? 's' : ''} · toca un pallet para moverlo`
+                : 'Modo mover pallets — arrastra (o toca) el pallet que quieres mover'
               : 'Distribución en tiempo real · Toca un pallet para ver detalles'}
           </p>
         </div>
@@ -67,7 +67,7 @@ export function CamaraView() {
                 }`}
               >
               {modoReorganizar ? <X size={16} /> : <Move size={16} />}
-              {modoReorganizar ? 'Salir de Reorganizar' : 'Reorganizar'}
+              {modoReorganizar ? 'Salir de Mover pallets' : 'Mover pallets'}
               </button>
               {modoReorganizar && (
                 <button
