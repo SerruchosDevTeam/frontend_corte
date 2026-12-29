@@ -259,9 +259,22 @@ const getStackLevelStyle = (flags: LevelVisualFlags): React.CSSProperties => ({
   ...(flags.coincideLote && { outline: '3px solid #22d3ee', outlineOffset: '2px', boxShadow: '0 0 14px #22d3ee66' }),
 });
 
+const esBarrilEuro = (pallet: Pallet): boolean =>
+  (pallet.envaseNombre ?? '').toLowerCase().includes('euro');
+
 const getStackImgSize = (pallet: Pallet, compacto: boolean): string => {
-  if (compacto) return pallet.envase === 'Lata' ? 'h-[72%] max-h-6 w-auto' : 'h-[78%] max-h-7 w-auto';
-  return pallet.envase === 'Lata' ? 'w-[40%] h-[40%]' : 'w-[55%] h-[55%]';
+  if (compacto) {
+    if (pallet.envase === 'Lata') return 'h-[78%] max-h-7 w-auto';
+    if (esBarrilEuro(pallet)) {
+      return 'h-[88%] max-h-9 w-auto scale-[1.32] drop-shadow-[0_0_0.85px_rgba(255,255,255,0.75)]';
+    }
+    return 'h-[86%] max-h-8 w-auto drop-shadow-[0_0_0.7px_rgba(255,255,255,0.55)]';
+  }
+  if (pallet.envase === 'Lata') return 'w-[44%] h-[44%]';
+  if (esBarrilEuro(pallet)) {
+    return 'w-[66%] h-[66%] scale-[1.3] drop-shadow-[0_0_0.85px_rgba(255,255,255,0.75)]';
+  }
+  return 'w-[60%] h-[60%] drop-shadow-[0_0_0.7px_rgba(255,255,255,0.55)]';
 };
 
 const buildStackAriaLabel = ({ pallet, nivel, coincide, marcadoMulti }: StackAriaInput): string => {
@@ -341,12 +354,12 @@ function PalletStackLevel({
       <SelectionCheckBadge visible={coincideLote || marcadoMulti} marcadoMulti={marcadoMulti} compact />
       <span
         style={{ backgroundColor: palette.color(pallet.estilo) }}
-        className="absolute top-0.5 left-0.5 z-10 px-1 rounded-sm text-[9px] font-bold leading-tight text-black"
+        className="absolute top-0.5 left-0.5 z-10 px-1 rounded-sm text-[10px] font-bold leading-tight text-black"
       >
         N{nivel}
       </span>
       <img draggable={false} src={palletIcon(pallet)} alt={palletIconAlt(pallet)} className={`object-contain shrink-0 min-h-0 ${getStackImgSize(pallet, compacto)}`} />
-      <span className={`text-[9px] ${loteTextColor} font-semibold leading-none truncate max-w-full px-0.5`}>
+      <span className={`${compacto ? 'text-[10.5px]' : 'text-[10px]'} ${loteTextColor} font-semibold leading-none truncate max-w-full px-0.5`}>
         {pallet.lote}
       </span>
       {options.showFIFOIndicator && <PalletFIFOIndicator estado={estadoNivel} />}
@@ -383,7 +396,8 @@ function StackedCell({
   dropHandlers,
   onSelectPallet,
 }: StackedCellProps) {
-  const compacto = displayStack.length >= 3;
+  const zona = getZona(coord);
+  const compacto = displayStack.length >= 3 || (displayStack.length === 2 && zona !== 'barriles');
   const nivelesDesc = displayStack.map((pallet, index) => ({ pallet, nivelFallback: index + 1 })).reverse();
 
   return (

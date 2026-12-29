@@ -72,6 +72,10 @@ export interface EjecutarPasoPayload {
   destino: string;
   nivelDestino?: number | null;
   firmaEstado: string;
+  manual?: boolean;
+  destinoSugerido?: string;
+  excepcionFifo?: boolean;
+  lotesBloqueados?: string[];
 }
 
 export interface EjecutarPasoResponse {
@@ -88,10 +92,41 @@ export interface EjecutarPasoResponse {
   };
 }
 
+export interface DeshacerPasoPayload {
+  organizacionId: string;
+  pasoNumero: number;
+  totalPasos: number;
+  palletId: number;
+  origenOriginal: string;
+  nivelOrigenOriginal?: number | null;
+  destinoActual: string;
+  nivelDestinoActual?: number | null;
+  firmaEstado: string;
+}
+
+export interface DeshacerPasoResponse {
+  deshecho: true;
+  organizacionId: string;
+  pasoNumero: number;
+  firmaEstado: string;
+  movimiento: {
+    palletId: number;
+    desde: string;
+    nivelDesde: number | null;
+    hacia: string;
+    nivelHacia: number | null;
+  };
+}
+
 export const organizacionApi = {
   obtenerPlan: () => requestData<PlanOrganizacionResponse>('/organizacion/plan'),
   ejecutarPaso: (payload: EjecutarPasoPayload) =>
     requestData<EjecutarPasoResponse>('/organizacion/ejecutar-paso', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  deshacerPaso: (payload: DeshacerPasoPayload) =>
+    requestData<DeshacerPasoResponse>('/organizacion/deshacer-paso', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

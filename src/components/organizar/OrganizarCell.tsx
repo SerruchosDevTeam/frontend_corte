@@ -22,9 +22,12 @@ export interface OrganizarCellProps {
   nivelDestino?: number | null;
   palletMovidoId?: number | null;
   selectedPalletId?: number | null;
+  modoElegirDestino?: boolean;
+  nivelElegible?: number | null;
   color: (estilo: string) => string;
   rgb: (estilo: string) => ColorPalette;
   onSelect: (pallet: PalletMotor, celda: string, nivel: number) => void;
+  onElegirDestino?: (celda: string) => void;
 }
 
 const ZONA_BG: Record<ZonaMapa, string> = {
@@ -126,6 +129,9 @@ function EmptyCell({
   esOrigen,
   esDestino,
   nivelDestino,
+  modoElegirDestino,
+  nivelElegible,
+  onElegirDestino,
 }: {
   codigo: string;
   tipo: ZonaMapa;
@@ -133,18 +139,33 @@ function EmptyCell({
   esOrigen: boolean;
   esDestino: boolean;
   nivelDestino?: number | null;
+  modoElegirDestino?: boolean;
+  nivelElegible?: number | null;
+  onElegirDestino?: (celda: string) => void;
 }) {
   const flags = { esOrigen, esDestino };
-  const emptyBorder = getEmptyBorderClass(tipo, flags);
-  const ariaLabel = `Posición ${codigo}, vacía, máximo ${max} niveles${stepAriaSuffix(flags)}`;
+  const esElegible = Boolean(modoElegirDestino && nivelElegible);
+  const atenuada = Boolean(modoElegirDestino && !nivelElegible);
+  const emptyBorder = esElegible
+    ? esDestino
+      ? 'bg-amber-500/25 border-2 border-amber-400 hover:bg-amber-500/35 cursor-pointer'
+      : 'bg-cyan-500/15 border-2 border-dashed border-cyan-400 hover:bg-cyan-500/25 hover:border-solid cursor-pointer'
+    : getEmptyBorderClass(tipo, flags);
+  const ariaLabel = esElegible
+    ? `Elegir posición ${codigo}, nivel ${nivelElegible}${esDestino ? ' (sugerida)' : ''}`
+    : `Posición ${codigo}, vacía, máximo ${max} niveles${stepAriaSuffix(flags)}`;
 
-  return (
-    <div
-      aria-label={ariaLabel}
-      className={`relative w-full h-full min-w-0 min-h-0 overflow-hidden rounded-lg flex items-center justify-center transition-all ${emptyBorder}`}
-    >
-      {esOrigen && !esDestino && <StepBadgeOverlay esOrigen esDestino={false} />}
-      {esDestino ? (
+  const inner = (
+    <>
+      {esOrigen && !esDestino && !esElegible && <StepBadgeOverlay esOrigen esDestino={false} />}
+      {esElegible ? (
+        <div className="flex flex-col items-center justify-center text-center px-1">
+          <span className={`text-[10px] font-extrabold tracking-wide uppercase ${esDestino ? 'text-amber-300' : 'text-cyan-300'}`}>
+            {esDestino ? `SUG. N${nivelElegible}` : `PONER N${nivelElegible}`}
+          </span>
+          <span className={`text-[10px] font-semibold mt-0.5 ${esDestino ? 'text-amber-200/90' : 'text-cyan-200/90'}`}>{codigo}</span>
+        </div>
+      ) : esDestino ? (
         <div className="flex flex-col items-center justify-center text-center px-1">
           <span className="text-amber-300 text-[10px] font-extrabold tracking-wide uppercase">
             {nivelDestino ? `AQUÍ N${nivelDestino}` : 'AQUÍ'}
@@ -154,6 +175,28 @@ function EmptyCell({
       ) : (
         <EmptyCellPlaceholder codigo={codigo} tipo={tipo} />
       )}
+    </>
+  );
+
+  if (esElegible && onElegirDestino) {
+    return (
+      <button
+        type="button"
+        onClick={() => onElegirDestino(codigo)}
+        aria-label={ariaLabel}
+        className={`relative w-full h-full min-w-0 min-h-0 overflow-hidden rounded-lg flex items-center justify-center transition-all hover:scale-[1.03] active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300 ${emptyBorder}`}
+      >
+        {inner}
+      </button>
+    );
+  }
+
+  return (
+    <div
+      aria-label={ariaLabel}
+      className={`relative w-full h-full min-w-0 min-h-0 overflow-hidden rounded-lg flex items-center justify-center transition-all ${emptyBorder} ${atenuada ? 'opacity-30 pointer-events-none' : ''}`}
+    >
+      {inner}
     </div>
   );
 }
@@ -166,8 +209,11 @@ function SinglePalletCell({
   nivelDestino,
   movido,
   seleccionado,
+  modoElegirDestino,
+  nivelElegible,
   styleRgb,
   onSelect,
+  onElegirDestino,
 }: {
   codigo: string;
   pallet: PalletMotor;
@@ -176,29 +222,52 @@ function SinglePalletCell({
   nivelDestino?: number | null;
   movido: boolean;
   seleccionado: boolean;
+  modoElegirDestino?: boolean;
+  nivelElegible?: number | null;
   styleRgb: ColorPalette;
   onSelect: () => void;
+  onElegirDestino?: (celda: string) => void;
 }) {
   const flags = { esOrigen, esDestino };
-  const borderColor = getBorderColor(flags);
-  const ringClass = getRingClass({ seleccionado, movido });
-  const dashedClass = esOrigen && !esDestino ? 'border-dashed' : '';
-  const glow = esDestino ? ', 0 0 14px rgba(251,191,36,0.32)' : '';
-  const ariaLabel = `Posición ${codigo}, nivel 1, ${pallet.estilo} ${pallet.envaseNombre}, lote ${pallet.lote}${stepAriaSuffix(flags)}`;
+  const esElegible = Boolean(modoElegirDestino && nivelElegible);
+  const atenuada = Boolean(modoElegirDestino && !nivelElegible && !esOrigen);
+  const borderColor = esElegible ? (esDestino ? '#fbbf24' : '#22d3ee') : getBorderColor(flags);
+  const ringClass = esElegible
+    ? 'ring-2 ring-cyan-400/80 ring-offset-1 ring-offset-[#1a1a1a] z-10'
+    : getRingClass({ seleccionado, movido });
+  const dashedClass = esOrigen && !esDestino && !esElegible ? 'border-dashed' : '';
+  const glow = esElegible
+    ? ', 0 0 14px rgba(34,211,238,0.35)'
+    : esDestino
+      ? ', 0 0 14px rgba(251,191,36,0.32)'
+      : '';
+  const ariaLabel = esElegible
+    ? `Apilar en ${codigo}, nivel ${nivelElegible} sobre lote ${pallet.lote}${esDestino ? ' (sugerida)' : ''}`
+    : `Posición ${codigo}, nivel 1, ${pallet.estilo} ${pallet.envaseNombre}, lote ${pallet.lote}${stepAriaSuffix(flags)}`;
 
   return (
     <button
       type="button"
-      onClick={onSelect}
+      onClick={() => {
+        if (esElegible && onElegirDestino) onElegirDestino(codigo);
+        else if (!modoElegirDestino) onSelect();
+      }}
+      disabled={atenuada}
       aria-label={ariaLabel}
       style={{
         backgroundColor: seleccionado ? '#000000' : styleRgb.bg,
         borderColor,
         boxShadow: `inset 0 0 0 2px ${styleRgb.border}${glow}`,
       }}
-      className={`relative w-full h-full min-w-0 min-h-0 overflow-hidden rounded-lg border-2 ${dashedClass} p-1.5 flex flex-col items-center justify-center transition-all hover:scale-[1.03] hover:z-10 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 ${ringClass}`}
+      className={`relative w-full h-full min-w-0 min-h-0 overflow-hidden rounded-lg border-2 ${dashedClass} p-1 flex flex-col items-center justify-center transition-all ${atenuada ? 'opacity-30 cursor-not-allowed' : 'hover:scale-[1.03] hover:z-10 active:scale-95'} focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 ${ringClass}`}
     >
-      <StepBadgeOverlay esOrigen={esOrigen} esDestino={esDestino} nivelDestino={nivelDestino} />
+      {esElegible ? (
+        <span className={`pointer-events-none absolute top-1 right-1 z-20 px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase tracking-wide shadow leading-none ${esDestino ? 'bg-amber-400 text-black' : 'bg-cyan-400 text-black'}`}>
+          {esDestino ? `SUG. N${nivelElegible}` : `PONER N${nivelElegible}`}
+        </span>
+      ) : (
+        <StepBadgeOverlay esOrigen={esOrigen} esDestino={esDestino} nivelDestino={nivelDestino} />
+      )}
       <div className="relative z-[1] w-full h-full min-w-0 min-h-0 overflow-hidden flex flex-col items-center justify-center gap-0.5">
         <img
           draggable={false}
@@ -242,7 +311,7 @@ function StackPalletButton({
     ? 'flex items-center justify-center pl-6 pr-1 gap-1.5'
     : 'flex flex-col items-center justify-center';
   const iconClass = compacto ? iconClassStackCompact(pallet) : iconClassStackTall(pallet);
-  const textClass = compacto ? 'text-[10px] font-bold text-gray-100' : 'text-[9px] font-semibold text-gray-200';
+  const textClass = compacto ? 'text-[10.5px] font-bold text-gray-100' : 'text-[10px] font-semibold text-gray-200';
 
   return (
     <button
@@ -254,7 +323,7 @@ function StackPalletButton({
     >
       <span
         style={{ backgroundColor: colorEstilo }}
-        className="absolute top-0.5 left-0.5 z-10 px-1 rounded-sm text-[9px] font-bold leading-tight text-black"
+        className="absolute top-0.5 left-0.5 z-10 px-1 rounded-sm text-[10px] font-bold leading-tight text-black"
       >
         N{nivel}
       </span>
@@ -272,13 +341,35 @@ function StackPalletButton({
 }
 
 function StackedCell(props: OrganizarCellProps & { max: number }) {
-  const { codigo, torre, max, esOrigen, esDestino, nivelDestino, palletMovidoId, selectedPalletId, color, rgb, onSelect } = props;
+  const {
+    codigo,
+    tipo,
+    torre,
+    max,
+    esOrigen,
+    esDestino,
+    nivelDestino,
+    palletMovidoId,
+    selectedPalletId,
+    modoElegirDestino,
+    nivelElegible,
+    color,
+    rgb,
+    onSelect,
+    onElegirDestino,
+  } = props;
   const flags = { esOrigen, esDestino };
-  const compacto = torre.length >= 3;
-  const dashedClass = esOrigen && !esDestino ? 'border-dashed' : '';
+  const compacto = torre.length >= 3 || (torre.length === 2 && tipo !== 'barriles');
+  const esElegible = Boolean(modoElegirDestino && nivelElegible);
+  const atenuada = Boolean(modoElegirDestino && !nivelElegible && !esOrigen);
+  const dashedClass = esOrigen && !esDestino && !esElegible ? 'border-dashed' : '';
   const outerStyle: React.CSSProperties = {
-    borderColor: getBorderColor(flags),
-    ...(esDestino && { boxShadow: '0 0 14px rgba(251,191,36,0.3)' }),
+    borderColor: esElegible ? (esDestino ? '#fbbf24' : '#22d3ee') : getBorderColor(flags),
+    ...(esElegible
+      ? { boxShadow: '0 0 14px rgba(34,211,238,0.35)' }
+      : esDestino
+        ? { boxShadow: '0 0 14px rgba(251,191,36,0.3)' }
+        : {}),
   };
   const nivelesDesc = torre.map((p, idx) => ({ pallet: p, nivel: idx + 1 })).reverse();
 
@@ -286,9 +377,15 @@ function StackedCell(props: OrganizarCellProps & { max: number }) {
     <div
       aria-label={`Posición ${codigo}, ${torre.length} de ${max} niveles${stepAriaSuffix(flags)}`}
       style={outerStyle}
-      className={`relative w-full h-full min-w-0 min-h-0 overflow-hidden rounded-lg border-2 ${dashedClass} p-[3px] bg-[#1a1a1a] transition-all`}
+      className={`relative w-full h-full min-w-0 min-h-0 overflow-hidden rounded-lg border-2 ${dashedClass} p-[3px] bg-[#1a1a1a] transition-all ${esElegible ? 'ring-2 ring-cyan-400/80 ring-offset-1 ring-offset-[#1a1a1a] z-10' : ''} ${atenuada ? 'opacity-30 pointer-events-none' : ''}`}
     >
-      <StepBadgeOverlay esOrigen={esOrigen} esDestino={esDestino} nivelDestino={nivelDestino} />
+      {esElegible ? (
+        <span className={`pointer-events-none absolute top-1 right-1 z-20 px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase tracking-wide shadow leading-none ${esDestino ? 'bg-amber-400 text-black' : 'bg-cyan-400 text-black'}`}>
+          {esDestino ? `SUG. N${nivelElegible}` : `PONER N${nivelElegible}`}
+        </span>
+      ) : (
+        <StepBadgeOverlay esOrigen={esOrigen} esDestino={esDestino} nivelDestino={nivelDestino} />
+      )}
       <div
         className="relative z-[1] w-full h-full min-w-0 min-h-0 overflow-hidden grid gap-[3px]"
         style={{ gridTemplateRows: `repeat(${torre.length}, minmax(0, 1fr))` }}
@@ -304,16 +401,41 @@ function StackedCell(props: OrganizarCellProps & { max: number }) {
             seleccionado={selectedPalletId === p.id}
             colorEstilo={color(p.estilo)}
             styleRgb={rgb(p.estilo)}
-            onSelect={() => onSelect(p, codigo, nivel)}
+            onSelect={() => {
+              if (esElegible && onElegirDestino) onElegirDestino(codigo);
+              else if (!modoElegirDestino) onSelect(p, codigo, nivel);
+            }}
           />
         ))}
       </div>
+      {esElegible && onElegirDestino && (
+        <button
+          type="button"
+          onClick={() => onElegirDestino(codigo)}
+          aria-label={`Apilar en ${codigo}, nivel ${nivelElegible}`}
+          className="absolute inset-0 z-15 bg-cyan-500/10 hover:bg-cyan-500/20 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300"
+        />
+      )}
     </div>
   );
 }
 
 export function OrganizarCell(props: OrganizarCellProps) {
-  const { codigo, tipo, torre, esOrigen, esDestino, nivelDestino, palletMovidoId, selectedPalletId, rgb, onSelect } = props;
+  const {
+    codigo,
+    tipo,
+    torre,
+    esOrigen,
+    esDestino,
+    nivelDestino,
+    palletMovidoId,
+    selectedPalletId,
+    modoElegirDestino,
+    nivelElegible,
+    rgb,
+    onSelect,
+    onElegirDestino,
+  } = props;
   if (codigo === 'D1') return <BlockedCell />;
 
   const max = MAX_NIVELES_CAMARA[codigo] ?? 1;
@@ -326,6 +448,9 @@ export function OrganizarCell(props: OrganizarCellProps) {
         esOrigen={esOrigen}
         esDestino={esDestino}
         nivelDestino={nivelDestino}
+        modoElegirDestino={modoElegirDestino}
+        nivelElegible={nivelElegible}
+        onElegirDestino={onElegirDestino}
       />
     );
   }
@@ -340,8 +465,11 @@ export function OrganizarCell(props: OrganizarCellProps) {
         nivelDestino={nivelDestino}
         movido={palletMovidoId === p.id}
         seleccionado={selectedPalletId === p.id}
+        modoElegirDestino={modoElegirDestino}
+        nivelElegible={nivelElegible}
         styleRgb={rgb(p.estilo)}
         onSelect={() => onSelect(p, codigo, 1)}
+        onElegirDestino={onElegirDestino}
       />
     );
   }

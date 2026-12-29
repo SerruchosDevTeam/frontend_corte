@@ -1,11 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Pallet } from '@/lib/types';
+import { ExcepcionFifoPayload } from '@/lib/api';
 import { puedeApilar, aplicarMovimiento, esPosicionValida, movimientosNetos, esPetainer } from '@/lib/apilado';
 import { maxNivelesPara } from '@/lib/constants';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
+import { lotesBloqueadosPorMovimiento } from '@/lib/prioridad-salida';
 
-type ReorganizarPallets = (moves: Pallet[], esperado: Pallet[]) => Promise<void>;
+type ReorganizarPallets = (moves: Pallet[], esperado: Pallet[], excepcionesFifo?: ExcepcionFifoPayload[]) => Promise<void>;
+
+export interface FifoMoveWarning {
+  move: Pallet;
+  lotes: Pallet[];
+}
 
 export function useReorganizarCamara(
   pallets: Pallet[],
@@ -23,6 +30,8 @@ export function useReorganizarCamara(
   const [saveError, setSaveError] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
+  const [fifoWarning, setFifoWarning] = useState<FifoMoveWarning | null>(null);
+  const [excepcionesFifo, setExcepcionesFifo] = useState<ExcepcionFifoPayload[]>([]);
   const pendingActionRef = useRef<(() => void) | null>(null);
 
   // La cámara muestra los movimientos antes de enviarlos al servidor.
@@ -85,9 +94,10 @@ export function useReorganizarCamara(
     setSaving(true);
     setSaveError('');
     try {
-      await reorganizarPallets(moves, base.filter(p => p.estado === 'En Cámara'));
+      await reorganizarPallets(moves, base.filter(p => p.estado === 'En Cámara'), excepcionesFifo);
       setBase(projected);
       setPasos([]);
+      setExcepcionesFifo([]);
       setConfirmOpen(false);
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'No se pudieron guardar los movimientos.');
@@ -111,6 +121,8 @@ export function useReorganizarCamara(
     const pendingAction = pendingActionRef.current;
     pendingActionRef.current = null;
     setPasos([]);
+    setExcepcionesFifo([]);
+    setFifoWarning(null);
     setBase(pallets.filter(p => p.estado === 'En Cámara'));
     setModoReorganizar(false);
     setMovingPallet(null);
@@ -136,9 +148,43 @@ export function useReorganizarCamara(
     const nivel = movingPallet.envase === 'Lata' || esPetainer(movingPallet)
       ? nivelMax
       : Math.max(1, Math.min(nivelSolicitado ?? nivelMax, nivelMax));
-    setPasos(prev => [...prev, { ...movingPallet, posicion: { row, col, nivel } }]);
+    const destino = { row, col, nivel };
+    const nuevoMove: Pallet = { ...movingPallet, posicion: destino };
+
+    // HU-13: advertir antes de apilar sobre un pallet con mayor prioridad FEFO/FIFO.
+    const bloqueados = lotesBloqueadosPorMovimiento(projected, movingPallet, destino);
+    if (bloqueados.length > 0) {
+      setFifoWarning({ move: nuevoMove, lotes: bloqueados });
+      setMovingPallet(null);
+      return;
+    }
+
+    setPasos(prev => [...prev, nuevoMove]);
     setMovingPallet(null);
   };
+
+  const confirmarMovimientoFifo = () => {
+    if (!fifoWarning) return;
+    const { move, lotes } = fifoWarning;
+    setPasos(prev => [...prev, move]);
+    setExcepcionesFifo(prev => [
+      ...prev.filter(item => item.idPallet !== Number(move.id)),
+      {
+        idPallet: Number(move.id),
+        lote: move.lote,
+        destino: describirPosicionCamara(move.posicion),
+        fechaVencimiento: move.fechaVencimiento,
+        palletsBloqueados: lotes.map(p => ({
+          idPallet: Number(p.id),
+          lote: p.lote,
+          fechaVencimiento: p.fechaVencimiento,
+        })),
+      },
+    ]);
+    setFifoWarning(null);
+  };
+
+  const cancelarMovimientoFifo = () => setFifoWarning(null);
 
   const handlePalletClick = (pallet: Pallet) => {
     if (modoReorganizar) setMovingPallet(pallet);
@@ -183,9 +229,10 @@ export function useReorganizarCamara(
 
   return {
     modoReorganizar, movingPallet, previewDestino, moves, saving, saveError,
-    confirmOpen, discardOpen, movementSummary, projectedEnCamara, toggleReorganizar,
+    confirmOpen, discardOpen, fifoWarning, movementSummary, projectedEnCamara, toggleReorganizar,
     abrirConfirmacion, confirmarCambios, cancelarConfirmacion,
     abrirDescarte, cancelarDescarte, descartarCambios,
+    confirmarMovimientoFifo, cancelarMovimientoFifo,
     applyDrop, handlePalletClick, setMovingPallet,
     handleCellDragOver: (row: number, col: number, nivel: number) => setPreviewDestino({ row, col, nivel }),
     handleCellDragLeave: () => setPreviewDestino(null),

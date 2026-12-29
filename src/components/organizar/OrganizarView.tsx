@@ -4,7 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSWRConfig } from 'swr';
 import { toast } from 'sonner';
 import { ApiError } from '@/lib/api';
+import { useApp } from '@/components/layout/AppProvider';
+import { AlertaFIFODialog } from '@/components/pallets/AlertaFIFODialog';
 import { useColoresCerveza } from '@/hooks/useColoresCerveza';
+import type { Pallet } from '@/lib/types';
 import {
   construirEstadosIntermedios,
   organizacionApi,
@@ -25,9 +28,12 @@ import {
   OrganizarSinCambiosBanner,
 } from './OrganizarSections';
 import {
+  calcularDestinosManualesValidos,
   calcularEstadoBadge,
   describirUbicacion,
+  detectarBloqueoFifoEnTorre,
   resumirAlertas,
+  validarDestinoManual,
   type ModoVista,
 } from './organizarHelpers';
 
@@ -173,6 +179,28 @@ function formatPasoError(err: unknown): string {
   return 'No se pudo guardar el paso. Revisa la conexión e intenta nuevamente; este movimiento aún no se registró.';
 }
 
+function formatDeshacerError(err: unknown): string {
+  if (err instanceof ApiError) return err.message;
+  return 'No se pudo deshacer el paso. Revisa la conexión e intenta nuevamente.';
+}
+
+interface PasoConfirmadoHistorial {
+  paso: PasoOrganizacion;
+  origenOriginal: string;
+  nivelOrigenOriginal: number | null;
+  destinoActual: string;
+  nivelDestinoActual: number | null;
+  planAnterior?: PlanOrganizacionResponse | null;
+  indiceAnterior?: number;
+}
+
+interface FifoManualPendiente {
+  destino: string;
+  nivelDestino: number | null;
+  palletUi: Pallet;
+  bloqueadosUi: Pallet[];
+}
+
 interface OrganizarWorkspaceProps {
   plan: PlanOrganizacionResponse;
   estadoMapa: EstadoSnapshot;
@@ -181,11 +209,15 @@ interface OrganizarWorkspaceProps {
   indiceGuiado: number;
   pasosGuardados: number;
   guardandoPaso: boolean;
+  deshaciendoPaso: boolean;
+  eligiendoDestinoManual: boolean;
+  destinosValidos: Map<string, number>;
   reproduciendo: boolean;
   velocidad: number;
   alertasAbiertas: boolean;
   pasoActivo: PasoOrganizacion | null;
   proximoPaso: PasoOrganizacion | null;
+  ultimoPasoConfirmado: PasoOrganizacion | null;
   fueraIds: Set<number>;
   rgb: ReturnType<typeof useColoresCerveza>['rgb'];
   onToggleAlertas: () => void;
@@ -194,6 +226,9 @@ interface OrganizarWorkspaceProps {
   onToggleReproducir: () => void;
   onCiclarVelocidad: () => void;
   onConfirmarPaso: () => void;
+  onDeshacerPaso: () => void;
+  onToggleElegirDestino: () => void;
+  onElegirDestino: (destino: string) => void;
 }
 
 function OrganizarWorkspace({
@@ -204,11 +239,15 @@ function OrganizarWorkspace({
   indiceGuiado,
   pasosGuardados,
   guardandoPaso,
+  deshaciendoPaso,
+  eligiendoDestinoManual,
+  destinosValidos,
   reproduciendo,
   velocidad,
   alertasAbiertas,
   pasoActivo,
   proximoPaso,
+  ultimoPasoConfirmado,
   fueraIds,
   rgb,
   onToggleAlertas,
@@ -217,6 +256,9 @@ function OrganizarWorkspace({
   onToggleReproducir,
   onCiclarVelocidad,
   onConfirmarPaso,
+  onDeshacerPaso,
+  onToggleElegirDestino,
+  onElegirDestino,
 }: OrganizarWorkspaceProps) {
   const estadoBadge = useMemo(() => calcularEstadoBadge(plan, modo, indiceGuiado, simPaso), [plan, modo, indiceGuiado, simPaso]);
   const resumen = useMemo(() => resumirAlertas(plan, modo), [plan, modo]);
@@ -225,7 +267,15 @@ function OrganizarWorkspace({
 
   return (
     <>
-      {modo === 'completado' && <OrganizarCompletadoBanner pasosGuardados={pasosGuardados} onVerificar={onVerificar} />}
+      {modo === 'completado' && (
+        <OrganizarCompletadoBanner
+          pasosGuardados={pasosGuardados}
+          ultimoPasoConfirmado={ultimoPasoConfirmado}
+          deshaciendoPaso={deshaciendoPaso}
+          onDeshacerPaso={onDeshacerPaso}
+          onVerificar={onVerificar}
+        />
+      )}
       {modo === 'resumen' && plan.pasos.length === 0 && <OrganizarSinCambiosBanner />}
 
       <OrganizarAlertasPanel
@@ -236,8 +286,8 @@ function OrganizarWorkspace({
         onToggle={onToggleAlertas}
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_270px] xl:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_360px] gap-4 lg:gap-5 items-start">
-        <div className="space-y-4 min-w-0">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_270px] xl:grid-cols-[minmax(0,1fr)_310px] 2xl:grid-cols-[minmax(0,1fr)_350px] gap-3 lg:gap-4 items-start">
+        <div className="space-y-3 min-w-0">
           <OrganizarCamaraMap
             estado={estadoMapa}
             origenDestacado={getCeldaDestacada(pasoActivo, 'origen')}
@@ -246,6 +296,9 @@ function OrganizarWorkspace({
             palletMovidoId={pasoActivo?.pallet.id ?? null}
             capacidadTotal={plan.capacidadTotal}
             estadoBadge={estadoBadge}
+            modoElegirDestino={eligiendoDestinoManual}
+            destinosValidos={destinosValidos}
+            onElegirDestino={onElegirDestino}
           />
 
           {modo === 'resumen' && plan.pasos.length > 0 && (
@@ -270,10 +323,16 @@ function OrganizarWorkspace({
           indiceGuiado={indiceGuiado}
           pasoActivo={pasoActivo}
           proximoPaso={proximoPaso}
+          ultimoPasoConfirmado={ultimoPasoConfirmado}
           guardandoPaso={guardandoPaso}
+          deshaciendoPaso={deshaciendoPaso}
+          eligiendoDestinoManual={eligiendoDestinoManual}
           fueraIds={fueraIds}
           rgb={rgb}
           onConfirmarPaso={onConfirmarPaso}
+          onDeshacerPaso={onDeshacerPaso}
+          onToggleElegirDestino={onToggleElegirDestino}
+          onElegirDestinoPatio={() => onElegirDestino('PATIO')}
           onSeleccionarPasoSim={onIrAPaso}
         />
       </div>
@@ -370,6 +429,7 @@ function useSimuladorOrganizacion({
 
 export function OrganizarView() {
   const { mutate } = useSWRConfig();
+  const { pallets } = useApp();
   const { rgb } = useColoresCerveza();
 
   const [plan, setPlan] = useState<PlanOrganizacionResponse | null>(null);
@@ -383,6 +443,10 @@ export function OrganizarView() {
   const [indiceGuiado, setIndiceGuiado] = useState(0);
   const [pasosGuardados, setPasosGuardados] = useState(0);
   const [guardandoPaso, setGuardandoPaso] = useState(false);
+  const [deshaciendoPaso, setDeshaciendoPaso] = useState(false);
+  const [eligiendoDestinoManual, setEligiendoDestinoManual] = useState(false);
+  const [fifoManualPendiente, setFifoManualPendiente] = useState<FifoManualPendiente | null>(null);
+  const [historialConfirmados, setHistorialConfirmados] = useState<PasoConfirmadoHistorial[]>([]);
   const [avisoCaducado, setAvisoCaducado] = useState<{ mensaje: string; hechos: number } | null>(null);
   const cancelarModalRef = useRef<HTMLButtonElement>(null);
 
@@ -402,6 +466,8 @@ export function OrganizarView() {
     setLoading(true);
     setError(null);
     sim.detener();
+    setEligiendoDestinoManual(false);
+    setFifoManualPendiente(null);
     if (!mantenerAvisoCaducado) setAvisoCaducado(null);
     try {
       const data = await organizacionApi.obtenerPlan();
@@ -409,6 +475,7 @@ export function OrganizarView() {
       setFirmaActual(data.firmaEstado);
       sim.reiniciar();
       setIndiceGuiado(0);
+      setHistorialConfirmados([]);
       setModo('resumen');
     } catch (err) {
       setError(formatCargarPlanError(err));
@@ -419,6 +486,14 @@ export function OrganizarView() {
 
   useEffect(() => { void cargarPlan(); }, [cargarPlan]);
   useEffect(() => { if (confirmOpen) cancelarModalRef.current?.focus(); }, [confirmOpen]);
+  useEffect(() => {
+    if (!eligiendoDestinoManual || fifoManualPendiente) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setEligiendoDestinoManual(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [eligiendoDestinoManual, fifoManualPendiente]);
 
   const estadosIntermedios = useMemo(
     () => (plan ? construirEstadosIntermedios(plan.estadoInicial, plan.pasos) : []),
@@ -430,6 +505,9 @@ export function OrganizarView() {
     sim.detener();
     setIndiceGuiado(0);
     setPasosGuardados(0);
+    setHistorialConfirmados([]);
+    setEligiendoDestinoManual(false);
+    setFifoManualPendiente(null);
     setAvisoCaducado(null);
     setModo('guiado');
   };
@@ -454,11 +532,16 @@ export function OrganizarView() {
     toast.error(formatPasoError(err));
   };
 
-  const confirmarPasoActual = async () => {
+  const ejecutarPasoConDestino = async (
+    destino: string,
+    nivelDestino: number | null,
+    opciones: { manual: boolean; excepcionFifo?: boolean; lotesBloqueados?: string[] },
+  ) => {
     const paso = plan?.pasos[indiceGuiado];
     if (!plan || !paso) return;
-    if (guardandoPaso) return;
+    if (guardandoPaso || deshaciendoPaso) return;
 
+    const esCambioManual = opciones.manual && destino !== paso.destino;
     setGuardandoPaso(true);
     try {
       const resp = await organizacionApi.ejecutarPaso({
@@ -467,13 +550,63 @@ export function OrganizarView() {
         totalPasos: plan.pasos.length,
         palletId: paso.pallet.id,
         origen: paso.origen,
-        destino: paso.destino,
-        nivelDestino: paso.nivelDestino,
+        destino,
+        nivelDestino,
         firmaEstado: firmaActual,
+        ...(esCambioManual ? { manual: true, destinoSugerido: paso.destino } : {}),
+        ...(opciones.excepcionFifo
+          ? { excepcionFifo: true, lotesBloqueados: opciones.lotesBloqueados ?? [] }
+          : {}),
       });
-      setFirmaActual(resp.firmaEstado);
+
+      setEligiendoDestinoManual(false);
+      setFifoManualPendiente(null);
       setPasosGuardados(prev => prev + 1);
       revalidarVistas();
+
+      if (esCambioManual) {
+        const planAnterior = plan;
+        const indiceAnterior = indiceGuiado;
+        const nuevoPlan = await organizacionApi.obtenerPlan();
+        setHistorialConfirmados(prev => [
+          ...prev,
+          {
+            paso: { ...paso, destino: resp.movimiento.destino, nivelDestino: resp.movimiento.nivelDestino },
+            origenOriginal: resp.movimiento.origen,
+            nivelOrigenOriginal: resp.movimiento.nivelOrigen,
+            destinoActual: resp.movimiento.destino,
+            nivelDestinoActual: resp.movimiento.nivelDestino,
+            planAnterior,
+            indiceAnterior,
+          },
+        ]);
+        setPlan(nuevoPlan);
+        setFirmaActual(nuevoPlan.firmaEstado);
+        setIndiceGuiado(0);
+        if (nuevoPlan.pasos.length === 0) {
+          toast.success(
+            `Ubicado en ${describirUbicacion(resp.movimiento.destino, resp.movimiento.nivelDestino)}. ¡Cámara organizada!`,
+          );
+          setModo('completado');
+        } else {
+          toast.success(
+            `Ubicado en ${describirUbicacion(resp.movimiento.destino, resp.movimiento.nivelDestino)}. Plan recalculado (${nuevoPlan.pasos.length} ${nuevoPlan.pasos.length === 1 ? 'paso restante' : 'pasos restantes'}).`,
+          );
+        }
+        return;
+      }
+
+      setFirmaActual(resp.firmaEstado);
+      setHistorialConfirmados(prev => [
+        ...prev,
+        {
+          paso,
+          origenOriginal: resp.movimiento.origen,
+          nivelOrigenOriginal: resp.movimiento.nivelOrigen,
+          destinoActual: resp.movimiento.destino,
+          nivelDestinoActual: resp.movimiento.nivelDestino,
+        },
+      ]);
 
       if (indiceGuiado + 1 >= plan.pasos.length) {
         toast.success('¡Cámara organizada! Todos los traslados quedaron guardados.');
@@ -489,6 +622,84 @@ export function OrganizarView() {
     }
   };
 
+  const confirmarPasoActual = () => {
+    const paso = plan?.pasos[indiceGuiado];
+    if (!paso) return;
+    void ejecutarPasoConDestino(paso.destino, paso.nivelDestino, { manual: false });
+  };
+
+  const seleccionarDestinoManual = (destino: string) => {
+    const paso = plan?.pasos[indiceGuiado];
+    if (!plan || !paso || !estadoMapa) return;
+    if (guardandoPaso || deshaciendoPaso) return;
+
+    const validacion = validarDestinoManual(paso.pallet, paso.origen, destino, estadoMapa);
+    if (!validacion.valido) {
+      toast.error(validacion.motivo ?? 'No se puede ubicar el pallet en esa posición.');
+      return;
+    }
+
+    if (destino !== paso.destino) {
+      const bloqueoFifo = detectarBloqueoFifoEnTorre(paso.pallet, destino, estadoMapa, pallets);
+      if (bloqueoFifo) {
+        setFifoManualPendiente({
+          destino,
+          nivelDestino: validacion.nivelDestino,
+          palletUi: bloqueoFifo.palletUi,
+          bloqueadosUi: bloqueoFifo.bloqueadosUi,
+        });
+        return;
+      }
+    }
+
+    void ejecutarPasoConDestino(destino, validacion.nivelDestino, { manual: true });
+  };
+
+  const deshacerUltimoPaso = async () => {
+    const ultimo = historialConfirmados[historialConfirmados.length - 1];
+    if (!plan || !ultimo) return;
+    if (guardandoPaso || deshaciendoPaso) return;
+
+    setDeshaciendoPaso(true);
+    setEligiendoDestinoManual(false);
+    setFifoManualPendiente(null);
+    try {
+      const resp = await organizacionApi.deshacerPaso({
+        organizacionId: plan.organizacionId,
+        pasoNumero: ultimo.paso.numero,
+        totalPasos: plan.pasos.length,
+        palletId: ultimo.paso.pallet.id,
+        origenOriginal: ultimo.origenOriginal,
+        nivelOrigenOriginal: ultimo.nivelOrigenOriginal,
+        destinoActual: ultimo.destinoActual,
+        nivelDestinoActual: ultimo.nivelDestinoActual,
+        firmaEstado: firmaActual,
+      });
+      setFirmaActual(resp.firmaEstado);
+      setHistorialConfirmados(prev => prev.slice(0, -1));
+      setPasosGuardados(prev => Math.max(0, prev - 1));
+      if (ultimo.planAnterior) {
+        setPlan(ultimo.planAnterior);
+        setIndiceGuiado(ultimo.indiceAnterior ?? 0);
+      } else {
+        setIndiceGuiado(Math.max(0, ultimo.paso.numero - 1));
+      }
+      if (modo === 'completado') setModo('guiado');
+      revalidarVistas();
+      toast.info(
+        `Paso ${ultimo.paso.numero} deshecho: ${ultimo.paso.pallet.lote} volvió a ${describirUbicacion(resp.movimiento.hacia, resp.movimiento.nivelHacia)}`,
+      );
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        await manejarErrorPaso(err);
+      } else {
+        toast.error(formatDeshacerError(err));
+      }
+    } finally {
+      setDeshaciendoPaso(false);
+    }
+  };
+
   const salirModoGuiado = async () => {
     const mensaje = pasosGuardados > 0
       ? `Organización pausada: ${pasosGuardados} ${pasosGuardados === 1 ? 'paso quedó guardado' : 'pasos quedaron guardados'} en la base de datos.`
@@ -499,19 +710,28 @@ export function OrganizarView() {
 
   const pasoActivo = useMemo(() => resolverPasoActivo(plan, modo, indiceGuiado, sim.simPaso), [plan, modo, indiceGuiado, sim.simPaso]);
   const proximoPaso = obtenerProximoPaso(plan, modo, indiceGuiado);
+  const ultimoPasoConfirmado = historialConfirmados.length > 0
+    ? historialConfirmados[historialConfirmados.length - 1].paso
+    : null;
   const estadoMapa = useMemo(
     () => resolverEstadoMapa({ plan, estadosIntermedios, modo, indiceGuiado, simPaso: sim.simPaso }),
     [plan, estadosIntermedios, modo, indiceGuiado, sim.simPaso],
   );
+  const destinosValidos = useMemo(() => {
+    if (modo !== 'guiado' || !eligiendoDestinoManual || !pasoActivo || !estadoMapa) {
+      return new Map<string, number>();
+    }
+    return calcularDestinosManualesValidos(pasoActivo.pallet, pasoActivo.origen, estadoMapa);
+  }, [modo, eligiendoDestinoManual, pasoActivo, estadoMapa]);
   const fueraIds = useMemo(() => new Set((plan?.palletsAfuera ?? []).map(p => p.id)), [plan]);
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-[1520px] mx-auto">
+    <div className="p-3 sm:p-5 lg:p-6 max-w-[1520px] mx-auto">
       <OrganizarHeader
         plan={plan}
         modo={modo}
         loading={loading}
-        guardandoPaso={guardandoPaso}
+        guardandoPaso={guardandoPaso || deshaciendoPaso}
         ayudaOpen={ayudaOpen}
         onOpenConfirm={() => setConfirmOpen(true)}
         onRecalcular={() => void cargarPlan()}
@@ -534,11 +754,15 @@ export function OrganizarView() {
           indiceGuiado,
           pasosGuardados,
           guardandoPaso,
+          deshaciendoPaso,
+          eligiendoDestinoManual,
+          destinosValidos,
           reproduciendo: sim.reproduciendo,
           velocidad: sim.velocidad,
           alertasAbiertas,
           pasoActivo,
           proximoPaso,
+          ultimoPasoConfirmado,
           fueraIds,
           rgb,
           onToggleAlertas: () => setAlertasAbiertas(v => !v),
@@ -546,7 +770,10 @@ export function OrganizarView() {
           onIrAPaso: sim.irAPaso,
           onToggleReproducir: sim.toggleReproducir,
           onCiclarVelocidad: sim.ciclarVelocidad,
-          onConfirmarPaso: () => void confirmarPasoActual(),
+          onConfirmarPaso: confirmarPasoActual,
+          onDeshacerPaso: () => void deshacerUltimoPaso(),
+          onToggleElegirDestino: () => setEligiendoDestinoManual(v => !v),
+          onElegirDestino: seleccionarDestinoManual,
         }}
       />
 
@@ -556,6 +783,27 @@ export function OrganizarView() {
           cancelarRef={cancelarModalRef}
           onCancelar={cerrarConfirm}
           onConfirmar={comenzarOrganizacion}
+        />
+      )}
+
+      {fifoManualPendiente && (
+        <AlertaFIFODialog
+          pallet={fifoManualPendiente.palletUi}
+          lotesMasAntiguos={fifoManualPendiente.bloqueadosUi}
+          titulo="Ubicación fuera de orden FIFO"
+          subtitulo={`El lote ${fifoManualPendiente.palletUi.lote} quedaría sobre uno que debería salir antes`}
+          intro={`En ${fifoManualPendiente.destino} hay pallets que vencen antes (FEFO) y quedarían bloqueados debajo:`}
+          confirmLabel="Ubicar de todos modos"
+          onCancel={() => setFifoManualPendiente(null)}
+          onConfirm={() => {
+            const pending = fifoManualPendiente;
+            setFifoManualPendiente(null);
+            void ejecutarPasoConDestino(pending.destino, pending.nivelDestino, {
+              manual: true,
+              excepcionFifo: true,
+              lotesBloqueados: pending.bloqueadosUi.map(p => p.lote),
+            });
+          }}
         />
       )}
     </div>

@@ -12,15 +12,17 @@ import { ConfirmarReorganizacion } from './ConfirmarReorganizacion';
 import { useReorganizarCamara } from './useReorganizarCamara';
 import { useApp } from '@/components/layout/AppProvider';
 import { BotonTraspasos } from '@/components/traspasos/BotonTraspasos';
+import { AlertaFIFODialog } from '@/components/pallets/AlertaFIFODialog';
 
 export function CamaraView() {
   const { pallets, selectedPallet, selectPallet, reorganizarPallets, logout } = useApp();
   const permissions = usePalletPermissions();
   const {
     modoReorganizar, movingPallet, previewDestino, moves, saving, saveError,
-    confirmOpen, discardOpen, movementSummary, projectedEnCamara, toggleReorganizar,
+    confirmOpen, discardOpen, fifoWarning, movementSummary, projectedEnCamara, toggleReorganizar,
     abrirConfirmacion, confirmarCambios, cancelarConfirmacion,
     abrirDescarte, cancelarDescarte, descartarCambios,
+    confirmarMovimientoFifo, cancelarMovimientoFifo,
     applyDrop, handlePalletClick, setMovingPallet, handleCellDragOver, handleCellDragLeave,
   } = useReorganizarCamara(pallets, selectPallet, reorganizarPallets, logout);
   const { isLoading, error, mutate } = usePallets();
@@ -28,8 +30,8 @@ export function CamaraView() {
   const [busquedaRevision, setBusquedaRevision] = useState(0);
 
   return (
-    <div className="p-4 sm:p-8">
-      <div className="flex flex-col gap-3 mb-6 sm:flex-row sm:items-start sm:justify-between sm:mb-7">
+    <div className="p-3 sm:p-5 lg:p-6">
+      <div className="flex flex-col gap-2.5 mb-3 sm:flex-row sm:items-center sm:justify-between sm:mb-4">
         <div>
           <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>Vista de Cámara</h2>
           <p className="text-gray-400 text-sm">
@@ -144,6 +146,19 @@ export function CamaraView() {
           totalCambios={moves.length}
           onCancelar={cancelarDescarte}
           onDescartar={descartarCambios}
+        />
+      )}
+
+      {fifoWarning && (
+        <AlertaFIFODialog
+          pallet={fifoWarning.move}
+          lotesMasAntiguos={fifoWarning.lotes}
+          titulo="Movimiento fuera de orden FIFO"
+          subtitulo={`El lote ${fifoWarning.move.lote} quedaría sobre uno que debería salir antes`}
+          intro="En la celda destino hay pallets que vencen antes (FEFO) y quedarían bloqueados debajo:"
+          confirmLabel="Mover de todos modos"
+          onCancel={cancelarMovimientoFifo}
+          onConfirm={confirmarMovimientoFifo}
         />
       )}
     </div>

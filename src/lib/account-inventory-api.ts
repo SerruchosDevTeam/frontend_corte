@@ -9,6 +9,7 @@ export interface InventoryRow {
   id: number; lote: string; cerveza: string; envase: string; envaseActivo: boolean;
   cantidad: number; estado: string; bodega: string; posicion: string;
   fechaIngreso: string; fechaEnvasado: string; vencimiento: string;
+  horasMaxFuera?: number;
 }
 export interface PatioPalletDetail {
   id: number; lote: string; cerveza: string; envase: string; cantidad: number;

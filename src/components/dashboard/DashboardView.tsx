@@ -21,14 +21,14 @@ function DashboardKpiRow({ pallets, stockTransito, isJefe }: { pallets: Pallet[]
   const totalTransito = stockTransito || pallets.filter(p => p.estado === 'En Camión').length;
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+    <div className={`grid grid-cols-1 gap-3 mb-4 ${isJefe ? 'md:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)_minmax(0,1fr)]' : 'md:grid-cols-3'}`}>
       {isJefe ? (
-        <div className="bg-gradient-to-br from-purple-500/20 to-indigo-600/25 border border-purple-500/30 rounded-xl p-5 lg:p-6 backdrop-blur-sm">
-          <div className="flex items-center gap-3 mb-3">
-            <div className="p-3 rounded-lg bg-black/20 text-purple-300">
-              <PieChartIcon size={28} />
+        <div className="bg-gradient-to-br from-purple-500/20 to-indigo-600/25 border border-purple-500/30 rounded-xl p-3.5 sm:p-4 backdrop-blur-sm flex flex-col justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="p-1.5 rounded-lg bg-black/20 text-purple-300 shrink-0">
+              <PieChartIcon size={18} />
             </div>
-            <p className="text-gray-200 text-sm">Porcentaje Tipo Cerveza</p>
+            <p className="text-gray-200 text-xs sm:text-sm font-medium">Porcentaje Tipo Cerveza</p>
           </div>
           <DashboardPieChart pallets={pallets} />
         </div>
@@ -79,18 +79,18 @@ export function DashboardView() {
   if (!isAllowed) return null;
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8">
-      <div className="flex flex-col gap-3 mb-6 sm:flex-row sm:items-start sm:justify-between sm:mb-7">
-        <div>
-          <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>PANEL PRINCIPAL</h2>
-          <p className="text-gray-400 text-sm">Control de stock en tiempo real</p>
+    <div className="p-3 sm:p-5 lg:p-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+          <h2 className="text-white text-xl sm:text-2xl font-semibold uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>PANEL PRINCIPAL</h2>
+          <p className="text-gray-400 text-xs sm:text-sm">Control de stock en tiempo real</p>
         </div>
       </div>
 
       <DashboardKpiRow pallets={pallets} stockTransito={stockTransito} isJefe={currentRole === 'JEFE_PLANTA'} />
 
       {/* Cámara de Frío + Lotes Para Despachar — lado a lado en escritorio (xl+); apilados en tablet para no comprimir la grilla */}
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_310px] 2xl:grid-cols-[minmax(0,1fr)_350px] gap-4 items-start">
         <div className="min-w-0" ref={camaraColRef}>
           <CamaraGrid
             pallets={pallets}
@@ -101,7 +101,7 @@ export function DashboardView() {
           />
           <Link
             href="/camara"
-            className="mt-3 w-full py-2.5 text-sm text-gray-400 border border-[#2a2a2a] rounded-xl hover:bg-[#1a1a1a] hover:text-white transition-colors flex items-center justify-center gap-2"
+            className="mt-2.5 w-full py-2 text-xs sm:text-sm text-gray-400 border border-[#2a2a2a] rounded-xl hover:bg-[#1a1a1a] hover:text-white transition-colors flex items-center justify-center gap-2"
           >
             Ver vista completa de cámara
             <ChevronRight size={14} />

@@ -10,9 +10,10 @@ import {
   OctagonAlert,
   Play,
   RefreshCw,
+  Undo2,
   X,
 } from 'lucide-react';
-import type { PlanOrganizacionResponse } from '@/lib/organizacion-api';
+import type { PasoOrganizacion, PlanOrganizacionResponse } from '@/lib/organizacion-api';
 import { formatoHoraLocal, type ModoVista } from './organizarHelpers';
 
 export interface OrganizarHeaderProps {
@@ -44,7 +45,7 @@ export function OrganizarHeader({
     : 'bg-[#1a1a1a] hover:bg-[#252525] text-gray-300 border-[#333]';
 
   return (
-    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between mb-6">
+    <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between mb-3 sm:mb-4">
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2.5 mb-1">
           <div className="w-9 h-9 rounded-lg bg-amber-600/20 border border-amber-500/40 flex items-center justify-center flex-shrink-0">
@@ -190,9 +191,15 @@ export function OrganizarErrorCard({ error, onRetry }: { error: string; onRetry:
 
 export function OrganizarCompletadoBanner({
   pasosGuardados,
+  ultimoPasoConfirmado,
+  deshaciendoPaso,
+  onDeshacerPaso,
   onVerificar,
 }: {
   pasosGuardados: number;
+  ultimoPasoConfirmado?: PasoOrganizacion | null;
+  deshaciendoPaso?: boolean;
+  onDeshacerPaso?: () => void;
   onVerificar: () => void;
 }) {
   return (
@@ -208,10 +215,22 @@ export function OrganizarCompletadoBanner({
         </div>
       </div>
       <div className="flex gap-2.5 flex-wrap">
+        {ultimoPasoConfirmado && onDeshacerPaso && (
+          <button
+            type="button"
+            onClick={onDeshacerPaso}
+            disabled={deshaciendoPaso}
+            className="min-h-12 px-4 py-2.5 rounded-xl bg-[#242424] hover:bg-[#323232] text-amber-200 border border-amber-500/40 font-semibold text-sm flex items-center gap-2 disabled:opacity-50"
+          >
+            {deshaciendoPaso ? <RefreshCw size={16} className="animate-spin" /> : <Undo2 size={16} />}
+            {deshaciendoPaso ? 'Deshaciendo…' : `Deshacer último paso (${ultimoPasoConfirmado.pallet.lote})`}
+          </button>
+        )}
         <button
           type="button"
           onClick={onVerificar}
-          className="min-h-12 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm"
+          disabled={deshaciendoPaso}
+          className="min-h-12 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm disabled:opacity-50"
         >
           Verificar estado actual
         </button>

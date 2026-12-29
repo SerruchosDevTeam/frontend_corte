@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState, ReactNode 
 import { useRouter } from 'next/navigation';
 import useSWR, { useSWRConfig } from 'swr';
 import { CreatePalletDTO, Pallet } from '@/lib/types';
-import { api, ApiError, fetcher } from '@/lib/api';
+import { api, ApiError, ExcepcionFifoPayload, fetcher } from '@/lib/api';
 import { BODEGA2_STOCK_KEY, INVENTORY_KEY } from '@/lib/account-inventory-api';
 import { notify } from '@/lib/notifications';
 import { usePallets, PALLETS_KEY } from '@/hooks/usePallets';
@@ -56,7 +56,7 @@ interface AppContextValue {
   openNuevoIngreso: () => void;
   closeNuevoIngreso: () => void;
   registrarIngreso: (data: CreatePalletDTO) => Promise<void>;
-  reorganizarPallets: (moves: Pallet[], esperado: Pallet[]) => Promise<void>;
+  reorganizarPallets: (moves: Pallet[], esperado: Pallet[], excepcionesFifo?: ExcepcionFifoPayload[]) => Promise<void>;
   actualizarPallet: (pallet: Pallet, nota: string) => Promise<void>;
   devolverPalletAPatio: (pallet: Pallet) => Promise<void>;
   /** US-R5/R7: no despacha directo — abre el RegistroDespachoForm global. */
@@ -220,8 +220,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPalletDespachoId(null);
   };
 
-  const reorganizarPallets = async (moves: Pallet[], esperado: Pallet[]) => {
-    await api.pallets.reorganizar(moves, esperado);
+  const reorganizarPallets = async (moves: Pallet[], esperado: Pallet[], excepcionesFifo?: ExcepcionFifoPayload[]) => {
+    await api.pallets.reorganizar(moves, esperado, excepcionesFifo);
     const updated = esperado.map(pallet => moves.find(move => move.id === pallet.id) ?? pallet);
     await globalMutate(PALLETS_KEY, updated, { revalidate: false });
     revalidate();

@@ -24,22 +24,22 @@ export function KPICard({ title, value, icon: Icon, trend, status = 'normal' }: 
   };
 
   return (
-    <div className={`bg-gradient-to-br ${statusColors[status]} border rounded-xl p-6 backdrop-blur-sm`}>
-      <div className="flex items-start justify-between mb-4">
-        <div className={`p-3.5 rounded-lg bg-black/20 ${iconColors[status]}`}>
-          <Icon size={32} />
+    <div className={`bg-gradient-to-br ${statusColors[status]} border rounded-xl p-4 backdrop-blur-sm flex flex-col justify-between gap-2.5`}>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className={`p-2 rounded-lg bg-black/20 shrink-0 ${iconColors[status]}`}>
+            <Icon size={20} />
+          </div>
+          <p className="text-gray-300 text-xs sm:text-sm font-medium truncate">{title}</p>
         </div>
         {trend && (
-          <span className="text-xs text-gray-400 bg-black/20 px-2 py-1 rounded">
+          <span className="text-[11px] text-gray-300 bg-black/25 px-2 py-0.5 rounded shrink-0">
             {trend}
           </span>
         )}
       </div>
 
-      <div>
-        <p className="text-gray-400 text-sm mb-1">{title}</p>
-        <p className="text-white text-4xl font-bold">{value}</p>
-      </div>
+      <p className="text-white text-3xl font-bold leading-none pl-0.5">{value}</p>
     </div>
   );
 }
