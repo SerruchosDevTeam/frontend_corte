@@ -24,7 +24,7 @@ const menuItems: MenuItem[] = [
   { href: '/dashboard', icon: Home, label: 'Panel principal', roles: ['JEFE_PLANTA', ...REPARTO] },
   { href: '/camara', icon: LayoutGrid, label: 'Vista de Cámara', roles: ['JEFE_PLANTA', ...REPARTO], permiso: 'Ver cámara y alertas' },
   { href: '/organizar', icon: ListOrdered, label: 'Organizar', roles: ['JEFE_PLANTA', ...REPARTO], permiso: 'Ver cámara y alertas' },
-  { href: '/alertas', icon: AlertTriangle, label: 'Alertas FIFO', roles: ['JEFE_PLANTA', ...REPARTO], permiso: 'Ver cámara y alertas' },
+  { href: '/alertas', icon: AlertTriangle, label: 'Alertas', roles: ['JEFE_PLANTA', ...REPARTO], permiso: 'Ver cámara y alertas' },
   { href: '/inventario', icon: Boxes, label: 'Inventario', roles: ['JEFE_PLANTA', ...REPARTO], permiso: 'Consultar inventario' },
   { href: '/patio', icon: Fence, label: 'Patio', roles: ['JEFE_PLANTA', ...REPARTO], permiso: 'Consultar inventario' },
   { href: '/bodega-2', icon: Warehouse, label: 'Bodega 2', roles: ['JEFE_PLANTA', ...REPARTO], permiso: 'Consultar inventario' },

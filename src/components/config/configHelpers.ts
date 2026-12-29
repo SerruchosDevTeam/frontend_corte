@@ -16,6 +16,11 @@ export const ALERTA_TIPOS: Record<AlertaConfig['tipo'], string> = {
   ORDEN: 'FEFO / Orden',
 };
 
+export const ALERTA_STOCK_TIPOS: Record<'STOCK_MINIMO' | 'STOCK_MAXIMO', string> = {
+  STOCK_MINIMO: 'Stock mínimo (avisa si hay muy poco)',
+  STOCK_MAXIMO: 'Stock máximo (avisa si hay demasiado)',
+};
+
 export const PERMISOS_COLS = [
   'Consultar inventario',
   'Ver cámara y alertas',
@@ -51,6 +56,8 @@ export interface EditorFormState {
   tipo: AlertaConfig['tipo'];
   valor: string;
   orden: AlertaConfig['orden'];
+  idCerveza: string;
+  idEnvase: string;
 }
 
 const ENTITY_LABELS: Record<StatusTarget['tipo'], string> = {
@@ -97,9 +104,17 @@ export const getStatusDialogCopy = (target: StatusTarget) => {
   const name = getStatusTargetName(target);
   const title = `¿Seguro de ${verb} ${ENTITY_ARTICLES[target.tipo]} ${name}?`;
   const description = target.tipo === 'alerta'
-    ? `La regla de alerta quedará ${isDeactivating ? 'inactiva' : 'activa'} en la configuración. Sus parámetros se conservarán. La aplicación automática de estas reglas está pendiente.`
+    ? `La alerta quedará ${isDeactivating ? 'inactiva y dejará de evaluarse' : 'activa y se evaluará automáticamente'} en la vista de Alertas y el Panel Principal.`
     : `El tipo de ${target.tipo} quedará ${isDeactivating ? 'inactivo' : 'activo'} en el catálogo. Sus datos y los registros existentes se conservarán. Podrás cambiar su estado nuevamente cuando lo necesites.`;
   return { title, description };
+};
+
+export const formatAlertaAlcance = (row: Pick<AlertaConfig, 'tipo' | 'nombreCerveza' | 'nombreEnvase'>): string => {
+  if (row.tipo === 'VENCIMIENTO' || row.tipo === 'ORDEN') return 'Regla fija del sistema';
+  if (row.nombreCerveza && row.nombreEnvase) return `${row.nombreCerveza} · ${row.nombreEnvase}`;
+  if (row.nombreCerveza) return `${row.nombreCerveza} · Todos los envases`;
+  if (row.nombreEnvase) return `Todos los estilos · ${row.nombreEnvase}`;
+  return 'Todo el inventario';
 };
 
 export const formatAlertaUmbral = (row: AlertaConfig): string => {
@@ -107,8 +122,8 @@ export const formatAlertaUmbral = (row: AlertaConfig): string => {
     return row.orden === 'FEFO' ? 'FEFO · Primero en vencer' : 'FIFO · Primero en ingresar';
   }
   if (row.valor === null) return 'Sin configurar';
-  const unit = row.tipo === 'VENCIMIENTO' ? 'días antes' : 'unidades';
-  return `${row.valor} ${unit}`;
+  if (row.tipo === 'VENCIMIENTO') return `${row.valor} ${row.valor === 1 ? 'día antes' : 'días antes'}`;
+  return `${row.valor} ${row.valor === 1 ? 'pallet' : 'pallets'}`;
 };
 
 export const getColorLabel = (cerveza: Cerveza): string =>
@@ -144,6 +159,8 @@ const alertaInitialState = (base: EditorFormState, row?: AlertaConfig): EditorFo
     tipo: row.tipo,
     valor: row.valor === null ? '' : String(row.valor),
     orden: row.orden,
+    idCerveza: row.idCerveza != null ? String(row.idCerveza) : '',
+    idEnvase: row.idEnvase != null ? String(row.idEnvase) : '',
   };
 };
 
@@ -158,6 +175,8 @@ export const getInitialEditorState = (editor: ConfigEditorTarget): EditorFormSta
     tipo: 'STOCK_MINIMO',
     valor: '',
     orden: 'FEFO',
+    idCerveza: '',
+    idEnvase: '',
   };
 
   if (editor.tipo === 'envase') return envaseInitialState(base, editor.row);
@@ -191,8 +210,17 @@ export const persistEditorChanges = async (
     return;
   }
   const valor = form.tipo === 'ORDEN' ? null : Number(form.valor);
+  const esStock = form.tipo === 'STOCK_MINIMO' || form.tipo === 'STOCK_MAXIMO';
   await configApi.guardarAlerta(
-    { nombre: trimmedName, activo: form.activo, tipo: form.tipo, valor, orden: form.orden },
+    {
+      nombre: trimmedName,
+      activo: form.activo,
+      tipo: form.tipo,
+      valor,
+      orden: form.orden,
+      idCerveza: esStock && form.idCerveza ? Number(form.idCerveza) : null,
+      idEnvase: esStock && form.idEnvase ? Number(form.idEnvase) : null,
+    },
     editor.row?.clave,
   );
 };

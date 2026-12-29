@@ -4,9 +4,10 @@ import { useState, type FormEvent } from 'react';
 import { Bell, BellOff, Beer, CircleCheck, CircleX, Loader2, PackageCheck, PackageX, Settings } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import type { AlertaConfig } from '@/lib/config-api';
+import type { AlertaConfig, Cerveza, Envase } from '@/lib/config-api';
 import { notify } from '@/lib/notifications';
 import {
+  ALERTA_STOCK_TIPOS,
   ALERTA_TIPOS,
   CONFIG_INPUT_CLASS,
   CONFIG_PRIMARY_BTN,
@@ -161,27 +162,84 @@ function CervezaFields({ form, saving, onChange }: FieldUpdaterProps) {
   );
 }
 
-function AlertaFields({ form, onChange }: Omit<FieldUpdaterProps, 'saving'>) {
+function AlertaFields({
+  form,
+  onChange,
+  cervezas = [],
+  envases = [],
+}: Omit<FieldUpdaterProps, 'saving'> & { cervezas?: Cerveza[]; envases?: Envase[] }) {
+  const esStock = form.tipo === 'STOCK_MINIMO' || form.tipo === 'STOCK_MAXIMO';
+  const opcionesTipo = esStock
+    ? Object.entries(ALERTA_STOCK_TIPOS)
+    : Object.entries(ALERTA_TIPOS);
   const umbralLabel = form.tipo === 'VENCIMIENTO'
     ? 'Anticipación al vencimiento (días)'
-    : 'Umbral de stock (unidades)';
+    : form.tipo === 'STOCK_MINIMO'
+      ? 'Stock mínimo (pallets)'
+      : 'Stock máximo (pallets)';
+
+  const cervezasOpciones = cervezas.filter(c => c.activo || String(c.idCerveza) === form.idCerveza);
+  const envasesOpciones = envases.filter(e => e.activo || String(e.idEnvase) === form.idEnvase);
+  const cervezaSel = cervezas.find(c => String(c.idCerveza) === form.idCerveza)?.nombreCerveza;
+  const envaseSel = envases.find(e => String(e.idEnvase) === form.idEnvase)?.nombreEnvase;
+  const alcanceTexto = cervezaSel && envaseSel
+    ? `${cervezaSel} en ${envaseSel}`
+    : cervezaSel
+      ? `${cervezaSel} (todos los envases)`
+      : envaseSel
+        ? `${envaseSel} (todos los estilos)`
+        : 'todo el inventario activo';
 
   return (
     <>
       <label className="block text-sm text-gray-300">
         Tipo de alerta
-        <span className="mt-2 flex items-center bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl px-3 py-2.5 focus-within:border-amber-500">
-          <select
-            value={form.tipo}
-            onChange={e => onChange({ tipo: e.target.value as AlertaConfig['tipo'] })}
-            className="w-full bg-transparent text-white text-sm focus:outline-none"
-          >
-            {Object.entries(ALERTA_TIPOS).map(([value, label]) => (
-              <option key={value} value={value}>{label}</option>
-            ))}
-          </select>
-        </span>
+        <select
+          value={form.tipo}
+          onChange={e => onChange({ tipo: e.target.value as AlertaConfig['tipo'] })}
+          className={CONFIG_INPUT_CLASS}
+        >
+          {opcionesTipo.map(([value, label]) => (
+            <option key={value} value={value}>{label}</option>
+          ))}
+        </select>
       </label>
+
+      {esStock && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label className="block text-sm text-gray-300">
+            Estilo de cerveza
+            <select
+              value={form.idCerveza}
+              onChange={e => onChange({ idCerveza: e.target.value })}
+              className={CONFIG_INPUT_CLASS}
+            >
+              <option value="">Todos los estilos</option>
+              {cervezasOpciones.map(c => (
+                <option key={c.idCerveza} value={String(c.idCerveza)}>
+                  {c.nombreCerveza}{!c.activo ? ' (inactiva)' : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block text-sm text-gray-300">
+            Tipo de envase
+            <select
+              value={form.idEnvase}
+              onChange={e => onChange({ idEnvase: e.target.value })}
+              className={CONFIG_INPUT_CLASS}
+            >
+              <option value="">Todos los envases</option>
+              {envasesOpciones.map(e => (
+                <option key={e.idEnvase} value={String(e.idEnvase)}>
+                  {e.nombreEnvase}{!e.activo ? ' (inactivo)' : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+
       {form.tipo === 'ORDEN' ? (
         <label className="block text-sm text-gray-300">
           Orden de salida
@@ -200,7 +258,7 @@ function AlertaFields({ form, onChange }: Omit<FieldUpdaterProps, 'saving'>) {
           <input
             type="number"
             required
-            min={0}
+            min={esStock ? 1 : 0}
             max={2147483647}
             step={1}
             value={form.valor}
@@ -209,18 +267,29 @@ function AlertaFields({ form, onChange }: Omit<FieldUpdaterProps, 'saving'>) {
           />
         </label>
       )}
+
+      {esStock && (
+        <p className="rounded-lg bg-[#111111] border border-[#2a2a2a] px-3 py-2 text-xs text-gray-300">
+          Avisará en <strong className="text-amber-400">Alertas</strong> cuando el stock activo (Cámara + Patio + Bodega 2) de{' '}
+          <strong className="text-white">{alcanceTexto}</strong>{' '}
+          {form.tipo === 'STOCK_MINIMO' ? 'baje de' : 'supere'}{' '}
+          <strong className="text-white">{form.valor || '0'} {Number(form.valor) === 1 ? 'pallet' : 'pallets'}</strong>.
+        </p>
+      )}
     </>
   );
 }
 
 interface EntityFieldsProps extends FieldUpdaterProps {
   tipo: ConfigEditorTarget['tipo'];
+  cervezas?: Cerveza[];
+  envases?: Envase[];
 }
 
-function EntityFields({ tipo, form, saving, onChange }: EntityFieldsProps) {
+function EntityFields({ tipo, form, saving, onChange, cervezas, envases }: EntityFieldsProps) {
   if (tipo === 'envase') return <EnvaseFields form={form} onChange={onChange} />;
   if (tipo === 'cerveza') return <CervezaFields form={form} saving={saving} onChange={onChange} />;
-  return <AlertaFields form={form} onChange={onChange} />;
+  return <AlertaFields form={form} onChange={onChange} cervezas={cervezas} envases={envases} />;
 }
 
 interface EditorFooterProps {
@@ -246,11 +315,13 @@ function EditorFooter({ saving, error, onClose }: EditorFooterProps) {
 
 interface ConfigEditorDialogProps {
   editor: ConfigEditorTarget;
+  cervezas?: Cerveza[];
+  envases?: Envase[];
   onClose: () => void;
   onSaved: () => Promise<void>;
 }
 
-export function ConfigEditorDialog({ editor, onClose, onSaved }: ConfigEditorDialogProps) {
+export function ConfigEditorDialog({ editor, cervezas, envases, onClose, onSaved }: ConfigEditorDialogProps) {
   const [form, setForm] = useState<EditorFormState>(() => getInitialEditorState(editor));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -305,7 +376,14 @@ export function ConfigEditorDialog({ editor, onClose, onSaved }: ConfigEditorDia
                 className={CONFIG_INPUT_CLASS}
               />
             </label>
-            <EntityFields tipo={editor.tipo} form={form} saving={saving} onChange={updateForm} />
+            <EntityFields
+              tipo={editor.tipo}
+              form={form}
+              saving={saving}
+              onChange={updateForm}
+              cervezas={cervezas}
+              envases={envases}
+            />
             {editor.row && (
               <label className="flex items-center gap-2 text-sm text-gray-300">
                 <input

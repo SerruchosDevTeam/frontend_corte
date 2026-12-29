@@ -1,15 +1,16 @@
 'use client';
 
 import Link from 'next/link';
-import { AlertTriangle, CheckCircle, Clock, Fence, ListChecks, ListOrdered, MapPin, Truck } from 'lucide-react';
+import { AlertTriangle, Boxes, CheckCircle, Clock, Fence, ListChecks, ListOrdered, MapPin, TrendingDown, TrendingUp, Truck } from 'lucide-react';
 import { FIFOStatus, Pallet } from '@/lib/types';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
 import { calcularFueraDeFrio, calcularVencimiento, formatearDiasRestantes } from '@/lib/vencimiento';
 import type { InventoryRow } from '@/lib/account-inventory-api';
+import type { AlertaStockEvaluada } from '@/lib/config-api';
 
 export type EnrichedAlertPallet = Pallet & NonNullable<ReturnType<typeof calcularVencimiento>>;
 export type EnrichedPatioAlert = InventoryRow & NonNullable<ReturnType<typeof calcularFueraDeFrio>>;
-export type AlertFilterTab = 'todos' | FIFOStatus | 'fuera_frio';
+export type AlertFilterTab = 'todos' | FIFOStatus | 'fuera_frio' | 'stock';
 
 const FIFO_CARD_META: Record<FIFOStatus, {
   label: string;
@@ -176,11 +177,12 @@ export function AlertaPalletCard({ pallet, actions }: AlertaPalletCardProps) {
 interface AlertaGroupSectionProps {
   status: FIFOStatus;
   items: EnrichedAlertPallet[];
+  stockItems?: AlertaStockEvaluada[];
   actions: AlertaCardActions;
 }
 
-export function AlertaGroupSection({ status, items, actions }: AlertaGroupSectionProps) {
-  if (items.length === 0) return null;
+export function AlertaGroupSection({ status, items, stockItems = [], actions }: AlertaGroupSectionProps) {
+  if (items.length === 0 && stockItems.length === 0) return null;
   const meta = FIFO_CARD_META[status];
 
   return (
@@ -193,6 +195,7 @@ export function AlertaGroupSection({ status, items, actions }: AlertaGroupSectio
         <div className={`h-px flex-1 ${meta.divider}`} />
       </div>
       <div className="space-y-3">
+        {stockItems.map(item => <AlertaStockCard key={item.clave} item={item} />)}
         {items.map(pallet => <AlertaPalletCard key={pallet.id} pallet={pallet} actions={actions} />)}
       </div>
     </div>
@@ -200,12 +203,110 @@ export function AlertaGroupSection({ status, items, actions }: AlertaGroupSectio
 }
 
 interface AlertasHeaderProps {
-  counts: { total: number; criticos: number; preventivos: number; optimos: number; fueraFrio: number };
+  counts: {
+    total: number;
+    criticos: number;
+    preventivos: number;
+    optimos: number;
+    fueraFrio: number;
+    stockTotal: number;
+    stockActivas: number;
+  };
   filter: AlertFilterTab;
   selecting: boolean;
   canSelect: boolean;
   onStartSelecting: () => void;
   onFilterChange: (tab: AlertFilterTab) => void;
+}
+
+export function formatAlcanceStock(item: Pick<AlertaStockEvaluada, 'nombreCerveza' | 'nombreEnvase'>): string {
+  if (item.nombreCerveza && item.nombreEnvase) return `${item.nombreCerveza} · ${item.nombreEnvase}`;
+  if (item.nombreCerveza) return `${item.nombreCerveza} · Todos los envases`;
+  if (item.nombreEnvase) return `Todos los estilos · ${item.nombreEnvase}`;
+  return 'Todo el inventario activo';
+}
+
+const formatPallets = (cantidad: number): string =>
+  `${cantidad} ${cantidad === 1 ? 'pallet' : 'pallets'}`;
+
+export function AlertaStockCard({ item }: { item: AlertaStockEvaluada }) {
+  const esMin = item.tipo === 'STOCK_MINIMO';
+  const esCritico = item.severidad === 'critico';
+  const esOptimo = item.severidad === 'activo';
+  const Icon = esOptimo ? CheckCircle : esMin ? TrendingDown : TrendingUp;
+  const badgeText = esOptimo
+    ? 'ÓPTIMO'
+    : esCritico
+      ? (esMin ? 'CRÍTICO · STOCK BAJO' : 'CRÍTICO · SOBRESTOCK')
+      : (esMin ? 'PREVENTIVO · STOCK BAJO' : 'PREVENTIVO · SOBRESTOCK');
+  const badgeClass = esOptimo
+    ? 'bg-emerald-600 text-white'
+    : esCritico
+      ? 'bg-red-500 text-white'
+      : 'bg-amber-500 text-black';
+  const toneText = esOptimo ? 'text-emerald-400' : esCritico ? 'text-red-400' : 'text-amber-400';
+  const barColor = esOptimo ? 'bg-emerald-500' : esCritico ? 'bg-red-500' : 'bg-amber-500';
+  const pct = item.umbral > 0
+    ? Math.max(0, Math.min(100, Math.round((item.stockActual / item.umbral) * 100)))
+    : 100;
+  const barWidth = esOptimo ? (esMin ? 100 : pct) : (esMin ? pct : 100);
+  const resumenComparacion = esOptimo
+    ? esMin
+      ? `${formatPallets(item.stockActual)} actuales · mínimo ${formatPallets(item.umbral)} (cumple)`
+      : `${formatPallets(item.stockActual)} actuales · máximo ${formatPallets(item.umbral)} (dentro del límite)`
+    : esMin
+      ? `${formatPallets(item.stockActual)} actuales · mínimo ${formatPallets(item.umbral)} (faltan ${formatPallets(item.diferencia)})`
+      : `${formatPallets(item.stockActual)} actuales · máximo ${formatPallets(item.umbral)} (excede por ${formatPallets(item.diferencia)})`;
+
+  return (
+    <div className="border border-[#2a2a2a] bg-[#1a1a1a] rounded-xl p-4">
+      <div className="flex items-start justify-between gap-2 mb-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <Icon size={16} className={`${toneText} shrink-0`} />
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+            <span className="text-white font-semibold">{item.nombre}</span>
+            <span className="text-gray-400 text-sm">· {formatAlcanceStock(item)}</span>
+          </div>
+        </div>
+        <span className={`px-2 py-0.5 rounded text-xs font-bold shrink-0 ${badgeClass}`}>
+          {badgeText}
+        </span>
+      </div>
+
+      <div className="mb-3">
+        <div className="flex flex-wrap justify-between gap-1 text-xs text-gray-500 mb-1">
+          <span>{esMin ? 'Nivel respecto al mínimo' : 'Nivel respecto al máximo'}</span>
+          <span className={`font-semibold ${toneText}`}>{resumenComparacion}</span>
+        </div>
+        <div className="w-full bg-black/30 rounded-full h-2">
+          <div className={`h-2 rounded-full ${barColor}`} style={{ width: `${barWidth}%` }} />
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-400 mb-3">
+        <span>Cámara: <span className="text-gray-200 font-medium">{formatPallets(item.desglose.camara)}</span></span>
+        <span>Patio: <span className="text-gray-200 font-medium">{formatPallets(item.desglose.patio)}</span></span>
+        <span>Bodega 2: <span className="text-gray-200 font-medium">{formatPallets(item.desglose.bodega2)}</span></span>
+      </div>
+
+      <div className="flex gap-2">
+        <Link
+          href="/inventario"
+          className="flex-1 py-2.5 text-xs text-gray-300 border border-[#3a3a3a] rounded-lg hover:bg-[#252525] hover:text-white transition-colors flex items-center justify-center gap-1.5"
+        >
+          <Boxes size={13} />
+          Ver en Inventario
+        </Link>
+        <Link
+          href="/patio"
+          className="flex-1 py-2.5 text-xs text-amber-200 border border-amber-500/40 bg-amber-500/10 rounded-lg hover:bg-amber-500/20 transition-colors font-semibold flex items-center justify-center gap-1.5"
+        >
+          <Fence size={13} />
+          Ir a Patio
+        </Link>
+      </div>
+    </div>
+  );
 }
 
 export function AlertaPatioCard({ item }: { item: EnrichedPatioAlert }) {
@@ -287,6 +388,7 @@ export function AlertasHeader({
     { id: 'preventivo', label: 'Preventivo', count: counts.preventivos, color: 'text-amber-400' },
     { id: 'activo', label: 'Óptimo', count: counts.optimos, color: 'text-emerald-400' },
     { id: 'fuera_frio', label: 'Fuera de frío (Patio)', count: counts.fueraFrio, color: 'text-orange-400' },
+    { id: 'stock', label: 'Stock (mín/máx)', count: counts.stockTotal, color: 'text-purple-400' },
   ];
 
   return (
@@ -301,10 +403,10 @@ export function AlertasHeader({
               className="text-white text-xl sm:text-2xl font-semibold uppercase tracking-wider"
               style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}
             >
-              Alertas FIFO
+              Alertas
             </h2>
           </div>
-          <p className="text-gray-400 text-sm">Prioridad de salida por vencimiento y fecha de ingreso</p>
+          <p className="text-gray-400 text-sm">Nivel de riesgo por vencimiento, stock mínimo/máximo y pallets fuera de frío</p>
         </div>
         {!selecting && (
           <button
@@ -340,6 +442,16 @@ export function AlertasHeader({
             <Fence size={13} className="text-orange-400" />
             <span className="text-orange-300 font-semibold text-sm">{counts.fueraFrio} en patio (fuera de frío)</span>
           </div>
+        )}
+        {counts.stockActivas > 0 && (
+          <button
+            type="button"
+            onClick={() => onFilterChange('stock')}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-500/15 border border-purple-500/35 rounded-lg hover:bg-purple-500/25 transition-colors"
+          >
+            <Boxes size={13} className="text-purple-300" />
+            <span className="text-purple-300 font-semibold text-sm">{counts.stockActivas} alertas de stock</span>
+          </button>
         )}
       </div>
 

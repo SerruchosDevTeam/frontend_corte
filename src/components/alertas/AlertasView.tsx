@@ -1,11 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { AlertTriangle, CheckCircle, RefreshCw } from 'lucide-react';
+import Link from 'next/link';
+import { AlertTriangle, CheckCircle, RefreshCw, Settings } from 'lucide-react';
 import useSWR, { useSWRConfig } from 'swr';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { locationInventory } from '@/lib/account-inventory-api';
+import { ALERTAS_STOCK_KEY, configApi, type AlertaStockEvaluada } from '@/lib/config-api';
 import { PALLETS_KEY, usePallets } from '@/hooks/usePallets';
 import { ACTIVIDAD_KEY } from '@/hooks/useActividad';
 import { DespacharVarios } from '@/components/pallets/DespacharVarios';
@@ -18,6 +20,7 @@ import {
   AlertaGroupSection,
   AlertaPalletCard,
   AlertaPatioCard,
+  AlertaStockCard,
   AlertasHeader,
   type AlertFilterTab,
   type EnrichedAlertPallet,
@@ -35,8 +38,13 @@ const enrichAndSortPallets = (palletsActivos: Pallet[]): EnrichedAlertPallet[] =
 interface AlertasListBodyProps {
   filter: AlertFilterTab;
   byStatus: Record<'critico' | 'preventivo' | 'activo', EnrichedAlertPallet[]>;
+  stockByStatus: Record<'critico' | 'preventivo' | 'activo', AlertaStockEvaluada[]>;
   filtered: EnrichedAlertPallet[];
+  filteredStock: AlertaStockEvaluada[];
   patioAlerts: EnrichedPatioAlert[];
+  stockEvaluadas: AlertaStockEvaluada[];
+  reglasStockActivas: number;
+  canConfig: boolean;
   isLoading: boolean;
   hasError: boolean;
   onRetry: () => void;
@@ -47,8 +55,13 @@ interface AlertasListBodyProps {
 function AlertasListBody({
   filter,
   byStatus,
+  stockByStatus,
   filtered,
+  filteredStock,
   patioAlerts,
+  stockEvaluadas,
+  reglasStockActivas,
+  canConfig,
   isLoading,
   hasError,
   onRetry,
@@ -59,7 +72,7 @@ function AlertasListBody({
     return (
       <div className="flex-1 flex flex-col items-center justify-center px-4 py-12 text-gray-400">
         <RefreshCw size={26} className="animate-spin text-amber-400 mb-3" />
-        <p className="text-sm">Cargando alertas FIFO…</p>
+        <p className="text-sm">Cargando alertas…</p>
       </div>
     );
   }
@@ -99,6 +112,38 @@ function AlertasListBody({
     );
   }
 
+  if (filter === 'stock') {
+    return (
+      <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-4">
+        {stockEvaluadas.length === 0 ? (
+          <div className="text-center py-12 text-gray-500">
+            <CheckCircle size={36} className="mx-auto mb-3 text-emerald-500/70" />
+            <p className="text-sm text-gray-300">
+              {reglasStockActivas > 0
+                ? 'Todo el inventario está dentro de los límites de stock configurados'
+                : 'No hay reglas activas de stock mínimo o máximo configuradas'}
+            </p>
+            {canConfig && (
+              <Link
+                href="/config"
+                className="inline-flex items-center gap-1.5 mt-4 px-4 py-2 rounded-lg border border-[#3a3a3a] text-xs text-amber-400 hover:bg-[#252525] transition-colors"
+              >
+                <Settings size={13} />
+                Configurar alertas de stock
+              </Link>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-5">
+            <AlertaGroupSection status="critico" items={[]} stockItems={stockByStatus.critico} actions={actions} />
+            <AlertaGroupSection status="preventivo" items={[]} stockItems={stockByStatus.preventivo} actions={actions} />
+            <AlertaGroupSection status="activo" items={[]} stockItems={stockByStatus.activo} actions={actions} />
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-4">
       {hasMissingExpiration && (
@@ -109,20 +154,21 @@ function AlertasListBody({
 
       {filter === 'todos' ? (
         <div className="space-y-5">
-          <AlertaGroupSection status="critico" items={byStatus.critico} actions={actions} />
-          <AlertaGroupSection status="preventivo" items={byStatus.preventivo} actions={actions} />
-          <AlertaGroupSection status="activo" items={byStatus.activo} actions={actions} />
+          <AlertaGroupSection status="critico" items={byStatus.critico} stockItems={stockByStatus.critico} actions={actions} />
+          <AlertaGroupSection status="preventivo" items={byStatus.preventivo} stockItems={stockByStatus.preventivo} actions={actions} />
+          <AlertaGroupSection status="activo" items={byStatus.activo} stockItems={stockByStatus.activo} actions={actions} />
         </div>
       ) : (
         <div className="space-y-3">
+          {filteredStock.map(item => <AlertaStockCard key={item.clave} item={item} />)}
           {filtered.map(pallet => <AlertaPalletCard key={pallet.id} pallet={pallet} actions={actions} />)}
         </div>
       )}
 
-      {filtered.length === 0 && (
+      {filtered.length === 0 && filteredStock.length === 0 && (
         <div className="text-center py-12 text-gray-500">
           <CheckCircle size={36} className="mx-auto mb-3 text-gray-600" />
-          <p className="text-sm">No hay pallets en este estado</p>
+          <p className="text-sm">No hay alertas ni pallets en este estado</p>
         </div>
       )}
     </div>
@@ -153,7 +199,7 @@ function SelectionBar({ selectedCount, onCancel, onDispatch }: SelectionBarProps
 }
 
 const isRelatedAlertKey = (key: unknown): boolean =>
-  key === PALLETS_KEY || key === ACTIVIDAD_KEY || key === '/pallets/lista';
+  key === PALLETS_KEY || key === ACTIVIDAD_KEY || key === '/pallets/lista' || key === ALERTAS_STOCK_KEY;
 
 const groupAlertsByStatus = (enriched: EnrichedAlertPallet[]) => ({
   critico: enriched.filter(p => p.fifo === 'critico'),
@@ -162,11 +208,16 @@ const groupAlertsByStatus = (enriched: EnrichedAlertPallet[]) => ({
 });
 
 export function AlertasView() {
-  const { pallets, verEnCamara, despacharPallet, selectPallet } = useApp();
+  const { pallets, verEnCamara, despacharPallet, selectPallet, hasPermission } = useApp();
   const { isLoading, error, mutate: revalidatePallets } = usePallets();
   const { data: patioData, mutate: revalidatePatio } = useSWR(
     ['inventario-ubicacion', 'patio'],
     () => locationInventory('patio'),
+  );
+  const { data: stockData, mutate: revalidateStock } = useSWR(
+    ALERTAS_STOCK_KEY,
+    configApi.alertasStock,
+    { refreshInterval: 30000, revalidateOnMount: true },
   );
   const { mutate } = useSWRConfig();
   const [filter, setFilter] = useState<AlertFilterTab>('todos');
@@ -198,7 +249,16 @@ export function AlertasView() {
   const selected = palletsActivos.filter(p => selectedIds.includes(p.id));
   const enriched = enrichAndSortPallets(palletsActivos);
   const byStatus = groupAlertsByStatus(enriched);
-  const filtered = filter === 'todos' ? enriched : filter === 'fuera_frio' ? [] : byStatus[filter];
+  const stockEvaluadas = stockData?.evaluadas ?? stockData?.alertas ?? [];
+  const stockByStatus = {
+    critico: stockEvaluadas.filter(a => a.severidad === 'critico'),
+    preventivo: stockEvaluadas.filter(a => a.severidad === 'preventivo'),
+    activo: stockEvaluadas.filter(a => a.severidad === 'activo'),
+  };
+  const stockActivas = stockByStatus.critico.length + stockByStatus.preventivo.length;
+  const filtered = filter === 'todos' ? enriched : (filter === 'fuera_frio' || filter === 'stock') ? [] : byStatus[filter];
+  const filteredStock = filter === 'todos' ? stockEvaluadas : (filter === 'fuera_frio' || filter === 'stock') ? [] : stockByStatus[filter];
+  const reglasStockActivas = stockData?.reglasActivas ?? 0;
   const patioAlerts: EnrichedPatioAlert[] = (patioData?.rows ?? [])
     .filter(row => row.estado === 'PATIO')
     .flatMap(row => {
@@ -220,18 +280,20 @@ export function AlertasView() {
     <div className="h-full flex flex-col">
       <AlertasHeader
         counts={{
-          total: enriched.length,
-          criticos: byStatus.critico.length,
-          preventivos: byStatus.preventivo.length,
-          optimos: byStatus.activo.length,
+          total: enriched.length + stockEvaluadas.length,
+          criticos: byStatus.critico.length + stockByStatus.critico.length,
+          preventivos: byStatus.preventivo.length + stockByStatus.preventivo.length,
+          optimos: byStatus.activo.length + stockByStatus.activo.length,
           fueraFrio: patioAlerts.length,
+          stockTotal: stockEvaluadas.length,
+          stockActivas,
         }}
         filter={filter}
         selecting={selecting}
-        canSelect={palletsActivos.length > 0 && filter !== 'fuera_frio'}
+        canSelect={palletsActivos.length > 0 && filter !== 'fuera_frio' && filter !== 'stock'}
         onStartSelecting={() => setSelecting(true)}
         onFilterChange={tab => {
-          if (tab === 'fuera_frio' && selecting) cancelSelection();
+          if ((tab === 'fuera_frio' || tab === 'stock') && selecting) cancelSelection();
           setFilter(tab);
         }}
       />
@@ -239,13 +301,19 @@ export function AlertasView() {
       <AlertasListBody
         filter={filter}
         byStatus={byStatus}
+        stockByStatus={stockByStatus}
         filtered={filtered}
+        filteredStock={filteredStock}
         patioAlerts={patioAlerts}
+        stockEvaluadas={stockEvaluadas}
+        reglasStockActivas={reglasStockActivas}
+        canConfig={hasPermission('Configuración')}
         isLoading={isLoading && pallets.length === 0}
         hasError={Boolean(error) && pallets.length === 0}
         onRetry={() => {
           void revalidatePallets();
           void revalidatePatio();
+          void revalidateStock();
         }}
         hasMissingExpiration={enriched.length < palletsActivos.length}
         actions={cardActions}

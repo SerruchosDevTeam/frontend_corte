@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import useSWR from 'swr';
 import { Home, Package, AlertTriangle, Truck, ChevronRight, PieChart as PieChartIcon } from 'lucide-react';
 import { KPICard } from './KPICard';
 import { DashboardPieChart } from './DashboardPieChart';
@@ -11,14 +12,26 @@ import { useApp } from '@/components/layout/AppProvider';
 import { useRequireRole } from '@/hooks/useRequireRole';
 import { calcularEstadoFIFO } from '@/lib/fifo';
 import { CAMARA_CAPACIDAD } from '@/lib/constants';
+import { ALERTAS_STOCK_KEY, configApi } from '@/lib/config-api';
 
 import type { Pallet } from '@/lib/types';
 
 function DashboardKpiRow({ pallets, stockTransito, isJefe }: { pallets: Pallet[]; stockTransito: number; isJefe: boolean }) {
+  const { data: stockData } = useSWR(ALERTAS_STOCK_KEY, configApi.alertasStock, { refreshInterval: 30000 });
   const enCamara = pallets.filter(p => p.estado === 'En Cámara');
   const capacidadPct = Math.round((enCamara.length / CAMARA_CAPACIDAD) * 100);
-  const alertasCriticas = enCamara.filter(p => calcularEstadoFIFO(p) === 'critico').length;
+  const alertasCriticasFifo = enCamara.filter(p => calcularEstadoFIFO(p) === 'critico').length;
+  const alertasStock = stockData?.alertas.length ?? 0;
+  const totalAlertas = alertasCriticasFifo + alertasStock;
   const totalTransito = stockTransito || pallets.filter(p => p.estado === 'En Camión').length;
+  const alertasTrend =
+    totalAlertas === 0
+      ? 'Sin alertas activas'
+      : alertasStock > 0 && alertasCriticasFifo > 0
+        ? `${alertasCriticasFifo} FIFO · ${alertasStock} de stock`
+        : alertasStock > 0
+          ? `${alertasStock} alerta${alertasStock === 1 ? '' : 's'} de stock`
+          : 'Requieren atención';
 
   return (
     <div className={`grid grid-cols-1 gap-3 mb-4 ${isJefe ? 'md:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)_minmax(0,1fr)]' : 'md:grid-cols-3'}`}>
@@ -42,11 +55,11 @@ function DashboardKpiRow({ pallets, stockTransito, isJefe }: { pallets: Pallet[]
         />
       )}
       <KPICard
-        title="Alertas Críticas FIFO"
-        value={alertasCriticas}
+        title="Alertas Activas"
+        value={totalAlertas}
         icon={AlertTriangle}
-        trend={alertasCriticas > 0 ? 'Requieren atención' : 'Sin alertas activas'}
-        status={alertasCriticas > 0 ? 'critical' : 'normal'}
+        trend={alertasTrend}
+        status={totalAlertas > 0 ? 'critical' : 'normal'}
       />
       <KPICard
         title="Stock en Tránsito"

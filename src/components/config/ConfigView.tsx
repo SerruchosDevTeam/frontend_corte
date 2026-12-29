@@ -6,7 +6,7 @@ import { Bell, Beer, Loader2, Package, Pencil, Plus, Settings, ShieldCheck } fro
 import { COLORES_CERVEZA_KEY } from '@/hooks/useColoresCerveza';
 import { BODEGA2_STOCK_KEY } from '@/lib/account-inventory-api';
 import { notify } from '@/lib/notifications';
-import { configApi, type AlertaConfig, type CargoPermisos, type Cerveza, type Envase, type PermisoItem } from '@/lib/config-api';
+import { ALERTAS_STOCK_KEY, configApi, type AlertaConfig, type CargoPermisos, type Cerveza, type Envase, type PermisoItem } from '@/lib/config-api';
 import {
   ALERTA_TIPOS,
   CONFIG_CELL_CLASS,
@@ -14,6 +14,7 @@ import {
   CONFIG_SECONDARY_BTN,
   ConfigEditorTarget,
   StatusTarget,
+  formatAlertaAlcance,
   formatAlertaUmbral,
   getColorLabel,
   getStatusTargetName,
@@ -155,6 +156,7 @@ const applyStatusChange = async (target: StatusTarget, mutators: StatusMutators)
   }
   const updated = await configApi.estadoAlerta(target.row.clave, activo);
   await mutators.alertas(rows => rows?.map(r => (r.clave === updated.clave ? updated : r)), { revalidate: false });
+  await mutate(ALERTAS_STOCK_KEY);
 };
 
 interface PermisosSectionProps {
@@ -244,7 +246,7 @@ const refreshCatalog = async (kind: ConfigEditorTarget['tipo'], mutators: Status
   try {
     if (kind === 'envase') await Promise.all([mutators.envases(), mutate('config/envases-activos'), mutate(BODEGA2_STOCK_KEY)]);
     if (kind === 'cerveza') await Promise.all([mutators.cervezas(), mutate(COLORES_CERVEZA_KEY), mutate('config/cervezas-activas')]);
-    if (kind === 'alerta') await mutators.alertas();
+    if (kind === 'alerta') await Promise.all([mutators.alertas(), mutate(ALERTAS_STOCK_KEY)]);
   } catch {
     notify.error('Los cambios se guardaron, pero falló la actualización de la lista. Usa Reintentar.');
   }
@@ -268,6 +270,7 @@ interface CatalogTableSectionProps<T> {
   onNew: () => void;
   onEdit: (row: T) => void;
   onToggleStatus: (row: T) => void;
+  banner?: ReactNode;
 }
 
 function CatalogTableSection<T>({
@@ -288,6 +291,7 @@ function CatalogTableSection<T>({
   onNew,
   onEdit,
   onToggleStatus,
+  banner,
 }: CatalogTableSectionProps<T>) {
   return (
     <Section
@@ -296,6 +300,7 @@ function CatalogTableSection<T>({
       icon={icon}
       action={<button className={CONFIG_PRIMARY_BTN} onClick={onNew}><Plus size={16} />{newLabel}</button>}
     >
+      {banner}
       <Table title={title} headers={[...headers, 'Estado', 'Editar']}>
         {rows?.map(row => {
           const label = getRowLabel(row);
@@ -342,6 +347,7 @@ const renderAlertaCells = (row: AlertaConfig) => (
   <>
     <td className={CONFIG_CELL_CLASS}>{row.nombre}</td>
     <td className={CONFIG_CELL_CLASS}>{ALERTA_TIPOS[row.tipo]}</td>
+    <td className={CONFIG_CELL_CLASS}>{formatAlertaAlcance(row)}</td>
     <td className={CONFIG_CELL_CLASS}><span className="text-amber-400">{formatAlertaUmbral(row)}</span></td>
   </>
 );
@@ -370,6 +376,8 @@ interface ConfigDialogsProps {
   savingStatus: boolean;
   statusError: string;
   editor: ConfigEditorTarget | null;
+  cervezas?: Cerveza[];
+  envases?: Envase[];
   onCloseStatus: () => void;
   onConfirmStatus: () => void;
   onCloseEditor: () => void;
@@ -381,6 +389,8 @@ function ConfigDialogs({
   savingStatus,
   statusError,
   editor,
+  cervezas,
+  envases,
   onCloseStatus,
   onConfirmStatus,
   onCloseEditor,
@@ -400,6 +410,8 @@ function ConfigDialogs({
       {editor && (
         <ConfigEditorDialog
           editor={editor}
+          cervezas={cervezas}
+          envases={envases}
           onClose={onCloseEditor}
           onSaved={() => onSavedEditor(editor.tipo)}
         />
@@ -517,10 +529,10 @@ export function ConfigView() {
 
       <CatalogTableSection
         title="Tipos de alertas"
-        description="Reglas guardadas para stock, vencimiento y orden de salida. Su aplicación automática está pendiente."
+        description="Configura alertas de stock mínimo o máximo por estilo, envase o ambos; se muestran automáticamente en Alertas y el Panel Principal."
         icon={<Bell size={18} />}
-        newLabel="Nueva alerta"
-        headers={['Alerta', 'Tipo', 'Umbral / Orden']}
+        newLabel="Nueva alerta de stock"
+        headers={['Alerta', 'Tipo', 'Aplica a', 'Umbral']}
         rows={alertas.data}
         isLoading={alertas.isLoading}
         error={alertas.error}
@@ -533,6 +545,13 @@ export function ConfigView() {
         onNew={() => setEditor({ tipo: 'alerta' })}
         onEdit={row => setEditor({ tipo: 'alerta', row })}
         onToggleStatus={row => openStatus({ tipo: 'alerta', row })}
+        banner={
+          <div className="px-4 py-3 bg-[#151515] border-b border-[#2a2a2a] flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-gray-300">
+            <span className="font-semibold text-amber-400">Reglas fijas activas:</span>
+            <span>• <strong>Vencimiento (FEFO):</strong> Crítico ≤ 7 días · Preventivo ≤ 14 días</span>
+            <span>• <strong>Orden FIFO y Patio:</strong> Pop-up al mover/despachar + límite fuera de frío por estilo</span>
+          </div>
+        }
       />
 
       <ConfigDialogs
@@ -540,6 +559,8 @@ export function ConfigView() {
         savingStatus={savingStatus}
         statusError={statusError}
         editor={editor}
+        cervezas={cervezas.data}
+        envases={envases.data}
         onCloseStatus={() => setStatusTarget(null)}
         onConfirmStatus={confirmStatus}
         onCloseEditor={() => setEditor(null)}
