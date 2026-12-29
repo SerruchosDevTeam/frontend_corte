@@ -82,7 +82,7 @@ const RUTAS: RutaTraspaso[] = [
     origen: 'BODEGA_2',
     destino: 'PATIO',
     titulo: 'Bodega 2 → Patio',
-    subtitulo: 'Arma pallets automáticos (máx. 72 cajas/lote) hacia Patio',
+    subtitulo: 'Arma pallets automáticos respetando el máximo por pallet hacia Patio',
   },
   {
     origen: 'BODEGA_2',
@@ -145,7 +145,9 @@ export function TraspasosModal({
     ['inventario-ubicacion', 'patio'],
     () => locationInventory('patio'),
   );
-  const { data: bodega2Data, isLoading: loadingBodega2 } = useSWR(BODEGA2_STOCK_KEY, bodega2Stock);
+  const { data: bodega2Data, isLoading: loadingBodega2 } = useSWR(BODEGA2_STOCK_KEY, bodega2Stock, {
+    revalidateOnMount: true,
+  });
 
   const palletsEnCamara = useMemo(
     () => camaraPallets.filter(p => p.estado === 'En Cámara'),

@@ -214,11 +214,12 @@ interface RowActionsCellsProps {
   row: InventoryRow;
   isPatio: boolean;
   editar: boolean;
+  traspasar: boolean;
   onOpenDetail: (id: number) => void;
   onOpenTraspaso: (id: number) => void;
 }
 
-function RowActionsCells({ row, isPatio, editar, onOpenDetail, onOpenTraspaso }: RowActionsCellsProps) {
+function RowActionsCells({ row, isPatio, editar, traspasar, onOpenDetail, onOpenTraspaso }: RowActionsCellsProps) {
   if (!isPatio) {
     return (
       <td className={`px-3 py-2 pr-4 sm:pr-8 ${STICKY_ACTIONS_CLASS}`}>
@@ -240,7 +241,7 @@ function RowActionsCells({ row, isPatio, editar, onOpenDetail, onOpenTraspaso }:
       </td>
       <td className="px-3 py-2">{editar && <EliminarPalletButton id={row.id} lote={row.lote} />}</td>
       <td className="px-3 py-2 pr-4 sm:pr-8">
-        {editar && (
+        {traspasar && (
           <button
             type="button"
             onClick={() => onOpenTraspaso(row.id)}
@@ -260,12 +261,13 @@ interface UbicacionRowProps {
   row: InventoryRow;
   isPatio: boolean;
   editar: boolean;
+  traspasar: boolean;
   badgeStyle: React.CSSProperties;
   onOpenDetail: (id: number) => void;
   onOpenTraspaso: (id: number) => void;
 }
 
-function UbicacionRow({ row, isPatio, editar, badgeStyle, onOpenDetail, onOpenTraspaso }: UbicacionRowProps) {
+function UbicacionRow({ row, isPatio, editar, traspasar, badgeStyle, onOpenDetail, onOpenTraspaso }: UbicacionRowProps) {
   const alignClass = isPatio ? 'text-center' : '';
   const envaseFlex = isPatio ? 'inline-flex justify-center' : 'flex';
 
@@ -302,7 +304,7 @@ function UbicacionRow({ row, isPatio, editar, badgeStyle, onOpenDetail, onOpenTr
       <td className="px-4 py-3.5 whitespace-nowrap">
         <VencimientoCell row={row} isPatio={isPatio} />
       </td>
-      <RowActionsCells row={row} isPatio={isPatio} editar={editar} onOpenDetail={onOpenDetail} onOpenTraspaso={onOpenTraspaso} />
+      <RowActionsCells row={row} isPatio={isPatio} editar={editar} traspasar={traspasar} onOpenDetail={onOpenDetail} onOpenTraspaso={onOpenTraspaso} />
     </tr>
   );
 }
@@ -326,6 +328,7 @@ interface UbicacionTableBodyProps {
   filtered: InventoryRow[];
   headers: string[];
   editar: boolean;
+  traspasar: boolean;
   badge: (cerveza: string) => React.CSSProperties;
   onOpenDetail: (id: number) => void;
   onOpenTraspaso: (id: number) => void;
@@ -340,6 +343,7 @@ function UbicacionTableBody({
   filtered,
   headers,
   editar,
+  traspasar,
   badge,
   onOpenDetail,
   onOpenTraspaso,
@@ -379,6 +383,7 @@ function UbicacionTableBody({
               row={row}
               isPatio={isPatio}
               editar={editar}
+              traspasar={traspasar}
               badgeStyle={badge(row.cerveza)}
               onOpenDetail={onOpenDetail}
               onOpenTraspaso={onOpenTraspaso}
@@ -443,7 +448,7 @@ export function InventarioUbicacion({ location, title }: { location: LocationKin
   const { mutate: globalMutate } = useSWRConfig();
   const { badge } = useColoresCerveza();
   const { isLoggedIn, sessionReady } = useApp();
-  const { editar } = usePalletPermissions();
+  const { editar, ingresar, traspasar } = usePalletPermissions();
   const { data, error, isLoading, isValidating, mutate } = useSWR(
     ['inventario-ubicacion', location],
     () => locationInventory(location),
@@ -459,8 +464,8 @@ export function InventarioUbicacion({ location, title }: { location: LocationKin
   const cerrarDetalle = useCallback(() => setDetallePalletId(null), []);
 
   const isPatio = location === 'patio';
-  // HU-09 CA-01: todos los cargos registran ingresos en Patio.
-  const canRegisterPatio = isPatio && sessionReady && isLoggedIn;
+  // Respeta el permiso dinámico «Registrar ingresos».
+  const canRegisterPatio = isPatio && sessionReady && isLoggedIn && ingresar;
   const rows = data?.rows ?? [];
   const filtered = filterLocationRows({ rows, search, envase, sort });
   const headers = isPatio ? PATIO_HEADERS : BODEGA2_HEADERS;
@@ -499,6 +504,7 @@ export function InventarioUbicacion({ location, title }: { location: LocationKin
         filtered={filtered}
         headers={headers}
         editar={editar}
+        traspasar={traspasar}
         badge={badge}
         onOpenDetail={setDetallePalletId}
         onOpenTraspaso={setTraspasoPalletId}

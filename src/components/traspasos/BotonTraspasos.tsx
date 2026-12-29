@@ -13,10 +13,10 @@ interface BotonTraspasosProps {
 
 // HU-18 CA-03 y CA-05: botón principal «TRASPASOS» visible solo para Encargado de calidad y Jefe de Planta.
 export function BotonTraspasos({ origenInicial, className = '' }: BotonTraspasosProps) {
-  const { editar } = usePalletPermissions();
+  const { traspasar } = usePalletPermissions();
   const [open, setOpen] = useState(false);
 
-  if (!editar) return null;
+  if (!traspasar) return null;
 
   return (
     <>

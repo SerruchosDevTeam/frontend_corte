@@ -1,6 +1,9 @@
 'use client';
 
-export const TIPOS_USUARIO = ['Jefe de plata', 'Ayudante', 'Encargado de calidad', 'Personal de reparto'];
+import useSWR from 'swr';
+import { usuariosApi } from '@/lib/usuarios-api';
+
+export const TIPOS_USUARIO = ['Jefe de planta', 'Ayudante', 'Encargado de calidad', 'Personal de reparto'];
 export const usuarioFieldClass = 'w-full h-[50px] bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl px-4 py-3.5 text-white focus:border-amber-500 focus:outline-none text-sm disabled:opacity-50';
 export interface UsuarioForm {
   rut: string; nombre: string; apellido: string; apellido_materno: string;
@@ -9,6 +12,11 @@ export interface UsuarioForm {
 export const emptyUsuario: UsuarioForm = { rut: '', nombre: '', apellido: '', apellido_materno: '', correo: '', telefono: '', id_tipo_usuario: 'Ayudante' };
 
 export function UsuarioFields({ value, onChange }: { value: UsuarioForm; onChange: (value: UsuarioForm) => void }) {
+  const { data: cargosDb } = useSWR('usuarios/cargos', usuariosApi.cargos);
+  const opcionesCargo = cargosDb && cargosDb.length > 0
+    ? cargosDb.map(c => c.nombreTipo)
+    : TIPOS_USUARIO;
+
   const fields = [
     ['rut', 'RUT', 'text', true, 20], ['nombre', 'Nombre', 'text', true, 100],
     ['apellido', 'Apellido paterno', 'text', true, 100], ['apellido_materno', 'Apellido materno', 'text', false, 100],
@@ -29,8 +37,10 @@ export function UsuarioFields({ value, onChange }: { value: UsuarioForm; onChang
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <label className="block text-gray-400 text-xs"><span className="block mb-1.5">Tipo de usuario *</span>
         <select required value={value.id_tipo_usuario} onChange={e => onChange({ ...value, id_tipo_usuario: e.target.value })} className={usuarioFieldClass}>
-          {!TIPOS_USUARIO.includes(value.id_tipo_usuario) && <option value={value.id_tipo_usuario}>{value.id_tipo_usuario}</option>}
-          {TIPOS_USUARIO.map(tipo => <option key={tipo} value={tipo}>{tipo}</option>)}
+          {value.id_tipo_usuario && !opcionesCargo.includes(value.id_tipo_usuario) && (
+            <option value={value.id_tipo_usuario}>{value.id_tipo_usuario}</option>
+          )}
+          {opcionesCargo.map(tipo => <option key={tipo} value={tipo}>{tipo}</option>)}
         </select>
       </label>
       </div>

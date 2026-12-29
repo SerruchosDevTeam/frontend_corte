@@ -26,7 +26,7 @@ export function EditUsuarioView({ id }: { id: number }) {
       setUser(user); setEstado(user.estado);
       setForm({ rut: user.rut, nombre: user.nombre, apellido: user.apellido_paterno,
         apellido_materno: user.apellido_materno, correo: user.correo, telefono: user.telefono,
-        id_tipo_usuario: user.id_tipo_usuario.toLowerCase() === 'jefe de planta' ? 'Jefe de plata' : user.id_tipo_usuario });
+        id_tipo_usuario: user.id_tipo_usuario });
     }).catch(error => { if (active) setError(error instanceof Error ? error.message : 'No se pudo cargar el usuario.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };

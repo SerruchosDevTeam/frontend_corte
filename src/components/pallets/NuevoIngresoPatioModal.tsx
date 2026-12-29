@@ -38,7 +38,10 @@ interface NuevoIngresoPatioModalProps {
 export function NuevoIngresoPatioModal({ onClose, onSaved }: NuevoIngresoPatioModalProps) {
   const { color, rgb } = useColoresCerveza();
   const catalogo = useSWR('config/cervezas-activas', configApi.cervezasActivas, { refreshInterval: 30000 });
-  const envasesCatalogo = useSWR('config/envases-activos', configApi.envasesActivos, { refreshInterval: 30000 });
+  const envasesCatalogo = useSWR('config/envases-activos', configApi.envasesActivos, {
+    refreshInterval: 30000,
+    revalidateOnMount: true,
+  });
   const cervezasActivas = (catalogo.data ?? []).filter(cerveza => cerveza.activo);
   const envasesActivos = envasesCatalogo.data ?? [];
 

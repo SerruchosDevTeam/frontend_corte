@@ -1,8 +1,9 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import useSWR, { useSWRConfig } from 'swr';
+import { toast } from 'sonner';
 import { CreatePalletDTO, Pallet } from '@/lib/types';
 import { api, ApiError, ExcepcionFifoPayload, fetcher } from '@/lib/api';
 import { BODEGA2_STOCK_KEY, INVENTORY_KEY } from '@/lib/account-inventory-api';
@@ -36,11 +37,35 @@ function leerSesionGuardada(): SesionGuardada | null {
   }
 }
 
+interface AuthMePayload {
+  data?: {
+    user?: { idUsuario: number; rut: string | null; correo: string; rol: string; cargo?: string };
+    permisos?: string[];
+    permisosVersion?: string;
+  };
+}
+
+const ROUTE_REQUIRED_PERMISSION: Array<{ prefix: string; permiso: string }> = [
+  { prefix: '/config', permiso: 'Configuración' },
+  { prefix: '/registro', permiso: 'Configuración' },
+  { prefix: '/usuarios', permiso: 'Administrar usuarios' },
+  { prefix: '/camara', permiso: 'Ver cámara y alertas' },
+  { prefix: '/organizar', permiso: 'Ver cámara y alertas' },
+  { prefix: '/alertas', permiso: 'Ver cámara y alertas' },
+  { prefix: '/inventario', permiso: 'Consultar inventario' },
+  { prefix: '/patio', permiso: 'Consultar inventario' },
+  { prefix: '/bodega-2', permiso: 'Consultar inventario' },
+];
+
 // Estado global mínimo compartido entre páginas (React Context liviano):
 // pallet seleccionado, modal de nuevo ingreso, form de despacho, y los datos del API vía SWR.
 interface AppContextValue {
   currentRole: AppRole;
+  currentCargo: string | null;
   currentRut: string | null;
+  permisos: string[];
+  permisosLoaded: boolean;
+  hasPermission: (permiso: string) => boolean;
   isLoggedIn: boolean;
   /** false hasta terminar de restaurar la sesión desde localStorage (no redirigir antes). */
   sessionReady: boolean;
@@ -90,15 +115,20 @@ export function useApp(): AppContextValue {
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { mutate: globalMutate } = useSWRConfig();
   const [currentRole, setRole] = useState<AppRole>('JEFE_PLANTA');
+  const [currentCargo, setCurrentCargo] = useState<string | null>(null);
   const [currentRut, setCurrentRut] = useState<string | null>(null);
+  const [permisos, setPermisos] = useState<string[]>([]);
+  const [permisosLoaded, setPermisosLoaded] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
   const [sessionNotice, setSessionNotice] = useState('');
   const [selectedPalletId, setSelectedPalletId] = useState<string | null>(null);
   const [showNuevoIngreso, setShowNuevoIngreso] = useState(false);
   const [palletDespachoId, setPalletDespachoId] = useState<string | null>(null);
+  const lastPermisosVersionRef = useRef<string | null>(null);
   const { pallets, stockTransito, crear, actualizar, agregarNota, despachar } = usePallets(sessionReady && isLoggedIn);
 
   useEffect(() => {
@@ -114,6 +144,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const logout = useCallback((notice = '') => {
     setIsLoggedIn(false);
     setCurrentRut(null);
+    setCurrentCargo(null);
+    setPermisos([]);
+    setPermisosLoaded(false);
+    lastPermisosVersionRef.current = null;
     localStorage.removeItem(TOKEN_KEY);
     setSessionNotice(notice);
     setSelectedPalletId(null);
@@ -124,13 +158,57 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [router, globalMutate]);
 
   // SWR comparte la consulta y suspende el sondeo cuando la pestaña está oculta.
-  const { error: sessionError } = useSWR(isLoggedIn ? '/auth/me' : null, fetcher, {
+  const { data: sessionResp, error: sessionError } = useSWR<AuthMePayload>(isLoggedIn ? '/auth/me' : null, fetcher, {
     refreshInterval: 5000,
     shouldRetryOnError: (error: ApiError) => !isAuthRejection(error),
   });
   useEffect(() => {
     if (isAuthRejection(sessionError)) logout(sessionError.message);
   }, [sessionError, logout]);
+
+  // Recalcula la sesión local del empleado automáticamente cuando cambian los permisos o cargo en el servidor.
+  useEffect(() => {
+    if (!isLoggedIn || !sessionResp?.data) return;
+    const { user, permisos: nextPermisos, permisosVersion } = sessionResp.data;
+    if (!Array.isArray(nextPermisos)) return;
+
+    const nextRole = user?.rol && APP_ROLES.includes(user.rol as AppRole) ? (user.rol as AppRole) : null;
+    const prevVersion = lastPermisosVersionRef.current;
+
+    if (nextRole && nextRole !== currentRole) setRole(nextRole);
+    if (user?.cargo) setCurrentCargo(user.cargo);
+    setPermisos(nextPermisos);
+    setPermisosLoaded(true);
+
+    if (permisosVersion && prevVersion && prevVersion !== permisosVersion) {
+      toast.info('Tus permisos fueron actualizados. Sesión recalculada automáticamente.');
+      void globalMutate('/pallets/permisos');
+      void globalMutate(PALLETS_KEY);
+      void globalMutate(INVENTORY_KEY);
+      void globalMutate(BODEGA2_STOCK_KEY);
+      void globalMutate(ACTIVIDAD_KEY);
+    }
+    if (permisosVersion) lastPermisosVersionRef.current = permisosVersion;
+
+    // Si el empleado perdió permiso para la ruta actual, redirigir a una vista permitida.
+    if (pathname) {
+      const regla = ROUTE_REQUIRED_PERMISSION.find(r => pathname === r.prefix || pathname.startsWith(`${r.prefix}/`));
+      if (regla && !nextPermisos.includes(regla.permiso)) {
+        const destinoSeguro = nextPermisos.includes('Ver cámara y alertas') || nextPermisos.includes('Consultar inventario')
+          ? '/dashboard'
+          : '/mi-perfil';
+        router.replace(destinoSeguro);
+      }
+    }
+  }, [isLoggedIn, sessionResp, currentRole, pathname, router, globalMutate]);
+
+  const hasPermission = useCallback(
+    (permiso: string) => {
+      if (!permisosLoaded) return currentRole === 'JEFE_PLANTA';
+      return permisos.includes(permiso);
+    },
+    [permisosLoaded, permisos, currentRole],
+  );
 
   const login = (rut: string, role: AppRole, token?: string) => {
     setSessionNotice('');
@@ -241,7 +319,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     <AppContext.Provider
       value={{
         currentRole,
+        currentCargo,
         currentRut,
+        permisos,
+        permisosLoaded,
+        hasPermission,
         isLoggedIn,
         sessionReady,
         sessionNotice,
