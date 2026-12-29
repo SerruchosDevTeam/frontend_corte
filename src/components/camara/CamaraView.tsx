@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePallets } from '@/hooks/usePallets';
 import { BusquedaLote } from './BusquedaLote';
 import { usePalletPermissions } from '@/hooks/usePalletPermissions';
-import { ListOrdered, Move, Undo2, X } from 'lucide-react';
+import { LayoutGrid, ListOrdered, Move, Undo2, X } from 'lucide-react';
 import { CamaraGrid } from './CamaraGrid';
 import { ConfirmarDescarte } from './ConfirmarDescarte';
 import { ConfirmarReorganizacion } from './ConfirmarReorganizacion';
@@ -13,16 +13,17 @@ import { useReorganizarCamara } from './useReorganizarCamara';
 import { useApp } from '@/components/layout/AppProvider';
 import { BotonTraspasos } from '@/components/traspasos/BotonTraspasos';
 import { AlertaFIFODialog } from '@/components/pallets/AlertaFIFODialog';
+import { MovimientoBloqueadoDialog } from './MovimientoBloqueadoDialog';
 
 export function CamaraView() {
   const { pallets, selectedPallet, selectPallet, reorganizarPallets, logout } = useApp();
   const permissions = usePalletPermissions();
   const {
     modoReorganizar, movingPallet, previewDestino, moves, saving, saveError,
-    confirmOpen, discardOpen, fifoWarning, movementSummary, projectedEnCamara, toggleReorganizar,
+    confirmOpen, discardOpen, fifoWarning, blockedWarning, movementSummary, projectedEnCamara, toggleReorganizar,
     abrirConfirmacion, confirmarCambios, cancelarConfirmacion,
     abrirDescarte, cancelarDescarte, descartarCambios,
-    confirmarMovimientoFifo, cancelarMovimientoFifo,
+    confirmarMovimientoFifo, cancelarMovimientoFifo, cerrarAvisoBloqueado,
     applyDrop, handlePalletClick, setMovingPallet, handleCellDragOver, handleCellDragLeave,
   } = useReorganizarCamara(pallets, selectPallet, reorganizarPallets, logout);
   const { isLoading, error, mutate } = usePallets();
@@ -33,7 +34,12 @@ export function CamaraView() {
     <div className="p-3 sm:p-5 lg:p-6">
       <div className="flex flex-col gap-2.5 mb-3 sm:flex-row sm:items-center sm:justify-between sm:mb-4">
         <div>
-          <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>Vista de Cámara</h2>
+          <div className="flex items-center gap-2.5 mb-1">
+            <div className="w-9 h-9 rounded-lg bg-amber-600/20 border border-amber-500/40 flex items-center justify-center flex-shrink-0">
+              <LayoutGrid size={20} className="text-amber-400" aria-hidden="true" />
+            </div>
+            <h2 className="text-white text-xl sm:text-2xl font-semibold uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>Vista de Cámara</h2>
+          </div>
           <p className="text-gray-400 text-sm">
             {modoReorganizar
               ? movingPallet
@@ -159,6 +165,15 @@ export function CamaraView() {
           confirmLabel="Mover de todos modos"
           onCancel={cancelarMovimientoFifo}
           onConfirm={confirmarMovimientoFifo}
+        />
+      )}
+
+      {blockedWarning && (
+        <MovimientoBloqueadoDialog
+          pallet={blockedWarning.pallet}
+          destinoLabel={blockedWarning.destinoLabel}
+          motivo={blockedWarning.motivo}
+          onClose={cerrarAvisoBloqueado}
         />
       )}
     </div>

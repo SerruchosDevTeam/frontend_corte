@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { PackagePlus, Truck, Move, Pencil, Trash2, CalendarOff } from 'lucide-react';
+import { PackagePlus, Truck, Move, Pencil, Trash2, CalendarOff, FileText } from 'lucide-react';
 import { useRequireRole } from '@/hooks/useRequireRole';
 import { useActividad } from '@/hooks/useActividad';
 
@@ -48,9 +48,14 @@ export function RegistroActividad() {
       <div className="px-4 sm:px-8 pt-5 sm:pt-8 pb-4 border-b border-[#2a2a2a] flex-shrink-0">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
           <div>
-            <h2 className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>
-              Registro de actividad — {fechaLabel}
-            </h2>
+            <div className="flex items-center gap-2.5 mb-1">
+              <div className="w-9 h-9 rounded-lg bg-amber-600/20 border border-amber-500/40 flex items-center justify-center flex-shrink-0">
+                <FileText size={20} className="text-amber-400" aria-hidden="true" />
+              </div>
+              <h2 className="text-white text-xl sm:text-2xl font-semibold uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>
+                Registro de actividad — {fechaLabel}
+              </h2>
+            </div>
             <p className="text-gray-400 text-sm">Historial real · Últimos 100 registros, filtrados por fecha</p>
           </div>
           <input

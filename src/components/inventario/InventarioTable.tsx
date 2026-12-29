@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { Boxes, RefreshCw } from 'lucide-react';
 import { useColoresCerveza } from '@/hooks/useColoresCerveza';
 import { useInventory } from '@/hooks/useInventory';
 import { useApp } from '@/components/layout/AppProvider';
@@ -69,12 +69,17 @@ function InventoryHeader({ isValidating, canRefresh, onRefresh }: InventoryHeade
   return (
     <div className="flex items-start justify-between gap-3 mb-5">
       <div>
-        <h2
-          className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider"
-          style={{ fontFamily: "'Playfair Display', Didot, Georgia, serif" }}
-        >
-          Inventario
-        </h2>
+        <div className="flex items-center gap-2.5 mb-1">
+          <div className="w-9 h-9 rounded-lg bg-amber-600/20 border border-amber-500/40 flex items-center justify-center flex-shrink-0">
+            <Boxes size={20} className="text-amber-400" aria-hidden="true" />
+          </div>
+          <h2
+            className="text-white text-xl sm:text-2xl font-semibold uppercase tracking-wider"
+            style={{ fontFamily: "'Playfair Display', Didot, Georgia, serif" }}
+          >
+            Inventario
+          </h2>
+        </div>
         <p className="text-gray-400 text-sm">Cámara principal, Patio y Bodega 2</p>
       </div>
       <button

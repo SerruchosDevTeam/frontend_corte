@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Package, AlertTriangle, Truck, ChevronRight, PieChart as PieChartIcon } from 'lucide-react';
+import { Home, Package, AlertTriangle, Truck, ChevronRight, PieChart as PieChartIcon } from 'lucide-react';
 import { KPICard } from './KPICard';
 import { DashboardPieChart } from './DashboardPieChart';
 import { CamaraGrid } from '@/components/camara/CamaraGrid';
@@ -80,9 +80,14 @@ export function DashboardView() {
 
   return (
     <div className="p-3 sm:p-5 lg:p-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-          <h2 className="text-white text-xl sm:text-2xl font-semibold uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>PANEL PRINCIPAL</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-lg bg-amber-600/20 border border-amber-500/40 flex items-center justify-center flex-shrink-0">
+              <Home size={20} className="text-amber-400" aria-hidden="true" />
+            </div>
+            <h2 className="text-white text-xl sm:text-2xl font-semibold uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>PANEL PRINCIPAL</h2>
+          </div>
           <p className="text-gray-400 text-xs sm:text-sm">Control de stock en tiempo real</p>
         </div>
       </div>

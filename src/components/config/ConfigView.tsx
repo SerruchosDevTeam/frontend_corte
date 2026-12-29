@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import useSWR, { mutate, type KeyedMutator } from 'swr';
-import { Bell, Beer, Loader2, Package, Pencil, Plus, ShieldCheck } from 'lucide-react';
+import { Bell, Beer, Loader2, Package, Pencil, Plus, Settings, ShieldCheck } from 'lucide-react';
 import { COLORES_CERVEZA_KEY } from '@/hooks/useColoresCerveza';
 import { notify } from '@/lib/notifications';
 import { configApi, type AlertaConfig, type Cerveza, type Envase } from '@/lib/config-api';
@@ -300,12 +300,17 @@ const renderAlertaCells = (row: AlertaConfig) => (
 function ConfigHeader() {
   return (
     <div>
-      <h2
-        className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider"
-        style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}
-      >
-        Configuración
-      </h2>
+      <div className="flex items-center gap-2.5 mb-1">
+        <div className="w-9 h-9 rounded-lg bg-amber-600/20 border border-amber-500/40 flex items-center justify-center flex-shrink-0">
+          <Settings size={20} className="text-amber-400" aria-hidden="true" />
+        </div>
+        <h2
+          className="text-white text-xl sm:text-2xl font-semibold uppercase tracking-wider"
+          style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}
+        >
+          Configuración
+        </h2>
+      </div>
       <p className="text-gray-400 text-sm">Permisos, catálogos y tipos de alertas del sistema</p>
     </div>
   );

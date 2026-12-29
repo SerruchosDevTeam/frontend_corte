@@ -3,7 +3,7 @@
 import type React from 'react';
 import { useCallback, useState } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
-import { ArrowRight, Eye, Loader2, Plus, RefreshCw, Search } from 'lucide-react';
+import { ArrowRight, Eye, Fence, Loader2, Plus, RefreshCw, Search, Warehouse } from 'lucide-react';
 import { EditarPalletButton } from '@/components/pallets/EditarPalletButton';
 import { EliminarPalletButton } from '@/components/pallets/EliminarPalletButton';
 import { NuevoIngresoPatioModal } from '@/components/pallets/NuevoIngresoPatioModal';
@@ -130,9 +130,16 @@ function UbicacionHeader({
     <div className="px-4 sm:px-8 pt-5 sm:pt-8 pb-4 border-b border-[#2a2a2a]">
       <div className="flex items-start justify-between gap-3 mb-5">
         <div>
-          <h1 className="text-white text-xl sm:text-2xl font-semibold uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
-            {title}
-          </h1>
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-lg bg-amber-600/20 border border-amber-500/40 flex items-center justify-center flex-shrink-0">
+              {isPatio
+                ? <Fence size={20} className="text-amber-400" aria-hidden="true" />
+                : <Warehouse size={20} className="text-amber-400" aria-hidden="true" />}
+            </div>
+            <h1 className="text-white text-xl sm:text-2xl font-semibold uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
+              {title}
+            </h1>
+          </div>
           <p className="text-gray-400 text-sm mt-1">Inventario y tipos de envase por ubicación</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">

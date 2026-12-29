@@ -23,7 +23,7 @@ export function BotonTraspasos({ origenInicial, className = '' }: BotonTraspasos
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`min-h-12 px-4 py-2.5 rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2 bg-amber-600 hover:bg-amber-700 text-white border border-amber-500 ${className}`}
+        className={`min-h-12 px-4 py-2.5 rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2 bg-violet-600 hover:bg-violet-500 text-white border border-violet-500 ${className}`}
       >
         <ArrowLeftRight size={16} />
         TRASPASOS

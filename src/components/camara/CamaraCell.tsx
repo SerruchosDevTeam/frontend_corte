@@ -93,10 +93,48 @@ const buildDropHandlers = (
   };
 };
 
-function BlockedCell({ coord }: { coord: CellCoord }) {
+function BlockedCell({
+  coord,
+  modoReorganizar,
+  hasSelected,
+  onClick,
+  onDrop,
+}: {
+  coord: CellCoord;
+  modoReorganizar?: boolean;
+  hasSelected?: boolean;
+  onClick?: (row: number, col: number) => void;
+  onDrop?: (row: number, col: number, nivel: number) => void;
+}) {
   const label = getBloqueadaLabel(coord);
+  const interactive = Boolean(modoReorganizar && hasSelected && onClick);
+  const dropProps = modoReorganizar && onDrop
+    ? {
+        onDragOver: (e: React.DragEvent) => e.preventDefault(),
+        onDrop: (e: React.DragEvent) => {
+          e.preventDefault();
+          onDrop(coord.row, coord.col, 1);
+        },
+      }
+    : {};
+
+  if (interactive) {
+    return (
+      <button
+        type="button"
+        onClick={() => onClick?.(coord.row, coord.col)}
+        className="w-full h-full min-w-0 min-h-0 overflow-hidden rounded-lg flex items-center justify-center bg-[#0a0a0a] border border-[#1a1a1a] cursor-not-allowed"
+        {...dropProps}
+      >
+        <span className="text-[9px] text-gray-700 font-medium text-center leading-tight px-1">{label}</span>
+      </button>
+    );
+  }
   return (
-    <div className="w-full h-full min-w-0 min-h-0 overflow-hidden rounded-lg flex items-center justify-center bg-[#0a0a0a] border border-[#1a1a1a]">
+    <div
+      className="w-full h-full min-w-0 min-h-0 overflow-hidden rounded-lg flex items-center justify-center bg-[#0a0a0a] border border-[#1a1a1a]"
+      {...dropProps}
+    >
       <span className="text-[9px] text-gray-700 font-medium text-center leading-tight px-1">{label}</span>
     </div>
   );
@@ -541,16 +579,14 @@ const isSuggestedCell = (coord: CellCoord, suggested?: CellCoord | null): boolea
 const isStackSelected = (stack: Pallet[], selectedPallet?: Pallet | null): boolean =>
   Boolean(selectedPallet && stack.some(p => p.id === selectedPallet.id));
 
-interface RedirectCheckInput {
+const shouldRedirectToEmptyClick = ({ drag, options, handlers, isSelected }: {
   drag: DragContext;
   options: CamaraCellDisplayOptions;
   handlers: CamaraCellHandlers;
-  hayEspacio: boolean;
-}
-
-const shouldRedirectToEmptyClick = ({ drag, options, handlers, hayEspacio }: RedirectCheckInput): boolean => {
-  if (!drag.modoReorganizar || !hayEspacio) return false;
-  return Boolean(handlers.onEmptyCellClick && options.selectedPallet);
+  isSelected: boolean;
+}): boolean => {
+  if (!drag.modoReorganizar || !options.selectedPallet || isSelected) return false;
+  return Boolean(handlers.onEmptyCellClick);
 };
 
 interface OccupiedCellProps extends CamaraCellProps {
@@ -587,7 +623,7 @@ function OccupiedCell({
   });
 
   const handleSelectPallet = (pallet: Pallet) => {
-    if (shouldRedirectToEmptyClick({ drag, options, handlers, hayEspacio })) {
+    if (shouldRedirectToEmptyClick({ drag, options, handlers, isSelected })) {
       handlers.onEmptyCellClick?.(coord.row, coord.col);
       return;
     }
@@ -639,7 +675,15 @@ const isCellIncompatible = (options: CamaraCellDisplayOptions, drag: DragContext
 export function CamaraCell(props: CamaraCellProps) {
   const { coord, stack, drag, options, handlers } = props;
   if (isPosicionBloqueada(coord)) {
-    return <BlockedCell coord={coord} />;
+    return (
+      <BlockedCell
+        coord={coord}
+        modoReorganizar={drag.modoReorganizar}
+        hasSelected={Boolean(options.selectedPallet)}
+        onClick={handlers.onEmptyCellClick}
+        onDrop={handlers.onCellDrop}
+      />
+    );
   }
 
   const zona = getZona(coord);
