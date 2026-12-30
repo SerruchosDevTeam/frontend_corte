@@ -10,9 +10,10 @@ import {
   OctagonAlert,
   Play,
   RefreshCw,
+  Undo2,
   X,
 } from 'lucide-react';
-import type { PlanOrganizacionResponse } from '@/lib/organizacion-api';
+import type { PasoOrganizacion, PlanOrganizacionResponse } from '@/lib/organizacion-api';
 import { formatoHoraLocal, type ModoVista } from './organizarHelpers';
 
 export interface OrganizarHeaderProps {
@@ -40,11 +41,11 @@ export function OrganizarHeader({
 }: OrganizarHeaderProps) {
   const hayPasos = Boolean(plan && plan.pasos.length > 0);
   const ayudaClass = ayudaOpen
-    ? 'bg-amber-500/15 border-amber-400 text-amber-200'
-    : 'bg-[#1a1a1a] hover:bg-[#252525] text-gray-300 border-[#333]';
+    ? 'bg-violet-600 border-violet-400 text-white'
+    : 'bg-violet-600/20 hover:bg-violet-600/35 text-violet-200 border-violet-500/50';
 
   return (
-    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between mb-6">
+    <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between mb-3 sm:mb-4">
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2.5 mb-1">
           <div className="w-9 h-9 rounded-lg bg-amber-600/20 border border-amber-500/40 flex items-center justify-center flex-shrink-0">
@@ -70,7 +71,7 @@ export function OrganizarHeader({
               <button
                 type="button"
                 onClick={onOpenConfirm}
-                className="min-h-12 px-5 py-2.5 rounded-xl font-bold text-sm bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-900/30 flex items-center gap-2 whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300"
+                className="min-h-12 px-5 py-2.5 rounded-xl font-bold text-sm bg-amber-600 hover:bg-amber-500 text-white border border-amber-500 shadow-lg shadow-amber-900/30 flex items-center gap-2 whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300"
               >
                 <Play size={16} />
                 Comenzar organización ({plan!.pasos.length})
@@ -80,14 +81,14 @@ export function OrganizarHeader({
               type="button"
               onClick={onRecalcular}
               disabled={loading}
-              className="min-h-12 px-4 py-2.5 rounded-xl font-semibold text-sm bg-[#242424] hover:bg-[#303030] text-gray-100 border border-[#3a3a3a] flex items-center gap-2 whitespace-nowrap disabled:opacity-50"
+              className="min-h-12 px-4 py-2.5 rounded-xl font-semibold text-sm bg-teal-600 hover:bg-teal-500 text-white border border-teal-500 flex items-center gap-2 whitespace-nowrap disabled:opacity-50"
             >
               <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
               Recalcular
             </button>
             <Link
               href="/camara"
-              className="min-h-12 px-4 py-2.5 rounded-xl font-semibold text-sm bg-[#1a1a1a] hover:bg-[#262626] text-gray-200 border border-[#333] flex items-center gap-2 whitespace-nowrap"
+              className="min-h-12 px-4 py-2.5 rounded-xl font-semibold text-sm bg-blue-600 hover:bg-blue-500 text-white border border-blue-500 flex items-center gap-2 whitespace-nowrap"
             >
               <Move size={16} />
               Mover pallets
@@ -100,7 +101,7 @@ export function OrganizarHeader({
             type="button"
             onClick={onSalirGuiado}
             disabled={guardandoPaso}
-            className="min-h-12 px-4 py-2.5 rounded-xl font-semibold text-sm bg-[#262626] hover:bg-[#333] text-gray-100 border border-[#444] flex items-center gap-2 whitespace-nowrap disabled:opacity-50"
+            className="min-h-12 px-4 py-2.5 rounded-xl font-semibold text-sm bg-rose-600/20 hover:bg-rose-600/35 text-rose-200 border border-rose-500/50 flex items-center gap-2 whitespace-nowrap disabled:opacity-50"
           >
             <X size={16} />
             Pausar y salir
@@ -111,7 +112,7 @@ export function OrganizarHeader({
           type="button"
           onClick={onToggleAyuda}
           aria-expanded={ayudaOpen}
-          className={`min-h-12 px-3.5 py-2.5 rounded-xl font-semibold text-sm border flex items-center gap-1.5 whitespace-nowrap ${ayudaClass}`}
+          className={`min-h-12 px-3.5 py-2.5 rounded-xl font-semibold text-sm border flex items-center gap-1.5 whitespace-nowrap transition-colors ${ayudaClass}`}
         >
           <HelpCircle size={17} />
           <span>¿Cómo funciona?</span>
@@ -190,9 +191,15 @@ export function OrganizarErrorCard({ error, onRetry }: { error: string; onRetry:
 
 export function OrganizarCompletadoBanner({
   pasosGuardados,
+  ultimoPasoConfirmado,
+  deshaciendoPaso,
+  onDeshacerPaso,
   onVerificar,
 }: {
   pasosGuardados: number;
+  ultimoPasoConfirmado?: PasoOrganizacion | null;
+  deshaciendoPaso?: boolean;
+  onDeshacerPaso?: () => void;
   onVerificar: () => void;
 }) {
   return (
@@ -208,10 +215,22 @@ export function OrganizarCompletadoBanner({
         </div>
       </div>
       <div className="flex gap-2.5 flex-wrap">
+        {ultimoPasoConfirmado && onDeshacerPaso && (
+          <button
+            type="button"
+            onClick={onDeshacerPaso}
+            disabled={deshaciendoPaso}
+            className="min-h-12 px-4 py-2.5 rounded-xl bg-[#242424] hover:bg-[#323232] text-amber-200 border border-amber-500/40 font-semibold text-sm flex items-center gap-2 disabled:opacity-50"
+          >
+            {deshaciendoPaso ? <RefreshCw size={16} className="animate-spin" /> : <Undo2 size={16} />}
+            {deshaciendoPaso ? 'Deshaciendo…' : `Deshacer último paso (${ultimoPasoConfirmado.pallet.lote})`}
+          </button>
+        )}
         <button
           type="button"
           onClick={onVerificar}
-          className="min-h-12 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm"
+          disabled={deshaciendoPaso}
+          className="min-h-12 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm disabled:opacity-50"
         >
           Verificar estado actual
         </button>

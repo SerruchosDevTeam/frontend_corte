@@ -1,12 +1,15 @@
 'use client';
 
-import { AlertTriangle, CheckCircle, Clock, ListChecks, MapPin, Truck } from 'lucide-react';
+import Link from 'next/link';
+import { AlertTriangle, CheckCircle, Clock, Fence, ListChecks, ListOrdered, MapPin, Truck } from 'lucide-react';
 import { FIFOStatus, Pallet } from '@/lib/types';
 import { describirPosicionCamara } from '@/lib/posiciones-camara';
-import { calcularVencimiento } from '@/lib/vencimiento';
+import { calcularFueraDeFrio, calcularVencimiento, formatearDiasRestantes } from '@/lib/vencimiento';
+import type { InventoryRow } from '@/lib/account-inventory-api';
 
 export type EnrichedAlertPallet = Pallet & NonNullable<ReturnType<typeof calcularVencimiento>>;
-export type AlertFilterTab = 'todos' | FIFOStatus;
+export type EnrichedPatioAlert = InventoryRow & NonNullable<ReturnType<typeof calcularFueraDeFrio>>;
+export type AlertFilterTab = 'todos' | FIFOStatus | 'fuera_frio';
 
 const FIFO_CARD_META: Record<FIFOStatus, {
   label: string;
@@ -129,7 +132,7 @@ export function AlertaPalletCard({ pallet, actions }: AlertaPalletCardProps) {
         <div className="flex justify-between text-xs text-gray-500 mb-1">
           <span>Tiempo consumido</span>
           <span className={`font-semibold ${meta.text}`}>
-            {Math.round(pallet.porcentajeConsumido)}% · {Math.max(0, pallet.diasRestantes)} días restantes / {pallet.vidaUtilDias} días
+            {Math.round(pallet.porcentajeConsumido)}% · {formatearDiasRestantes(pallet.diasRestantes)} / {pallet.vidaUtilDias} días
           </span>
         </div>
         <div className="w-full bg-black/30 rounded-full h-2">
@@ -197,12 +200,77 @@ export function AlertaGroupSection({ status, items, actions }: AlertaGroupSectio
 }
 
 interface AlertasHeaderProps {
-  counts: { total: number; criticos: number; preventivos: number; optimos: number };
+  counts: { total: number; criticos: number; preventivos: number; optimos: number; fueraFrio: number };
   filter: AlertFilterTab;
   selecting: boolean;
   canSelect: boolean;
   onStartSelecting: () => void;
   onFilterChange: (tab: AlertFilterTab) => void;
+}
+
+export function AlertaPatioCard({ item }: { item: EnrichedPatioAlert }) {
+  const meta = FIFO_CARD_META[item.fifo];
+  const tiempoTexto = item.horasRestantes <= 0
+    ? `Excedido por ${Math.abs(item.horasRestantes).toFixed(1)} h (límite ${item.limiteHoras} h)`
+    : `${item.horasRestantes.toFixed(1)} h restantes / ${item.limiteHoras} h`;
+
+  return (
+    <div className="border border-[#2a2a2a] bg-[#1a1a1a] rounded-xl p-4">
+      <div className="flex items-start justify-between gap-2 mb-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <meta.Icon size={15} className={`${meta.text} shrink-0`} />
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+            <span className="text-white font-semibold">{item.lote}</span>
+            <span className="text-gray-400 text-sm">· {item.cerveza} · {item.envase}</span>
+          </div>
+        </div>
+        <span className={`px-2 py-0.5 rounded text-xs font-bold shrink-0 ${meta.badge}`}>
+          {meta.label}
+        </span>
+      </div>
+
+      <div className="mb-3">
+        <div className="flex justify-between text-xs text-gray-500 mb-1">
+          <span>Fuera de cámara (Patio)</span>
+          <span className={`font-semibold ${meta.text}`}>
+            {Math.round(item.porcentajeConsumido)}% · {tiempoTexto}
+          </span>
+        </div>
+        <div className="w-full bg-black/30 rounded-full h-2">
+          <div className={`h-2 rounded-full ${meta.progress}`} style={{ width: `${item.porcentajeConsumido}%` }} />
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-400 mb-3">
+        <span className="inline-flex items-center gap-1">
+          <Fence size={11} />
+          {item.bodega || 'Patio'} · Pallet #{item.id}
+        </span>
+        <span>Cantidad: <span className="text-gray-300">{item.cantidad}</span></span>
+        <span>Vencimiento: <span className="text-gray-300">{formatUtcDate(item.vencimiento)}</span></span>
+        <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-300">
+          En Patio
+        </span>
+      </div>
+
+      <div className="flex gap-2">
+        <Link
+          href="/organizar"
+          className="flex-1 py-2.5 text-xs text-amber-200 border border-amber-500/40 bg-amber-500/10 rounded-lg hover:bg-amber-500/20 transition-colors font-semibold flex items-center justify-center gap-1.5"
+        >
+          <ListOrdered size={13} />
+          Organizar cámara
+        </Link>
+        <Link
+          href="/patio"
+          className="flex-1 py-2.5 text-xs text-gray-300 border border-[#3a3a3a] rounded-lg hover:bg-[#252525] hover:text-white transition-colors flex items-center justify-center gap-1.5"
+        >
+          <Fence size={13} />
+          Ver en Patio
+        </Link>
+      </div>
+    </div>
+  );
 }
 
 export function AlertasHeader({
@@ -218,18 +286,24 @@ export function AlertasHeader({
     { id: 'critico', label: 'Crítico', count: counts.criticos, color: 'text-red-400' },
     { id: 'preventivo', label: 'Preventivo', count: counts.preventivos, color: 'text-amber-400' },
     { id: 'activo', label: 'Óptimo', count: counts.optimos, color: 'text-emerald-400' },
+    { id: 'fuera_frio', label: 'Fuera de frío (Patio)', count: counts.fueraFrio, color: 'text-orange-400' },
   ];
 
   return (
     <div className="px-4 sm:px-8 pt-5 sm:pt-8 pb-4 border-b border-[#2a2a2a] flex-shrink-0">
       <div className="flex flex-col gap-3 mb-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2
-            className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider"
-            style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}
-          >
-            Alertas FIFO
-          </h2>
+          <div className="flex items-center gap-2.5 mb-1">
+            <div className="w-9 h-9 rounded-lg bg-amber-600/20 border border-amber-500/40 flex items-center justify-center flex-shrink-0">
+              <AlertTriangle size={20} className="text-amber-400" aria-hidden="true" />
+            </div>
+            <h2
+              className="text-white text-xl sm:text-2xl font-semibold uppercase tracking-wider"
+              style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}
+            >
+              Alertas FIFO
+            </h2>
+          </div>
           <p className="text-gray-400 text-sm">Prioridad de salida por vencimiento y fecha de ingreso</p>
         </div>
         {!selecting && (
@@ -261,6 +335,12 @@ export function AlertasHeader({
           <CheckCircle size={13} className="text-emerald-400" />
           <span className="text-emerald-400 font-semibold text-sm">{counts.optimos} óptimos</span>
         </div>
+        {counts.fueraFrio > 0 && (
+          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-orange-500/15 border border-orange-500/30 rounded-lg">
+            <Fence size={13} className="text-orange-400" />
+            <span className="text-orange-300 font-semibold text-sm">{counts.fueraFrio} en patio (fuera de frío)</span>
+          </div>
+        )}
       </div>
 
       <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">

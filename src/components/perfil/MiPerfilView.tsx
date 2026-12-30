@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Loader2, Pencil, Save, UserRound } from 'lucide-react';
+import { Loader2, Pencil, Save, User, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { profileApi, type Profile } from '@/lib/account-inventory-api';
 
@@ -52,7 +52,12 @@ export function MiPerfilView() {
   };
   return (
     <div className="min-h-full flex flex-col p-4 sm:p-8">
-      <h1 className="text-white text-xl sm:text-2xl font-semibold uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>Mi perfil</h1>
+      <div className="flex items-center gap-2.5">
+        <div className="w-9 h-9 rounded-lg bg-amber-600/20 border border-amber-500/40 flex items-center justify-center flex-shrink-0">
+          <User size={20} className="text-amber-400" aria-hidden="true" />
+        </div>
+        <h1 className="text-white text-xl sm:text-2xl font-semibold uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>Mi perfil</h1>
+      </div>
       <p className="text-gray-400 text-sm mt-1 mb-6">Datos de tu cuenta</p>
       {loading ? <p className="text-gray-400 flex gap-2"><Loader2 className="animate-spin" />Cargando perfil…</p> : profile && (
         <form onSubmit={save} aria-busy={saving} className="w-full flex-1 flex flex-col bg-[#1a1a1a] border border-[#2a2a2a] rounded-2xl overflow-hidden">

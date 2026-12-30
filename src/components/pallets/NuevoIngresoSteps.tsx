@@ -208,6 +208,7 @@ interface DatosLoteStepProps {
   loteExistente?: Pallet;
   cervezaNoCoincide: boolean;
   cantidad: number | '';
+  cantidadMax?: number;
   cantidadInvalida: boolean;
   onCantidadChange: (value: number | '') => void;
 }
@@ -219,6 +220,7 @@ export function DatosLoteStep({
   loteExistente,
   cervezaNoCoincide,
   cantidad,
+  cantidadMax = CANTIDAD_MAX,
   cantidadInvalida,
   onCantidadChange,
 }: DatosLoteStepProps) {
@@ -227,7 +229,7 @@ export function DatosLoteStep({
   const numericCantidad = Number(cantidad);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const parsed = parseCantidadInput(e.target.value);
+    const parsed = parseCantidadInput(e.target.value, cantidadMax);
     if (parsed !== null) onCantidadChange(parsed);
   };
 
@@ -272,8 +274,8 @@ export function DatosLoteStep({
             />
             <button
               aria-label="Aumentar cantidad"
-              onClick={() => onCantidadChange(Math.min(CANTIDAD_MAX, numericCantidad + 1))}
-              disabled={numericCantidad >= CANTIDAD_MAX}
+              onClick={() => onCantidadChange(Math.min(cantidadMax, numericCantidad + 1))}
+              disabled={numericCantidad >= cantidadMax}
               className="w-14 h-14 bg-[#0f0f0f] border border-[#2a2a2a] rounded-xl flex items-center justify-center text-white hover:bg-[#252525] active:bg-[#303030] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <Plus size={18} />
@@ -281,10 +283,10 @@ export function DatosLoteStep({
           </div>
           {cantidadInvalida ? (
             <p className="text-red-400 text-xs mt-1.5">
-              La cantidad debe estar entre {CANTIDAD_MIN} y {CANTIDAD_MAX} {unidad} por pallet.
+              La cantidad debe estar entre {CANTIDAD_MIN} y {cantidadMax} {unidad} por pallet.
             </p>
           ) : (
-            <p className="text-gray-600 text-xs mt-1.5">Máx. {CANTIDAD_MAX} {unidad} por pallet.</p>
+            <p className="text-gray-600 text-xs mt-1.5">Máx. {cantidadMax} {unidad} por pallet.</p>
           )}
         </div>
       </div>

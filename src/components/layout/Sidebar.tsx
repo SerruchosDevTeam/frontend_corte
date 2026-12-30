@@ -15,21 +15,22 @@ type MenuItem = {
   icon: any;
   label: string;
   roles: AppRole[];
+  permiso?: string;
 };
 
 const REPARTO: AppRole[] = ['PERSONAL_REPARTO', 'OPERARIO', 'ENCARGADO_CALIDAD'];
 
 const menuItems: MenuItem[] = [
   { href: '/dashboard', icon: Home, label: 'Panel principal', roles: ['JEFE_PLANTA', ...REPARTO] },
-  { href: '/camara', icon: LayoutGrid, label: 'Vista de Cámara', roles: ['JEFE_PLANTA', ...REPARTO] },
-  { href: '/organizar', icon: ListOrdered, label: 'Organizar', roles: ['JEFE_PLANTA', ...REPARTO] },
-  { href: '/alertas', icon: AlertTriangle, label: 'Alertas FIFO', roles: ['JEFE_PLANTA', ...REPARTO] },
-  { href: '/inventario', icon: Boxes, label: 'Inventario', roles: ['JEFE_PLANTA', ...REPARTO] },
-  { href: '/patio', icon: Fence, label: 'Patio', roles: ['JEFE_PLANTA', ...REPARTO] },
-  { href: '/bodega-2', icon: Warehouse, label: 'Bodega 2', roles: ['JEFE_PLANTA', ...REPARTO] },
-  { href: '/registro', icon: FileText, label: 'Registro de actividad', roles: ['JEFE_PLANTA'] },
-  { href: '/config', icon: Settings, label: 'Configuración', roles: ['JEFE_PLANTA'] },
-  { href: '/usuarios', icon: Users, label: 'Usuarios', roles: ['JEFE_PLANTA'] },
+  { href: '/camara', icon: LayoutGrid, label: 'Vista de Cámara', roles: ['JEFE_PLANTA', ...REPARTO], permiso: 'Ver cámara y alertas' },
+  { href: '/organizar', icon: ListOrdered, label: 'Organizar', roles: ['JEFE_PLANTA', ...REPARTO], permiso: 'Ver cámara y alertas' },
+  { href: '/alertas', icon: AlertTriangle, label: 'Alertas FIFO', roles: ['JEFE_PLANTA', ...REPARTO], permiso: 'Ver cámara y alertas' },
+  { href: '/inventario', icon: Boxes, label: 'Inventario', roles: ['JEFE_PLANTA', ...REPARTO], permiso: 'Consultar inventario' },
+  { href: '/patio', icon: Fence, label: 'Patio', roles: ['JEFE_PLANTA', ...REPARTO], permiso: 'Consultar inventario' },
+  { href: '/bodega-2', icon: Warehouse, label: 'Bodega 2', roles: ['JEFE_PLANTA', ...REPARTO], permiso: 'Consultar inventario' },
+  { href: '/registro', icon: FileText, label: 'Registro de actividad', roles: ['JEFE_PLANTA'], permiso: 'Configuración' },
+  { href: '/config', icon: Settings, label: 'Configuración', roles: ['JEFE_PLANTA'], permiso: 'Configuración' },
+  { href: '/usuarios', icon: Users, label: 'Usuarios', roles: ['JEFE_PLANTA'], permiso: 'Administrar usuarios' },
   { href: '/mi-perfil', icon: User, label: 'Mi perfil', roles: ['JEFE_PLANTA', ...REPARTO] },
 ];
 
@@ -50,16 +51,19 @@ const PROFILE_INITIALS: Record<AppRole, string> = {
 function SidebarProfileFooter({
   collapsed,
   currentRole,
+  cargoLabel,
   onLogout,
 }: {
   collapsed: boolean;
   currentRole: AppRole;
+  cargoLabel?: string | null;
   onLogout: () => void;
 }) {
+  const label = cargoLabel || ROLE_LABEL[currentRole];
   const avatar = (
     <div
       className="w-8 h-8 bg-amber-600 rounded-full flex items-center justify-center flex-shrink-0"
-      title={collapsed ? ROLE_LABEL[currentRole] : undefined}
+      title={collapsed ? label : undefined}
     >
       <span className="text-white text-xs font-bold">{PROFILE_INITIALS[currentRole]}</span>
     </div>
@@ -89,7 +93,7 @@ function SidebarProfileFooter({
       <div className="flex items-center gap-3 px-1">
         {avatar}
         <div className="overflow-hidden flex-1">
-          <p className="text-white text-sm font-semibold truncate">{ROLE_LABEL[currentRole]}</p>
+          <p className="text-white text-sm font-semibold truncate">{label}</p>
           <p className="text-gray-500 text-[10px] uppercase font-bold tracking-wider mt-0.5">Perfil</p>
         </div>
         {logoutButton}
@@ -129,8 +133,11 @@ function SidebarNavItem({
 
 export function Sidebar({ collapsed, onToggle }: SidebarProps) {
   const pathname = usePathname();
-  const { selectPallet, currentRole, logout } = useApp();
-  const allowedItems = menuItems.filter(item => item.roles.includes(currentRole));
+  const { selectPallet, currentRole, currentCargo, permisosLoaded, hasPermission, logout } = useApp();
+  const allowedItems = menuItems.filter(item => {
+    if (!permisosLoaded) return item.roles.includes(currentRole);
+    return item.permiso ? hasPermission(item.permiso) : true;
+  });
 
   return (
     <aside
@@ -159,7 +166,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
         ))}
       </nav>
 
-      <SidebarProfileFooter collapsed={collapsed} currentRole={currentRole} onLogout={logout} />
+      <SidebarProfileFooter collapsed={collapsed} currentRole={currentRole} cargoLabel={currentCargo} onLogout={logout} />
 
       <button
         type="button"

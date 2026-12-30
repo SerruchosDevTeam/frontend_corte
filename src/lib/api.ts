@@ -3,6 +3,14 @@ import { CreatePalletDTO, Pallet, UpdatePalletDTO } from './types';
 // Cliente HTTP compartido por todas las consultas y operaciones del backend.
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
+export interface ExcepcionFifoPayload {
+  idPallet: number;
+  lote: string;
+  destino: string;
+  fechaVencimiento?: string;
+  palletsBloqueados: Array<{ idPallet: number; lote: string; fechaVencimiento?: string }>;
+}
+
 interface PalletOperationResponse { success: boolean; data: { guardado: boolean } }
 interface DespachoResponse { success: boolean; data: { guardado: boolean; cantidadDespachada: number; saldo: number } }
 
@@ -74,10 +82,11 @@ export const api = {
       request<PalletOperationResponse>(`/pallets/${id}/notas`, { method: 'POST', body: JSON.stringify({ nota }) }),
     update: (id: string, data: UpdatePalletDTO) =>
       request<PalletOperationResponse>(`/pallets/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
-    reorganizar: (movimientos: Pallet[], esperado: Pallet[]) =>
+    reorganizar: (movimientos: Pallet[], esperado: Pallet[], excepcionesFifo?: ExcepcionFifoPayload[]) =>
       request<PalletOperationResponse>('/pallets/reorganizar', { method: 'POST', body: JSON.stringify({
         movimientos: movimientos.map(p => ({ id: Number(p.id), posicion: p.posicion })),
         esperado: esperado.map(p => ({ id: Number(p.id), posicion: p.posicion })),
+        ...(excepcionesFifo && excepcionesFifo.length > 0 ? { excepcionesFifo } : {}),
       }) }),
     despacharVarios: (ids: string[], destino: string) =>
       request<PalletOperationResponse>('/pallets/despachar-varios', { method: 'POST', body: JSON.stringify({ ids: ids.map(Number), destino }) }),

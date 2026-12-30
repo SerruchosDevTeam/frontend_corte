@@ -84,7 +84,12 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
   const { color, rgb } = useColoresCerveza();
   const { currentRole } = useApp();
   const catalogo = useSWR('config/cervezas-activas', configApi.cervezasActivas, { refreshInterval: 30000 });
+  const envasesCatalogo = useSWR('config/envases-activos', configApi.envasesActivos, {
+    refreshInterval: 30000,
+    revalidateOnMount: true,
+  });
   const cervezasActivas = (catalogo.data ?? []).filter(cerveza => cerveza.activo);
+  const envasesActivos = (envasesCatalogo.data ?? []).filter(item => item.activo);
 
   const [estilo, setEstilo] = useState<string | null>(null);
   const [envase, setEnvase] = useState<'Barril' | 'Lata' | null>(null);
@@ -99,13 +104,17 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
   const [submitError, setSubmitError] = useState<string | null>(null);
   const seleccionAnterior = useRef<{ posicion: Pos2D | null; nivel: number | null }>({ posicion: null, nivel: null });
 
+  const envaseMatch = envase
+    ? envasesActivos.find(item => item.nombreEnvase.toLowerCase().includes(envase.toLowerCase()))
+    : undefined;
+  const cantidadMax = envaseMatch?.cantidadMaxima ?? 60;
   const cervezaSeleccionada = cervezasActivas.find(c => c.nombreCerveza === estilo);
   const { loteExistente, cervezaNoCoincide } = findLoteMatch({ pallets, lote, estilo });
   const sugerencia = cervezaSeleccionada && estilo && envase ? sugerirUbicacion({ estilo, envase, pallets }) : null;
   const posicionFinal = posicionManual ?? sugerencia;
   const stackFinal = posicionFinal ? getStackEnCamara(pallets, posicionFinal) : [];
   const { nivelEfectivo, opcionesNivel } = calcularConfigNivel({ envase, posicion: posicionFinal, stack: stackFinal, nivelElegido });
-  const cantidadInvalida = esCantidadInvalida(cantidad);
+  const cantidadInvalida = esCantidadInvalida(cantidad, cantidadMax);
   const posicionDisponible = esPosicionDisponible({ envase, posicion: posicionFinal, stack: stackFinal });
 
   const canSubmit = puedeConfirmarIngreso({
@@ -133,6 +142,10 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
 
   const handleSelectEnvase = (nextEnvase: 'Barril' | 'Lata') => {
     setEnvase(nextEnvase);
+    const match = envasesActivos.find(item => item.nombreEnvase.toLowerCase().includes(nextEnvase.toLowerCase()));
+    if (match && typeof cantidad === 'number' && cantidad > match.cantidadMaxima) {
+      setCantidad(match.cantidadMaxima);
+    }
     setPosicionManual(null);
     setEligiendoUbicacion(false);
     setNivelElegido(null);
@@ -229,6 +242,7 @@ export function NuevoIngresoModal({ pallets, onClose, onConfirm }: NuevoIngresoM
                 loteExistente={loteExistente}
                 cervezaNoCoincide={cervezaNoCoincide}
                 cantidad={cantidad}
+                cantidadMax={cantidadMax}
                 cantidadInvalida={cantidadInvalida}
                 onCantidadChange={setCantidad}
               />

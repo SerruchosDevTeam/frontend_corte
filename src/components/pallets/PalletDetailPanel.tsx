@@ -75,6 +75,7 @@ interface PalletDetailFooterProps {
   guardandoNota: boolean;
   devolviendoPatio: boolean;
   notaVacia: boolean;
+  canDespachar: boolean;
   canDevolverPatio: boolean;
   onStartEdit: () => void;
   onCancelEdit: () => void;
@@ -88,6 +89,7 @@ function PalletDetailFooter({
   guardandoNota,
   devolviendoPatio,
   notaVacia,
+  canDespachar,
   canDevolverPatio,
   onStartEdit,
   onCancelEdit,
@@ -113,14 +115,16 @@ function PalletDetailFooter({
           Agregar nota de calidad
         </button>
       )}
-      <button
-        disabled={busy}
-        onClick={onDespacho}
-        className="w-full py-3 border border-amber-600/50 text-amber-400 rounded-xl hover:bg-amber-600/10 transition-colors font-medium flex items-center justify-center gap-2"
-      >
-        <Truck size={16} />
-        Registrar Despacho
-      </button>
+      {canDespachar && (
+        <button
+          disabled={busy}
+          onClick={onDespacho}
+          className="w-full py-3 border border-amber-600/50 text-amber-400 rounded-xl hover:bg-amber-600/10 transition-colors font-medium flex items-center justify-center gap-2"
+        >
+          <Truck size={16} />
+          Registrar Despacho
+        </button>
+      )}
       {canDevolverPatio && (
         <button
           type="button"
@@ -323,7 +327,7 @@ export function PalletDetailPanel({
   onSelectPallet,
 }: PalletDetailPanelProps) {
   const { badge } = useColoresCerveza();
-  const { editar } = usePalletPermissions();
+  const { traspasar, despachar } = usePalletPermissions();
   const [nota, setNota] = useState('');
   const [editandoNota, setEditandoNota] = useState(false);
   const [guardandoNota, setGuardandoNota] = useState(false);
@@ -423,7 +427,8 @@ export function PalletDetailPanel({
           guardandoNota={guardandoNota}
           devolviendoPatio={devolviendoPatio}
           notaVacia={!nota.trim()}
-          canDevolverPatio={canShowDevolverPatio(pallet, editar, onDevolverAPatio)}
+          canDespachar={despachar}
+          canDevolverPatio={canShowDevolverPatio(pallet, traspasar, onDevolverAPatio)}
           onStartEdit={() => setEditandoNota(true)}
           onCancelEdit={() => { setNota(''); setErrorNota(''); setEditandoNota(false); }}
           onSaveNota={guardarNota}

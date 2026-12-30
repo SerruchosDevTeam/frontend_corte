@@ -1,5 +1,5 @@
 import { AlertTriangle, CheckCircle, Clock } from 'lucide-react';
-import { calcularVencimiento } from '@/lib/vencimiento';
+import { calcularVencimiento, formatearDiasRestantes } from '@/lib/vencimiento';
 
 const estados = {
   critico: { label: 'CRÍTICO', bg: 'bg-red-500/20', border: 'border-red-500/40', text: 'text-red-400', bar: 'bg-red-500', icon: AlertTriangle },
@@ -15,7 +15,7 @@ export function EstadoVencimiento({ fechaEnvasado, vencimiento }: { fechaEnvasad
   return <div className={`${estado.bg} border ${estado.border} rounded-xl p-4`}>
     <div className="flex items-center justify-between gap-2 mb-2">
       <div className="flex items-center gap-2"><Icon size={16} className={estado.text} /><span className={`${estado.text} font-semibold text-sm`}>{estado.label}</span></div>
-      <span className="text-white font-bold">{Math.max(0, calculo.diasRestantes)} días restantes</span>
+      <span className="text-white font-bold">{formatearDiasRestantes(calculo.diasRestantes)}</span>
     </div>
     <div className="w-full bg-black/30 rounded-full h-1.5"><div className={`h-1.5 rounded-full ${estado.bar}`} style={{ width: `${calculo.porcentajeConsumido}%` }} /></div>
     <div className="flex justify-between text-xs text-gray-500 mt-1"><span>{Math.round(calculo.porcentajeConsumido)}% consumido</span><span>Vida útil {calculo.vidaUtilDias} días</span></div>

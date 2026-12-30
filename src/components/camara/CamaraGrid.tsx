@@ -55,18 +55,18 @@ type CellRenderer = (row: number, col: number) => React.ReactNode;
 
 const getZonaLayoutClass = (showZoneNames: boolean): string =>
   showZoneNames
-    ? '@[540px]:grid-cols-[minmax(0,3fr)_minmax(0,1fr)_minmax(0,2fr)] @[540px]:gap-2 @[900px]:gap-4 @[540px]:[--camara-zone-row:minmax(0,1fr)]'
-    : '@[600px]:grid-cols-[minmax(0,3fr)_minmax(0,1fr)_minmax(0,2fr)] @[600px]:gap-3 @[900px]:gap-4 @[600px]:[--camara-zone-row:minmax(0,1fr)]';
+    ? '@[540px]:grid-cols-[minmax(0,2.35fr)_minmax(0,1.2fr)_minmax(0,2.45fr)] @[540px]:gap-2.5 @[900px]:gap-4 @[540px]:[--camara-zone-row:minmax(0,1fr)]'
+    : '@[600px]:grid-cols-[minmax(0,2.35fr)_minmax(0,1.2fr)_minmax(0,2.45fr)] @[600px]:gap-3 @[900px]:gap-4 @[600px]:[--camara-zone-row:minmax(0,1fr)]';
 
 const getZonaHeightClass = (showZoneNames: boolean): string =>
   showZoneNames ? '@[540px]:absolute @[540px]:inset-0' : '@[600px]:absolute @[600px]:inset-0';
 
-const ZONE_TITLE_CLASS = 'text-[10px] font-semibold mb-2 uppercase tracking-wider leading-4 h-4 truncate whitespace-nowrap';
+const ZONE_TITLE_CLASS = 'text-[10px] font-semibold mb-1 uppercase tracking-wider leading-4 h-4 truncate whitespace-nowrap';
 
 function RowLabels({ labels, rowHeight = 'var(--camara-cell-height)' }: { labels: string[]; rowHeight?: string }) {
   return (
     <div
-      className="grid gap-2 pt-5 shrink-0 w-3"
+      className="grid gap-1.5 pt-4 shrink-0 w-3"
       style={{ gridTemplateRows: `repeat(${labels.length}, ${rowHeight})` }}
     >
       {labels.map(label => (
@@ -80,9 +80,9 @@ function RowLabels({ labels, rowHeight = 'var(--camara-cell-height)' }: { labels
 
 function ColLabels({ cols, gridClass }: { cols: number[]; gridClass: string }) {
   return (
-    <div className={`grid ${gridClass} mb-1 gap-1 h-4 leading-4 shrink-0`}>
+    <div className={`grid ${gridClass} mb-0.5 gap-1 h-3.5 leading-3 shrink-0`}>
       {cols.map(n => (
-        <div key={n} className="text-center text-gray-500 text-xs font-medium leading-4">
+        <div key={n} className="text-center text-gray-500 text-[11px] font-medium leading-3">
           {n}
         </div>
       ))}
@@ -99,27 +99,27 @@ interface ZonePanelsProps {
 
 function ZonaLatasYExtraInferior({ showLabels, showZoneNames, renderCell }: Omit<ZonePanelsProps, 'zonaHeight'>) {
   return (
-    <div className="min-w-0 flex flex-col gap-3">
-      <div className={`min-h-0 rounded-xl border-2 p-2.5 @[760px]:p-3 flex flex-col ${ZONA_STYLES.latas.border} ${ZONA_STYLES.latas.cellBg}`}>
+    <div className="min-w-0 flex flex-col gap-2">
+      <div className={`min-h-0 rounded-xl border-2 p-2 flex flex-col ${ZONA_STYLES.latas.border} ${ZONA_STYLES.latas.cellBg}`}>
         {showZoneNames && <p className={`text-green-400/70 ${ZONE_TITLE_CLASS}`}>{ZONA_STYLES.latas.label}</p>}
-        <div className="flex gap-1.5 @[760px]:gap-2 flex-1 min-h-0">
+        <div className="flex gap-1.5 flex-1 min-h-0">
           {showLabels && <RowLabels labels={['A', 'B', 'C']} />}
           <div className="flex-1 min-w-0 flex flex-col">
             {showLabels && <ColLabels cols={[1, 2, 3]} gridClass="grid-cols-3" />}
-            <div className="grid grid-cols-3 gap-1.5 @[760px]:gap-2" style={{ gridTemplateRows: 'repeat(3, var(--camara-cell-height))' }}>
+            <div className="grid grid-cols-3 gap-1.5" style={{ gridTemplateRows: 'repeat(3, var(--camara-cell-height))' }}>
               {[0, 1, 2].map(row => [0, 1, 2].map(col => renderCell(row, col)))}
             </div>
           </div>
         </div>
       </div>
 
-      <div className={`min-h-0 rounded-xl border-2 p-2.5 @[760px]:p-3 flex flex-col ${ZONA_STYLES.multiuso.border} ${ZONA_STYLES.multiuso.cellBg}`}>
+      <div className={`min-h-0 rounded-xl border-2 p-2 flex flex-col ${ZONA_STYLES.multiuso.border} ${ZONA_STYLES.multiuso.cellBg}`}>
         {showZoneNames && <p className={`text-amber-400/70 ${ZONE_TITLE_CLASS}`}>Zona Extra inferior</p>}
-        <div className="flex gap-1.5 @[760px]:gap-2 items-stretch">
+        <div className="flex gap-1.5 items-stretch">
           {showLabels && <RowLabels labels={['D']} />}
           <div className="flex-1 min-w-0 flex flex-col">
             {showLabels && <ColLabels cols={[1, 2, 3]} gridClass="grid-cols-3" />}
-            <div className="grid grid-cols-3 gap-1.5 @[760px]:gap-2" style={{ gridTemplateRows: 'var(--camara-cell-height)' }}>
+            <div className="grid grid-cols-3 gap-1.5" style={{ gridTemplateRows: 'var(--camara-cell-height)' }}>
               {[0, 1, 2].map(col => renderCell(EXTRA_INFERIOR_ROW, col))}
             </div>
           </div>
@@ -132,10 +132,10 @@ function ZonaLatasYExtraInferior({ showLabels, showZoneNames, renderCell }: Omit
 function ZonaExtraCentral({ showLabels, showZoneNames, zonaHeight, renderCell }: ZonePanelsProps) {
   return (
     <div className="relative min-w-0">
-      <div className={`min-w-0 min-h-0 rounded-xl border-2 p-2.5 @[760px]:p-3 flex flex-col ${zonaHeight} ${ZONA_STYLES.multiuso.border} ${ZONA_STYLES.multiuso.cellBg}`}>
+      <div className={`min-w-0 min-h-0 rounded-xl border-2 p-2 flex flex-col ${zonaHeight} ${ZONA_STYLES.multiuso.border} ${ZONA_STYLES.multiuso.cellBg}`}>
         {showZoneNames && <p className={`text-amber-400/70 ${ZONE_TITLE_CLASS}`} title="Zona Extra central">Zona Extra</p>}
-        {showLabels && <div className="text-center text-gray-500 text-xs font-medium h-4 leading-4 mb-1 shrink-0">{EXTRA_ZONE_LABEL}</div>}
-        <div className="grid flex-1 min-h-0 gap-1.5 @[760px]:gap-2" style={{ gridTemplateRows: 'repeat(4, var(--camara-zone-row))' }}>
+        {showLabels && <div className="text-center text-gray-500 text-[11px] font-medium h-3.5 leading-3 mb-0.5 shrink-0">{EXTRA_ZONE_LABEL}</div>}
+        <div className="grid flex-1 min-h-0 gap-1.5" style={{ gridTemplateRows: 'repeat(4, var(--camara-zone-row))' }}>
           {[0, 1, 2, 3].map(row => renderCell(row, EXTRA_COL))}
         </div>
       </div>
@@ -146,13 +146,13 @@ function ZonaExtraCentral({ showLabels, showZoneNames, zonaHeight, renderCell }:
 function ZonaBarriles({ showLabels, showZoneNames, zonaHeight, renderCell }: ZonePanelsProps) {
   return (
     <div className="relative min-w-0">
-      <div className={`min-w-0 min-h-0 rounded-xl border-2 p-2.5 @[760px]:p-3 flex flex-col ${zonaHeight} ${ZONA_STYLES.barriles.border} ${ZONA_STYLES.barriles.cellBg}`}>
+      <div className={`min-w-0 min-h-0 rounded-xl border-2 p-2 flex flex-col ${zonaHeight} ${ZONA_STYLES.barriles.border} ${ZONA_STYLES.barriles.cellBg}`}>
         {showZoneNames && <p className={`text-blue-400/70 ${ZONE_TITLE_CLASS}`}>{ZONA_STYLES.barriles.label}</p>}
-        <div className="flex gap-1.5 @[760px]:gap-2 flex-1 min-h-0">
+        <div className="flex gap-1.5 flex-1 min-h-0">
           {showLabels && <RowLabels labels={['A', 'B', 'C']} rowHeight="var(--camara-zone-row)" />}
           <div className="flex-1 min-w-0 min-h-0 flex flex-col">
             {showLabels && <ColLabels cols={[5, 6]} gridClass="grid-cols-2" />}
-            <div className="grid flex-1 min-h-0 grid-cols-2 gap-1.5 @[760px]:gap-2" style={{ gridTemplateRows: 'repeat(3, var(--camara-zone-row))' }}>
+            <div className="grid flex-1 min-h-0 grid-cols-2 gap-1.5" style={{ gridTemplateRows: 'repeat(3, var(--camara-zone-row))' }}>
               {[0, 1, 2].map(row => [4, 5].map(col => renderCell(row, col)))}
             </div>
           </div>
@@ -163,7 +163,7 @@ function ZonaBarriles({ showLabels, showZoneNames, zonaHeight, renderCell }: Zon
 }
 
 const getContainerCellHeight = (compacto: boolean): string =>
-  (compacto ? 'clamp(88px, 11cqw, 136px)' : 'clamp(104px, 14cqw, 185px)');
+  (compacto ? 'clamp(76px, min(9.8cqw, 12.8vh), 114px)' : 'clamp(96px, min(12cqw, 16.5vh), 144px)');
 
 export function CamaraGrid({
   pallets,
@@ -261,22 +261,20 @@ export function CamaraGrid({
   return (
     <div
       ref={gridRef}
-      className={`@container bg-[#1a1a1a] rounded-xl border border-[#2a2a2a] ${compacto ? 'p-3' : 'p-5'}`}
+      className={`@container bg-[#1a1a1a] rounded-xl border border-[#2a2a2a] ${compacto ? 'p-3' : 'p-3.5 sm:p-4'}`}
       style={{ '--camara-cell-height': getContainerCellHeight(compacto) } as React.CSSProperties}
     >
-      <div className="mb-4 flex items-center justify-between">
-        <div>
-          <h3 className="text-white font-semibold mb-0.5">Distribución de Cámara de Frío</h3>
-          <p className="text-gray-400 text-sm">
-            Vista en tiempo real · {enCamara.length}/{CAMARA_CAPACIDAD} pallets
-            {hayApilados && ` · ${celdasOcupadas} posiciones ocupadas`}
-          </p>
-        </div>
+      <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-white font-semibold text-sm sm:text-base">Distribución de Cámara de Frío</h3>
+        <p className="text-gray-400 text-xs sm:text-sm">
+          Vista en tiempo real · {enCamara.length}/{CAMARA_CAPACIDAD} pallets
+          {hayApilados && ` · ${celdasOcupadas} posiciones ocupadas`}
+        </p>
       </div>
 
       {/* Latas + Extra inferior determinan la altura común, independiente del apilado. */}
       <div
-        className={`grid grid-cols-1 gap-3 items-stretch max-w-[1350px] [--camara-zone-row:var(--camara-cell-height)] ${zonaLayout}`}
+        className={`grid grid-cols-1 gap-2.5 items-stretch [--camara-zone-row:var(--camara-cell-height)] ${zonaLayout}`}
       >
         <ZonaLatasYExtraInferior showLabels={showLabels} showZoneNames={showZoneNames} renderCell={renderCell} />
         <ZonaExtraCentral showLabels={showLabels} showZoneNames={showZoneNames} zonaHeight={zonaHeight} renderCell={renderCell} />

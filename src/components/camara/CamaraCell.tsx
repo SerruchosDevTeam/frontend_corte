@@ -93,10 +93,48 @@ const buildDropHandlers = (
   };
 };
 
-function BlockedCell({ coord }: { coord: CellCoord }) {
+function BlockedCell({
+  coord,
+  modoReorganizar,
+  hasSelected,
+  onClick,
+  onDrop,
+}: {
+  coord: CellCoord;
+  modoReorganizar?: boolean;
+  hasSelected?: boolean;
+  onClick?: (row: number, col: number) => void;
+  onDrop?: (row: number, col: number, nivel: number) => void;
+}) {
   const label = getBloqueadaLabel(coord);
+  const interactive = Boolean(modoReorganizar && hasSelected && onClick);
+  const dropProps = modoReorganizar && onDrop
+    ? {
+        onDragOver: (e: React.DragEvent) => e.preventDefault(),
+        onDrop: (e: React.DragEvent) => {
+          e.preventDefault();
+          onDrop(coord.row, coord.col, 1);
+        },
+      }
+    : {};
+
+  if (interactive) {
+    return (
+      <button
+        type="button"
+        onClick={() => onClick?.(coord.row, coord.col)}
+        className="w-full h-full min-w-0 min-h-0 overflow-hidden rounded-lg flex items-center justify-center bg-[#0a0a0a] border border-[#1a1a1a] cursor-not-allowed"
+        {...dropProps}
+      >
+        <span className="text-[9px] text-gray-700 font-medium text-center leading-tight px-1">{label}</span>
+      </button>
+    );
+  }
   return (
-    <div className="w-full h-full min-w-0 min-h-0 overflow-hidden rounded-lg flex items-center justify-center bg-[#0a0a0a] border border-[#1a1a1a]">
+    <div
+      className="w-full h-full min-w-0 min-h-0 overflow-hidden rounded-lg flex items-center justify-center bg-[#0a0a0a] border border-[#1a1a1a]"
+      {...dropProps}
+    >
       <span className="text-[9px] text-gray-700 font-medium text-center leading-tight px-1">{label}</span>
     </div>
   );
@@ -259,9 +297,22 @@ const getStackLevelStyle = (flags: LevelVisualFlags): React.CSSProperties => ({
   ...(flags.coincideLote && { outline: '3px solid #22d3ee', outlineOffset: '2px', boxShadow: '0 0 14px #22d3ee66' }),
 });
 
+const esBarrilEuro = (pallet: Pallet): boolean =>
+  (pallet.envaseNombre ?? '').toLowerCase().includes('euro');
+
 const getStackImgSize = (pallet: Pallet, compacto: boolean): string => {
-  if (compacto) return pallet.envase === 'Lata' ? 'h-[72%] max-h-6 w-auto' : 'h-[78%] max-h-7 w-auto';
-  return pallet.envase === 'Lata' ? 'w-[40%] h-[40%]' : 'w-[55%] h-[55%]';
+  if (compacto) {
+    if (pallet.envase === 'Lata') return 'h-[78%] max-h-7 w-auto';
+    if (esBarrilEuro(pallet)) {
+      return 'h-[88%] max-h-9 w-auto scale-[1.32] drop-shadow-[0_0_0.85px_rgba(255,255,255,0.75)]';
+    }
+    return 'h-[86%] max-h-8 w-auto drop-shadow-[0_0_0.7px_rgba(255,255,255,0.55)]';
+  }
+  if (pallet.envase === 'Lata') return 'w-[44%] h-[44%]';
+  if (esBarrilEuro(pallet)) {
+    return 'w-[66%] h-[66%] scale-[1.3] drop-shadow-[0_0_0.85px_rgba(255,255,255,0.75)]';
+  }
+  return 'w-[60%] h-[60%] drop-shadow-[0_0_0.7px_rgba(255,255,255,0.55)]';
 };
 
 const buildStackAriaLabel = ({ pallet, nivel, coincide, marcadoMulti }: StackAriaInput): string => {
@@ -341,12 +392,12 @@ function PalletStackLevel({
       <SelectionCheckBadge visible={coincideLote || marcadoMulti} marcadoMulti={marcadoMulti} compact />
       <span
         style={{ backgroundColor: palette.color(pallet.estilo) }}
-        className="absolute top-0.5 left-0.5 z-10 px-1 rounded-sm text-[9px] font-bold leading-tight text-black"
+        className="absolute top-0.5 left-0.5 z-10 px-1 rounded-sm text-[10px] font-bold leading-tight text-black"
       >
         N{nivel}
       </span>
       <img draggable={false} src={palletIcon(pallet)} alt={palletIconAlt(pallet)} className={`object-contain shrink-0 min-h-0 ${getStackImgSize(pallet, compacto)}`} />
-      <span className={`text-[9px] ${loteTextColor} font-semibold leading-none truncate max-w-full px-0.5`}>
+      <span className={`${compacto ? 'text-[10.5px]' : 'text-[10px]'} ${loteTextColor} font-semibold leading-none truncate max-w-full px-0.5`}>
         {pallet.lote}
       </span>
       {options.showFIFOIndicator && <PalletFIFOIndicator estado={estadoNivel} />}
@@ -383,7 +434,8 @@ function StackedCell({
   dropHandlers,
   onSelectPallet,
 }: StackedCellProps) {
-  const compacto = displayStack.length >= 3;
+  const zona = getZona(coord);
+  const compacto = displayStack.length >= 3 || (displayStack.length === 2 && zona !== 'barriles');
   const nivelesDesc = displayStack.map((pallet, index) => ({ pallet, nivelFallback: index + 1 })).reverse();
 
   return (
@@ -527,16 +579,14 @@ const isSuggestedCell = (coord: CellCoord, suggested?: CellCoord | null): boolea
 const isStackSelected = (stack: Pallet[], selectedPallet?: Pallet | null): boolean =>
   Boolean(selectedPallet && stack.some(p => p.id === selectedPallet.id));
 
-interface RedirectCheckInput {
+const shouldRedirectToEmptyClick = ({ drag, options, handlers, isSelected }: {
   drag: DragContext;
   options: CamaraCellDisplayOptions;
   handlers: CamaraCellHandlers;
-  hayEspacio: boolean;
-}
-
-const shouldRedirectToEmptyClick = ({ drag, options, handlers, hayEspacio }: RedirectCheckInput): boolean => {
-  if (!drag.modoReorganizar || !hayEspacio) return false;
-  return Boolean(handlers.onEmptyCellClick && options.selectedPallet);
+  isSelected: boolean;
+}): boolean => {
+  if (!drag.modoReorganizar || !options.selectedPallet || isSelected) return false;
+  return Boolean(handlers.onEmptyCellClick);
 };
 
 interface OccupiedCellProps extends CamaraCellProps {
@@ -573,7 +623,7 @@ function OccupiedCell({
   });
 
   const handleSelectPallet = (pallet: Pallet) => {
-    if (shouldRedirectToEmptyClick({ drag, options, handlers, hayEspacio })) {
+    if (shouldRedirectToEmptyClick({ drag, options, handlers, isSelected })) {
       handlers.onEmptyCellClick?.(coord.row, coord.col);
       return;
     }
@@ -625,7 +675,15 @@ const isCellIncompatible = (options: CamaraCellDisplayOptions, drag: DragContext
 export function CamaraCell(props: CamaraCellProps) {
   const { coord, stack, drag, options, handlers } = props;
   if (isPosicionBloqueada(coord)) {
-    return <BlockedCell coord={coord} />;
+    return (
+      <BlockedCell
+        coord={coord}
+        modoReorganizar={drag.modoReorganizar}
+        hasSelected={Boolean(options.selectedPallet)}
+        onClick={handlers.onEmptyCellClick}
+        onDrop={handlers.onCellDrop}
+      />
+    );
   }
 
   const zona = getZona(coord);

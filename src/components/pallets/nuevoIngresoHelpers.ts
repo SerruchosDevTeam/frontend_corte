@@ -136,16 +136,16 @@ export const generarLote = (): string => {
 export const getCantidadInicial = (nombreCerveza: string): number =>
   CANTIDADES_INICIALES[normalizarCerveza(nombreCerveza)] ?? 48;
 
-export const esCantidadInvalida = (cantidad: number | ''): boolean => {
+export const esCantidadInvalida = (cantidad: number | '', max = CANTIDAD_MAX): boolean => {
   if (cantidad === '' || !Number.isInteger(cantidad)) return true;
-  return cantidad < CANTIDAD_MIN || cantidad > CANTIDAD_MAX;
+  return cantidad < CANTIDAD_MIN || cantidad > max;
 };
 
-export const parseCantidadInput = (raw: string): number | '' | null => {
+export const parseCantidadInput = (raw: string, max = CANTIDAD_MAX): number | '' | null => {
   if (!/^\d*$/.test(raw)) return null;
   if (raw === '') return '';
   const parsed = Number(raw);
-  return parsed <= CANTIDAD_MAX ? parsed : null;
+  return parsed <= max ? parsed : null;
 };
 
 export const esPosicionDisponible = ({ envase, posicion, stack }: PosicionDisponibleInput): boolean => {

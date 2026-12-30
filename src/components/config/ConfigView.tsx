@@ -2,18 +2,17 @@
 
 import { useState, type ReactNode } from 'react';
 import useSWR, { mutate, type KeyedMutator } from 'swr';
-import { Bell, Beer, Loader2, Package, Pencil, Plus, ShieldCheck } from 'lucide-react';
+import { Bell, Beer, Loader2, Package, Pencil, Plus, Settings, ShieldCheck } from 'lucide-react';
 import { COLORES_CERVEZA_KEY } from '@/hooks/useColoresCerveza';
+import { BODEGA2_STOCK_KEY } from '@/lib/account-inventory-api';
 import { notify } from '@/lib/notifications';
-import { configApi, type AlertaConfig, type Cerveza, type Envase } from '@/lib/config-api';
+import { configApi, type AlertaConfig, type CargoPermisos, type Cerveza, type Envase, type PermisoItem } from '@/lib/config-api';
 import {
   ALERTA_TIPOS,
-  CARGOS_ROWS,
   CONFIG_CELL_CLASS,
   CONFIG_PRIMARY_BTN,
   CONFIG_SECONDARY_BTN,
   ConfigEditorTarget,
-  PERMISOS_COLS,
   StatusTarget,
   formatAlertaUmbral,
   getColorLabel,
@@ -21,6 +20,7 @@ import {
   getStatusToastTitle,
 } from './configHelpers';
 import { ConfigEditorDialog, ConfigStatusDialog } from './ConfigEditorDialog';
+import { CargoPermisosDialog } from './CargoPermisosDialog';
 
 interface SectionProps {
   title: string;
@@ -144,6 +144,7 @@ const applyStatusChange = async (target: StatusTarget, mutators: StatusMutators)
   if (target.tipo === 'envase') {
     const updated = await configApi.estadoEnvase(target.row.idEnvase, activo);
     await mutators.envases(rows => rows?.map(r => (r.idEnvase === updated.idEnvase ? updated : r)), { revalidate: false });
+    await Promise.all([mutate('config/envases-activos'), mutate(BODEGA2_STOCK_KEY)]);
     return;
   }
   if (target.tipo === 'cerveza') {
@@ -156,30 +157,77 @@ const applyStatusChange = async (target: StatusTarget, mutators: StatusMutators)
   await mutators.alertas(rows => rows?.map(r => (r.clave === updated.clave ? updated : r)), { revalidate: false });
 };
 
-function PermisosSection() {
+interface PermisosSectionProps {
+  permisos?: PermisoItem[];
+  cargos?: CargoPermisos[];
+  isLoading: boolean;
+  error: unknown;
+  onRetry: () => void;
+  onNewCargo: () => void;
+  onEditCargo: (cargo: CargoPermisos) => void;
+}
+
+function PermisosSection({
+  permisos,
+  cargos,
+  isLoading,
+  error,
+  onRetry,
+  onNewCargo,
+  onEditCargo,
+}: PermisosSectionProps) {
+  const cols = permisos ?? [];
   return (
     <Section
       title="Permisos de usuarios"
-      description="Accesos actuales a las secciones por cargo. Solo consulta por ahora."
+      description="Vista general de permisos por cargo. Usa «Editar» para modificarlos y evitar cambios accidentales; las sesiones afectadas se recalculan automáticamente."
       icon={<ShieldCheck size={18} />}
       action={
-        <button disabled className={CONFIG_SECONDARY_BTN} title="Los cargos son de solo consulta por ahora">
+        <button
+          type="button"
+          disabled={isLoading || Boolean(error) || cols.length === 0}
+          onClick={onNewCargo}
+          className={CONFIG_PRIMARY_BTN}
+        >
           <Plus size={16} />
           Nuevo cargo
         </button>
       }
     >
-      <Table title="Permisos por cargo" headers={['Cargo', ...PERMISOS_COLS, 'Editar']}>
-        {CARGOS_ROWS.map((cargo, index) => (
-          <tr key={cargo}>
-            <th scope="row" className={`${CONFIG_CELL_CLASS} font-medium whitespace-nowrap`}>{cargo}</th>
-            {PERMISOS_COLS.map((permiso, i) => (
-              <td key={permiso} className={CONFIG_CELL_CLASS}>
-                <input type="checkbox" checked={index === 0 || i < 2} disabled aria-label={`${cargo}: ${permiso}`} className="w-4 h-4 accent-amber-500" />
-              </td>
-            ))}
+      <Table title="Permisos por cargo" headers={['Cargo', ...cols.map(p => p.nombrePermiso), 'Editar']}>
+        {cargos?.map(cargo => (
+          <tr key={cargo.idTipoUsuario}>
+            <th scope="row" className={`${CONFIG_CELL_CLASS} font-medium whitespace-nowrap`}>
+              <div>
+                <span className="text-white">{cargo.nombreTipo}</span>
+                <span className="block text-[11px] text-gray-500 font-normal">
+                  {cargo.usuariosCount} {cargo.usuariosCount === 1 ? 'usuario' : 'usuarios'}
+                </span>
+              </div>
+            </th>
+            {cols.map(permiso => {
+              const checked = cargo.permisosIds.includes(permiso.idPermiso);
+              return (
+                <td key={permiso.idPermiso} className={CONFIG_CELL_CLASS}>
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled
+                    readOnly
+                    aria-label={`${cargo.nombreTipo}: ${permiso.nombrePermiso}`}
+                    title="Usa el botón Editar para modificar los permisos de este cargo"
+                    className="w-4 h-4 accent-amber-500 cursor-not-allowed opacity-85"
+                  />
+                </td>
+              );
+            })}
             <td className={CONFIG_CELL_CLASS}>
-              <button disabled className={CONFIG_SECONDARY_BTN} aria-label={`Editar permisos de ${cargo}`} title="Solo consulta por ahora">
+              <button
+                type="button"
+                onClick={() => onEditCargo(cargo)}
+                className={CONFIG_SECONDARY_BTN}
+                aria-label={`Editar permisos de ${cargo.nombreTipo}`}
+              >
                 <Pencil size={14} />
                 Editar
               </button>
@@ -187,13 +235,14 @@ function PermisosSection() {
           </tr>
         ))}
       </Table>
+      <State loading={isLoading} error={error} empty={!cargos?.length} retry={onRetry} />
     </Section>
   );
 }
 
 const refreshCatalog = async (kind: ConfigEditorTarget['tipo'], mutators: StatusMutators): Promise<void> => {
   try {
-    if (kind === 'envase') await mutators.envases();
+    if (kind === 'envase') await Promise.all([mutators.envases(), mutate('config/envases-activos'), mutate(BODEGA2_STOCK_KEY)]);
     if (kind === 'cerveza') await Promise.all([mutators.cervezas(), mutate(COLORES_CERVEZA_KEY), mutate('config/cervezas-activas')]);
     if (kind === 'alerta') await mutators.alertas();
   } catch {
@@ -300,12 +349,17 @@ const renderAlertaCells = (row: AlertaConfig) => (
 function ConfigHeader() {
   return (
     <div>
-      <h2
-        className="text-white text-xl sm:text-2xl font-semibold mb-1 uppercase tracking-wider"
-        style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}
-      >
-        Configuración
-      </h2>
+      <div className="flex items-center gap-2.5 mb-1">
+        <div className="w-9 h-9 rounded-lg bg-amber-600/20 border border-amber-500/40 flex items-center justify-center flex-shrink-0">
+          <Settings size={20} className="text-amber-400" aria-hidden="true" />
+        </div>
+        <h2
+          className="text-white text-xl sm:text-2xl font-semibold uppercase tracking-wider"
+          style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}
+        >
+          Configuración
+        </h2>
+      </div>
       <p className="text-gray-400 text-sm">Permisos, catálogos y tipos de alertas del sistema</p>
     </div>
   );
@@ -355,10 +409,12 @@ function ConfigDialogs({
 }
 
 export function ConfigView() {
+  const permisosMatrix = useSWR('config/permisos', configApi.permisos);
   const envases = useSWR('config/envases', configApi.envases);
   const cervezas = useSWR('config/cervezas', configApi.cervezas);
   const alertas = useSWR('config/alertas', configApi.alertas);
   const [editor, setEditor] = useState<ConfigEditorTarget | null>(null);
+  const [cargoModal, setCargoModal] = useState<{ open: true; cargo: CargoPermisos | null } | null>(null);
   const [statusTarget, setStatusTarget] = useState<StatusTarget | null>(null);
   const [savingStatus, setSavingStatus] = useState(false);
   const [statusError, setStatusError] = useState('');
@@ -372,6 +428,16 @@ export function ConfigView() {
   const saved = async (kind: ConfigEditorTarget['tipo']) => {
     setEditor(null);
     await refreshCatalog(kind, mutators);
+  };
+
+  const handleCargoSaved = async () => {
+    setCargoModal(null);
+    await Promise.all([
+      permisosMatrix.mutate(),
+      mutate('/auth/me'),
+      mutate('/pallets/permisos'),
+      mutate('usuarios/cargos'),
+    ]);
   };
 
   const openStatus = (target: StatusTarget) => {
@@ -399,7 +465,15 @@ export function ConfigView() {
   return (
     <div className="p-4 sm:p-8 max-w-7xl space-y-6">
       <ConfigHeader />
-      <PermisosSection />
+      <PermisosSection
+        permisos={permisosMatrix.data?.permisos}
+        cargos={permisosMatrix.data?.cargos}
+        isLoading={permisosMatrix.isLoading}
+        error={permisosMatrix.error}
+        onRetry={() => void permisosMatrix.mutate()}
+        onNewCargo={() => setCargoModal({ open: true, cargo: null })}
+        onEditCargo={cargo => setCargoModal({ open: true, cargo })}
+      />
 
       <CatalogTableSection
         title="Tipos de envase"
@@ -471,6 +545,15 @@ export function ConfigView() {
         onCloseEditor={() => setEditor(null)}
         onSavedEditor={saved}
       />
+
+      {cargoModal && permisosMatrix.data && (
+        <CargoPermisosDialog
+          cargo={cargoModal.cargo}
+          permisos={permisosMatrix.data.permisos}
+          onClose={() => setCargoModal(null)}
+          onSaved={handleCargoSaved}
+        />
+      )}
     </div>
   );
 }

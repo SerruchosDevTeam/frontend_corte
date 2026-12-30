@@ -14,6 +14,7 @@ export interface Usuario {
 }
 
 export type CrearUsuario = Omit<Usuario, 'id' | 'estado' | 'apellido_paterno'>;
+export interface CargoOption { idTipoUsuario: number; nombreTipo: string }
 
 const request = <T,>(path = '', init?: RequestInit) => requestData<T>(`/usuarios${path}`, init);
 
@@ -22,6 +23,7 @@ export const usuariosApi = {
   update: (id: number, data: CrearUsuario & { estado: boolean; password?: string }) =>
     request<Usuario>(`/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   list: () => request<Usuario[]>(),
+  cargos: () => request<CargoOption[]>('/cargos'),
   create: (data: CrearUsuario) => request<Usuario>('', { method: 'POST', body: JSON.stringify(data) }),
   setEstado: (id: number, estado: boolean) =>
     request<Usuario>(`/${id}/estado`, { method: 'PATCH', body: JSON.stringify({ estado }) }),

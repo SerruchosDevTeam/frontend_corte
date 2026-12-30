@@ -16,6 +16,7 @@ import {
   maxNivelesPara,
 } from './constants';
 import { Pallet, Posicion, TipoEnvase } from './types';
+import { posicionVisibleCamara } from './posiciones-camara';
 
 interface GridCoord {
   row: number;
@@ -84,6 +85,45 @@ export const esPosicionValida = (row: number, col: number, envase: TipoEnvase): 
     return isSoloLatasCoord(coord) ? envase === 'Lata' : true;
   }
   return envase === 'Lata' ? isZonaLatasCoord(coord) : isZonaBarrilesCoord(coord);
+};
+
+/**
+ * Devuelve un mensaje claro explicando por qué `nuevo` no puede ubicarse en `(row, col)`,
+ * o `null` si el movimiento cumple todas las reglas físicas y de zona.
+ */
+export const motivoMovimientoInvalido = (
+  stack: Pallet[],
+  nuevo: Pick<Pallet, 'envase'> & { envaseNombre?: string },
+  row: number,
+  col: number,
+): string | null => {
+  const coord: GridCoord = { row, col };
+  const { fila, columna } = posicionVisibleCamara(coord);
+  const pos = `${fila}${columna}`;
+
+  if (isBloqueadaCoord(coord)) {
+    return `La posición ${pos} está bloqueada (Estante de Lúpulos) y no permite ubicar pallets.`;
+  }
+  if (!esPosicionValida(row, col, nuevo.envase)) {
+    if (nuevo.envase === 'Lata') {
+      return `Un pallet de latas no puede ubicarse en ${pos}. Solo se permite en Zona Latas (A1–C3) o Zona Extra (A4–D4, D2–D3).`;
+    }
+    return `Un pallet de ${esPetainer(nuevo) ? 'Petainer' : 'barriles'} no puede ubicarse en ${pos}. Solo se permite en Zona Barriles (A5–C6), Zona Extra central (A4–D4) o D3 auxiliar.`;
+  }
+  if (nuevo.envase === 'Lata' && stack.length > 0) {
+    return `Las latas no se pueden apilar: en ${pos} ya hay otro pallet y las latas solo pueden ir en nivel 1.`;
+  }
+  const max = maxNivelesPara(row, col);
+  if (stack.length >= max) {
+    return `La posición ${pos} ya está llena (${stack.length}/${max} ${max === 1 ? 'nivel máximo' : 'niveles máximos'}).`;
+  }
+  if (stack.some(p => p.envase === 'Lata')) {
+    return `No se puede apilar encima de un pallet de latas en ${pos}.`;
+  }
+  if (stack.some(esPetainer)) {
+    return `No se puede apilar encima de un Petainer en ${pos}: el Petainer siempre debe quedar en el nivel superior (sin peso encima).`;
+  }
+  return null;
 };
 
 // Inserta un pallet en una celda en un nivel dado: los pallets en ese nivel o

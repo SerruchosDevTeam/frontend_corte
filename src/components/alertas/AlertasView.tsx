@@ -1,24 +1,27 @@
 'use client';
 
 import { useState } from 'react';
-import { CheckCircle } from 'lucide-react';
-import { useSWRConfig } from 'swr';
+import { AlertTriangle, CheckCircle, RefreshCw } from 'lucide-react';
+import useSWR, { useSWRConfig } from 'swr';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
-import { PALLETS_KEY } from '@/hooks/usePallets';
+import { locationInventory } from '@/lib/account-inventory-api';
+import { PALLETS_KEY, usePallets } from '@/hooks/usePallets';
 import { ACTIVIDAD_KEY } from '@/hooks/useActividad';
 import { DespacharVarios } from '@/components/pallets/DespacharVarios';
 import { Pallet } from '@/lib/types';
-import { calcularVencimiento } from '@/lib/vencimiento';
+import { calcularFueraDeFrio, calcularVencimiento } from '@/lib/vencimiento';
 import { compararPrioridadSalida } from '@/lib/prioridad-salida';
 import { useApp } from '@/components/layout/AppProvider';
 import {
   AlertaCardActions,
   AlertaGroupSection,
   AlertaPalletCard,
+  AlertaPatioCard,
   AlertasHeader,
   type AlertFilterTab,
   type EnrichedAlertPallet,
+  type EnrichedPatioAlert,
 } from './AlertasCard';
 
 const enrichAndSortPallets = (palletsActivos: Pallet[]): EnrichedAlertPallet[] =>
@@ -33,11 +36,69 @@ interface AlertasListBodyProps {
   filter: AlertFilterTab;
   byStatus: Record<'critico' | 'preventivo' | 'activo', EnrichedAlertPallet[]>;
   filtered: EnrichedAlertPallet[];
+  patioAlerts: EnrichedPatioAlert[];
+  isLoading: boolean;
+  hasError: boolean;
+  onRetry: () => void;
   hasMissingExpiration: boolean;
   actions: AlertaCardActions;
 }
 
-function AlertasListBody({ filter, byStatus, filtered, hasMissingExpiration, actions }: AlertasListBodyProps) {
+function AlertasListBody({
+  filter,
+  byStatus,
+  filtered,
+  patioAlerts,
+  isLoading,
+  hasError,
+  onRetry,
+  hasMissingExpiration,
+  actions,
+}: AlertasListBodyProps) {
+  if (isLoading) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center px-4 py-12 text-gray-400">
+        <RefreshCw size={26} className="animate-spin text-amber-400 mb-3" />
+        <p className="text-sm">Cargando alertas FIFO…</p>
+      </div>
+    );
+  }
+
+  if (hasError) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center px-4 py-12 text-center">
+        <AlertTriangle size={32} className="text-red-400 mb-3" />
+        <p className="text-white font-semibold mb-1">No se pudieron cargar las alertas</p>
+        <p className="text-gray-400 text-sm mb-4">Revisa tu conexión con el servidor e intenta nuevamente.</p>
+        <button
+          type="button"
+          onClick={onRetry}
+          className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-sm font-semibold flex items-center gap-2"
+        >
+          <RefreshCw size={15} />
+          Reintentar
+        </button>
+      </div>
+    );
+  }
+
+  if (filter === 'fuera_frio') {
+    return (
+      <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-4">
+        {patioAlerts.length === 0 ? (
+          <div className="text-center py-12 text-gray-500">
+            <CheckCircle size={36} className="mx-auto mb-3 text-emerald-500/70" />
+            <p className="text-sm text-gray-300">No hay pallets fuera de frío en el Patio</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {patioAlerts.map(item => <AlertaPatioCard key={item.id} item={item} />)}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-4">
       {hasMissingExpiration && (
@@ -102,6 +163,11 @@ const groupAlertsByStatus = (enriched: EnrichedAlertPallet[]) => ({
 
 export function AlertasView() {
   const { pallets, verEnCamara, despacharPallet, selectPallet } = useApp();
+  const { isLoading, error, mutate: revalidatePallets } = usePallets();
+  const { data: patioData, mutate: revalidatePatio } = useSWR(
+    ['inventario-ubicacion', 'patio'],
+    () => locationInventory('patio'),
+  );
   const { mutate } = useSWRConfig();
   const [filter, setFilter] = useState<AlertFilterTab>('todos');
   const [selecting, setSelecting] = useState(false);
@@ -132,7 +198,14 @@ export function AlertasView() {
   const selected = palletsActivos.filter(p => selectedIds.includes(p.id));
   const enriched = enrichAndSortPallets(palletsActivos);
   const byStatus = groupAlertsByStatus(enriched);
-  const filtered = filter === 'todos' ? enriched : byStatus[filter];
+  const filtered = filter === 'todos' ? enriched : filter === 'fuera_frio' ? [] : byStatus[filter];
+  const patioAlerts: EnrichedPatioAlert[] = (patioData?.rows ?? [])
+    .filter(row => row.estado === 'PATIO')
+    .flatMap(row => {
+      const calc = calcularFueraDeFrio(row.fechaIngreso, row.envase, row.horasMaxFuera);
+      return calc ? [{ ...row, ...calc }] : [];
+    })
+    .sort((a, b) => a.horasRestantes - b.horasRestantes);
 
   const cardActions: AlertaCardActions = {
     selecting,
@@ -151,18 +224,29 @@ export function AlertasView() {
           criticos: byStatus.critico.length,
           preventivos: byStatus.preventivo.length,
           optimos: byStatus.activo.length,
+          fueraFrio: patioAlerts.length,
         }}
         filter={filter}
         selecting={selecting}
-        canSelect={palletsActivos.length > 0}
+        canSelect={palletsActivos.length > 0 && filter !== 'fuera_frio'}
         onStartSelecting={() => setSelecting(true)}
-        onFilterChange={setFilter}
+        onFilterChange={tab => {
+          if (tab === 'fuera_frio' && selecting) cancelSelection();
+          setFilter(tab);
+        }}
       />
 
       <AlertasListBody
         filter={filter}
         byStatus={byStatus}
         filtered={filtered}
+        patioAlerts={patioAlerts}
+        isLoading={isLoading && pallets.length === 0}
+        hasError={Boolean(error) && pallets.length === 0}
+        onRetry={() => {
+          void revalidatePallets();
+          void revalidatePatio();
+        }}
         hasMissingExpiration={enriched.length < palletsActivos.length}
         actions={cardActions}
       />

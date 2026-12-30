@@ -5,7 +5,7 @@ import { useColoresCerveza } from '@/hooks/useColoresCerveza';
 import useSWR from 'swr';
 import { fetcher } from '@/lib/api'; // Ajusta la ruta a tu cliente de API
 import { useMemo, useState } from 'react';
-import { Search, ChevronLeft, ChevronRight, PackageOpen, Loader2 } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, PackageOpen, Loader2, ClipboardList } from 'lucide-react';
 import { useRequireRole } from '@/hooks/useRequireRole';
 import { describirCodigoPosicionCamara } from '@/lib/posiciones-camara';
 
@@ -95,7 +95,12 @@ export function ListaIngresosView() {
       <div className="px-4 sm:px-8 pt-5 sm:pt-8 pb-4 border-b border-[#2a2a2a] flex-shrink-0">
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-1 mb-4">
           <div>
-            <h2 className="text-white text-xl sm:text-2xl font-semibold uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>Lista de Ingresos</h2>
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-lg bg-amber-600/20 border border-amber-500/40 flex items-center justify-center flex-shrink-0">
+                <ClipboardList size={20} className="text-amber-400" aria-hidden="true" />
+              </div>
+              <h2 className="text-white text-xl sm:text-2xl font-semibold uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Didot, 'Bodoni MT', Georgia, serif" }}>Lista de Ingresos</h2>
+            </div>
             <p className="text-gray-400 text-xs mt-1">Solo consulta · Para editar o dar de baja pallets utiliza Patio o Vista de Cámara</p>
           </div>
           <p className="text-gray-400 text-sm">

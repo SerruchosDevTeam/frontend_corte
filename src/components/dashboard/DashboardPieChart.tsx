@@ -22,46 +22,48 @@ export function DashboardPieChart({ pallets }: { pallets: Pallet[] }) {
 
   if (data.length === 0) {
     return (
-      <p className="text-sm text-gray-300 text-center py-8">Sin pallets en cámara para mostrar.</p>
+      <p className="text-xs text-gray-300 py-3">Sin pallets en cámara para mostrar.</p>
     );
   }
 
   return (
-    <div className="flex flex-col items-center">
-      <ResponsiveContainer width="100%" height={170}>
-        <PieChart>
-          <Pie
-            data={data}
-            dataKey="value"
-            nameKey="name"
-            cx="50%"
-            cy="50%"
-            innerRadius={45}
-            outerRadius={70}
-            paddingAngle={2}
-            stroke="#1a1a1a"
-          >
-            {data.map((entry) => (
-              <Cell key={entry.name} fill={entry.color} />
-            ))}
-          </Pie>
-        </PieChart>
-      </ResponsiveContainer>
+    <div className="flex items-center gap-3 sm:gap-4">
+      <div className="w-[88px] h-[88px] shrink-0">
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie
+              data={data}
+              dataKey="value"
+              nameKey="name"
+              cx="50%"
+              cy="50%"
+              innerRadius={24}
+              outerRadius={40}
+              paddingAngle={2}
+              stroke="#1a1a1a"
+            >
+              {data.map((entry) => (
+                <Cell key={entry.name} fill={entry.color} />
+              ))}
+            </Pie>
+          </PieChart>
+        </ResponsiveContainer>
+      </div>
 
-      {/* Leyenda con nombre, porcentaje y color */}
-      <div className="mt-4 space-y-2 w-full">
+      {/* Leyenda compacta al costado del gráfico para aprovechar el espacio horizontal */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1 flex-1 min-w-0">
         {data.map((entry) => {
           const pct = Math.round((entry.value / total) * 100);
           return (
-            <div key={entry.name} className="flex items-center justify-between text-sm">
-              <div className="flex items-center gap-2">
+            <div key={entry.name} className="flex items-center justify-between gap-2 text-xs min-w-0">
+              <div className="flex items-center gap-1.5 min-w-0">
                 <span
-                  className="w-3 h-3 rounded-full flex-shrink-0"
+                  className="w-2.5 h-2.5 rounded-full flex-shrink-0"
                   style={{ backgroundColor: entry.color }}
                 />
-                <span className="text-white">{entry.name}</span>
+                <span className="text-white truncate">{entry.name}</span>
               </div>
-              <span className="font-semibold text-white">{pct}%</span>
+              <span className="font-semibold text-white shrink-0">{pct}%</span>
             </div>
           );
         })}

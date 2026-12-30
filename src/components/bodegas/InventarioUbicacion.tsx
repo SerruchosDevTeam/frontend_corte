@@ -3,7 +3,7 @@
 import type React from 'react';
 import { useCallback, useState } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
-import { ArrowRight, Eye, Loader2, Plus, RefreshCw, Search } from 'lucide-react';
+import { ArrowRight, Eye, Fence, Loader2, Plus, RefreshCw, Search, Warehouse } from 'lucide-react';
 import { EditarPalletButton } from '@/components/pallets/EditarPalletButton';
 import { EliminarPalletButton } from '@/components/pallets/EliminarPalletButton';
 import { NuevoIngresoPatioModal } from '@/components/pallets/NuevoIngresoPatioModal';
@@ -130,9 +130,16 @@ function UbicacionHeader({
     <div className="px-4 sm:px-8 pt-5 sm:pt-8 pb-4 border-b border-[#2a2a2a]">
       <div className="flex items-start justify-between gap-3 mb-5">
         <div>
-          <h1 className="text-white text-xl sm:text-2xl font-semibold uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
-            {title}
-          </h1>
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-lg bg-amber-600/20 border border-amber-500/40 flex items-center justify-center flex-shrink-0">
+              {isPatio
+                ? <Fence size={20} className="text-amber-400" aria-hidden="true" />
+                : <Warehouse size={20} className="text-amber-400" aria-hidden="true" />}
+            </div>
+            <h1 className="text-white text-xl sm:text-2xl font-semibold uppercase tracking-wider" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
+              {title}
+            </h1>
+          </div>
           <p className="text-gray-400 text-sm mt-1">Inventario y tipos de envase por ubicación</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -207,11 +214,12 @@ interface RowActionsCellsProps {
   row: InventoryRow;
   isPatio: boolean;
   editar: boolean;
+  traspasar: boolean;
   onOpenDetail: (id: number) => void;
   onOpenTraspaso: (id: number) => void;
 }
 
-function RowActionsCells({ row, isPatio, editar, onOpenDetail, onOpenTraspaso }: RowActionsCellsProps) {
+function RowActionsCells({ row, isPatio, editar, traspasar, onOpenDetail, onOpenTraspaso }: RowActionsCellsProps) {
   if (!isPatio) {
     return (
       <td className={`px-3 py-2 pr-4 sm:pr-8 ${STICKY_ACTIONS_CLASS}`}>
@@ -233,7 +241,7 @@ function RowActionsCells({ row, isPatio, editar, onOpenDetail, onOpenTraspaso }:
       </td>
       <td className="px-3 py-2">{editar && <EliminarPalletButton id={row.id} lote={row.lote} />}</td>
       <td className="px-3 py-2 pr-4 sm:pr-8">
-        {editar && (
+        {traspasar && (
           <button
             type="button"
             onClick={() => onOpenTraspaso(row.id)}
@@ -253,12 +261,13 @@ interface UbicacionRowProps {
   row: InventoryRow;
   isPatio: boolean;
   editar: boolean;
+  traspasar: boolean;
   badgeStyle: React.CSSProperties;
   onOpenDetail: (id: number) => void;
   onOpenTraspaso: (id: number) => void;
 }
 
-function UbicacionRow({ row, isPatio, editar, badgeStyle, onOpenDetail, onOpenTraspaso }: UbicacionRowProps) {
+function UbicacionRow({ row, isPatio, editar, traspasar, badgeStyle, onOpenDetail, onOpenTraspaso }: UbicacionRowProps) {
   const alignClass = isPatio ? 'text-center' : '';
   const envaseFlex = isPatio ? 'inline-flex justify-center' : 'flex';
 
@@ -295,7 +304,7 @@ function UbicacionRow({ row, isPatio, editar, badgeStyle, onOpenDetail, onOpenTr
       <td className="px-4 py-3.5 whitespace-nowrap">
         <VencimientoCell row={row} isPatio={isPatio} />
       </td>
-      <RowActionsCells row={row} isPatio={isPatio} editar={editar} onOpenDetail={onOpenDetail} onOpenTraspaso={onOpenTraspaso} />
+      <RowActionsCells row={row} isPatio={isPatio} editar={editar} traspasar={traspasar} onOpenDetail={onOpenDetail} onOpenTraspaso={onOpenTraspaso} />
     </tr>
   );
 }
@@ -319,6 +328,7 @@ interface UbicacionTableBodyProps {
   filtered: InventoryRow[];
   headers: string[];
   editar: boolean;
+  traspasar: boolean;
   badge: (cerveza: string) => React.CSSProperties;
   onOpenDetail: (id: number) => void;
   onOpenTraspaso: (id: number) => void;
@@ -333,6 +343,7 @@ function UbicacionTableBody({
   filtered,
   headers,
   editar,
+  traspasar,
   badge,
   onOpenDetail,
   onOpenTraspaso,
@@ -372,6 +383,7 @@ function UbicacionTableBody({
               row={row}
               isPatio={isPatio}
               editar={editar}
+              traspasar={traspasar}
               badgeStyle={badge(row.cerveza)}
               onOpenDetail={onOpenDetail}
               onOpenTraspaso={onOpenTraspaso}
@@ -436,7 +448,7 @@ export function InventarioUbicacion({ location, title }: { location: LocationKin
   const { mutate: globalMutate } = useSWRConfig();
   const { badge } = useColoresCerveza();
   const { isLoggedIn, sessionReady } = useApp();
-  const { editar } = usePalletPermissions();
+  const { editar, ingresar, traspasar } = usePalletPermissions();
   const { data, error, isLoading, isValidating, mutate } = useSWR(
     ['inventario-ubicacion', location],
     () => locationInventory(location),
@@ -452,8 +464,8 @@ export function InventarioUbicacion({ location, title }: { location: LocationKin
   const cerrarDetalle = useCallback(() => setDetallePalletId(null), []);
 
   const isPatio = location === 'patio';
-  // HU-09 CA-01: todos los cargos registran ingresos en Patio.
-  const canRegisterPatio = isPatio && sessionReady && isLoggedIn;
+  // Respeta el permiso dinámico «Registrar ingresos».
+  const canRegisterPatio = isPatio && sessionReady && isLoggedIn && ingresar;
   const rows = data?.rows ?? [];
   const filtered = filterLocationRows({ rows, search, envase, sort });
   const headers = isPatio ? PATIO_HEADERS : BODEGA2_HEADERS;
@@ -492,6 +504,7 @@ export function InventarioUbicacion({ location, title }: { location: LocationKin
         filtered={filtered}
         headers={headers}
         editar={editar}
+        traspasar={traspasar}
         badge={badge}
         onOpenDetail={setDetallePalletId}
         onOpenTraspaso={setTraspasoPalletId}
